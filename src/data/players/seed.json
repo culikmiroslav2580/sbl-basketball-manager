@@ -1,0 +1,391 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "manual-2026-11-11.1",
+  "players": [
+    {
+      "id": "lukas-bolek",
+      "fullName": "Lukáš Bolek",
+      "birthDate": "1997-08-11",
+      "nationality": "SVK",
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": null,
+      "positions": [
+        "SF"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        },
+        {
+          "id": "bolek-stats",
+          "title": "Eurobasket – Lukáš Bolek; dva zápasy",
+          "url": "https://basketball.eurobasket.com/player/Lukas-Bolek/335886",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "stats"
+          ]
+        },
+        {
+          "id": "bolek-fiba",
+          "title": "FIBA – Lukáš Bolek, Slovensko",
+          "url": "https://www.fiba.basketball/en/events/fiba-eurobasket-2029-pre-qualifiers/teams/slovakia/224830-lukas-bolek",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "birthDate",
+            "nationality"
+          ]
+        }
+      ],
+      "stats": {
+        "games": 2,
+        "minutes": 39,
+        "points": 10,
+        "twoPointMade": 2,
+        "twoPointAttempted": 3,
+        "threePointMade": 2,
+        "threePointAttempted": 4,
+        "freeThrowMade": 0,
+        "freeThrowAttempted": 1,
+        "offensiveRebounds": 2,
+        "defensiveRebounds": 2,
+        "assists": 3,
+        "turnovers": 1,
+        "steals": 1,
+        "blocks": 0,
+        "fouls": 7
+      },
+      "statsContext": {
+        "competition": "TIPOS SBL 2026/27",
+        "throughDate": "2026-10-03",
+        "sample": "Iba dva zápasy: 30. 9. a 3. 10. 2026; nie kompletná sezóna.",
+        "minutesPrecision": "rounded"
+      },
+      "notes": [
+        "Výška a hráčske zaradenie sa medzi zdrojmi líšia. Výšku ponechávame neoverenú; SF mapuje klubové označenie krídlo.",
+        "Minúty sú súčtom zaokrúhlených hodnôt v zdroji, nie presným hracím časom."
+      ]
+    },
+    {
+      "id": "dale-bonner",
+      "fullName": "Dale Bonner",
+      "birthDate": "2000-01-19",
+      "nationality": null,
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": 188,
+      "positions": [
+        "PG",
+        "SG"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        },
+        {
+          "id": "bonner-stats",
+          "title": "Eurobasket – Dale Bonner; dva zápasy a profil",
+          "url": "https://basketball.eurobasket.com/player/Dale-Bonner/522337",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "stats",
+            "heightCm",
+            "birthDate"
+          ]
+        }
+      ],
+      "stats": {
+        "games": 2,
+        "minutes": 54,
+        "points": 34,
+        "twoPointMade": 4,
+        "twoPointAttempted": 11,
+        "threePointMade": 6,
+        "threePointAttempted": 14,
+        "freeThrowMade": 8,
+        "freeThrowAttempted": 9,
+        "offensiveRebounds": 3,
+        "defensiveRebounds": 7,
+        "assists": 12,
+        "turnovers": 3,
+        "steals": 7,
+        "blocks": 0,
+        "fouls": 2
+      },
+      "statsContext": {
+        "competition": "TIPOS SBL 2026/27",
+        "throughDate": "2026-10-03",
+        "sample": "Iba dva zápasy: 30. 9. a 3. 10. 2026; nie kompletná sezóna.",
+        "minutesPrecision": "rounded"
+      },
+      "notes": [
+        "PG/SG mapuje klubové označenie kombinovaný gard. Štátna príslušnosť a ligová spôsobilosť nie sú overené.",
+        "Minúty sú publikované zaokrúhlené súčty."
+      ]
+    },
+    {
+      "id": "michael-fusek",
+      "fullName": "Michael Fusek",
+      "birthDate": null,
+      "nationality": "SVK",
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": null,
+      "positions": [
+        "C"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        },
+        {
+          "id": "fusek-stats",
+          "title": "Eurobasket – Michael Fusek; ručný súčet dvoch riadkov zápasov",
+          "url": "https://basketball.eurobasket.com/player/Michael-Fusek/261330",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "stats"
+          ]
+        },
+        {
+          "id": "fusek-fiba",
+          "title": "FIBA – Michael Fusek, nationality SVK",
+          "url": "https://www.fiba.basketball/en/players/186128-michael-fusek",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "nationality"
+          ]
+        }
+      ],
+      "stats": {
+        "games": 2,
+        "minutes": 33,
+        "points": 12,
+        "twoPointMade": 5,
+        "twoPointAttempted": 8,
+        "threePointMade": 0,
+        "threePointAttempted": 2,
+        "freeThrowMade": 2,
+        "freeThrowAttempted": 2,
+        "offensiveRebounds": 7,
+        "defensiveRebounds": 7,
+        "assists": 3,
+        "turnovers": 1,
+        "steals": 0,
+        "blocks": 5,
+        "fouls": 9
+      },
+      "statsContext": {
+        "competition": "TIPOS SBL 2026/27",
+        "throughDate": "2026-10-03",
+        "sample": "Iba dva zápasy: 30. 9. a 3. 10. 2026; nie kompletná sezóna.",
+        "minutesPrecision": "rounded"
+      },
+      "notes": [
+        "Dátum narodenia a výška sa medzi zdrojmi rozchádzajú; zostávajú null do ďalšieho overenia.",
+        "Štatistiky sú ručným súčtom zápasov 30. 9. a 3. 10. 2026; minúty sú zaokrúhlené."
+      ]
+    },
+    {
+      "id": "grant-asman",
+      "fullName": "Grant Asman",
+      "birthDate": null,
+      "nationality": null,
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": null,
+      "positions": [
+        "PF"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        }
+      ],
+      "stats": {
+        "games": null,
+        "minutes": null,
+        "points": null,
+        "twoPointMade": null,
+        "twoPointAttempted": null,
+        "threePointMade": null,
+        "threePointAttempted": null,
+        "freeThrowMade": null,
+        "freeThrowAttempted": null,
+        "offensiveRebounds": null,
+        "defensiveRebounds": null,
+        "assists": null,
+        "turnovers": null,
+        "steals": null,
+        "blocks": null,
+        "fouls": null
+      },
+      "statsContext": null,
+      "notes": [
+        "PF mapuje klubové označenie silné krídlo. Štatistiky a osobné údaje zatiaľ nie sú overené."
+      ]
+    },
+    {
+      "id": "peter-kovacik",
+      "fullName": "Peter Kováčik",
+      "birthDate": null,
+      "nationality": null,
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": null,
+      "positions": [
+        "PG"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        }
+      ],
+      "stats": {
+        "games": null,
+        "minutes": null,
+        "points": null,
+        "twoPointMade": null,
+        "twoPointAttempted": null,
+        "threePointMade": null,
+        "threePointAttempted": null,
+        "freeThrowMade": null,
+        "freeThrowAttempted": null,
+        "offensiveRebounds": null,
+        "defensiveRebounds": null,
+        "assists": null,
+        "turnovers": null,
+        "steals": null,
+        "blocks": null,
+        "fouls": null
+      },
+      "statsContext": null,
+      "notes": [
+        "Štatistiky, štátna príslušnosť, dátum narodenia a výška zatiaľ nie sú overené."
+      ]
+    },
+    {
+      "id": "adam-galko",
+      "fullName": "Adam Galko",
+      "birthDate": null,
+      "nationality": null,
+      "foreignPlayerStatus": {
+        "status": "unknown",
+        "sourceReferenceId": null
+      },
+      "heightCm": 207,
+      "positions": [
+        "SF"
+      ],
+      "realWorldClubId": "nitra",
+      "season": "2026/27",
+      "sourceReferences": [
+        {
+          "id": "nitra-roster",
+          "title": "Nitra Blue Wings – súpiska 2026/27",
+          "url": "https://www.nitrabw.com/team",
+          "accessedAt": "2026-11-11",
+          "fields": [
+            "fullName",
+            "positions",
+            "realWorldClubId",
+            "season",
+            "heightCm"
+          ]
+        }
+      ],
+      "stats": {
+        "games": null,
+        "minutes": null,
+        "points": null,
+        "twoPointMade": null,
+        "twoPointAttempted": null,
+        "threePointMade": null,
+        "threePointAttempted": null,
+        "freeThrowMade": null,
+        "freeThrowAttempted": null,
+        "offensiveRebounds": null,
+        "defensiveRebounds": null,
+        "assists": null,
+        "turnovers": null,
+        "steals": null,
+        "blocks": null,
+        "fouls": null
+      },
+      "statsContext": null,
+      "notes": [
+        "SF mapuje klubové označenie krídlo. Štatistiky a ostatné osobné údaje zatiaľ nie sú overené."
+      ]
+    }
+  ]
+}

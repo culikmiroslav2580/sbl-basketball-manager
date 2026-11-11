@@ -1,0 +1,45 @@
+import { TACTICS_OPTIONS } from "../tactics";
+import type { CampaignCareer } from "../career-state";
+import { fixtureFor } from "./fixtures";
+import type { SimulationState } from "./types";
+const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const integer = (value: unknown, min = 0, max = 5000): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+const time = (value: unknown): value is number => integer(value, 0, 8640000000000000);
+const energy = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 99;
+const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "clubId" | "season">): value is SimulationState {
+  if (!object(value) || value.version !== 1 || !time(value.energyUpdatedAt) || !time(value.nextMatchAt) || !integer(value.teamEnergy, 0, 99) || !Array.isArray(value.results) || !value.results.length || value.results.length > 20) return false;
+  let previousAvailable = 0;
+  for (let index = 0; index < value.results.length; index++) {
+    const result = value.results[index];
+    const fixture = fixtureFor(career, index + 1);
+    if (!object(result) || !fixture || result.fixtureId !== fixture.fixtureId || result.round !== fixture.round || result.opponentClubId !== fixture.opponentClubId || result.home !== fixture.home
+      || !time(result.playedAt) || !time(result.availableAt) || result.playedAt < previousAvailable || result.availableAt <= result.playedAt
+      || !text(result.engineVersion) || !text(result.catalogVersion) || !integer(result.ownScore) || !integer(result.opponentScore) || result.ownScore === result.opponentScore
+      || !integer(result.teamEnergyBefore, 0, 99) || !integer(result.teamEnergyAfter, 0, 99) || result.teamEnergyAfter > result.teamEnergyBefore
+      || !Array.isArray(result.periods) || result.periods.length < 4 || result.periods.length > 12 || result.duration !== 40 + (result.periods.length - 4) * 5
+      || !Array.isArray(result.players) || result.players.length < 5 || result.players.length > 12 || !object(result.settings)) return false;
+    const settings = result.settings;
+    if (!Object.entries(TACTICS_OPTIONS).every(([key, options]) => options.some(option => option.value === settings[key]))) return false;
+    let own = 0, opponent = 0;
+    for (const period of result.periods) {
+      if (!object(period) || !text(period.label) || !integer(period.own) || !integer(period.opponent)) return false;
+      own += period.own; opponent += period.opponent;
+    }
+    if (own !== result.ownScore || opponent !== result.opponentScore) return false;
+    const ids = new Set<string>();
+    let points = 0, plannedMinutes = 0;
+    for (const row of result.players) {
+      if (!object(row) || !text(row.playerId) || ids.has(row.playerId) || !text(row.fullName) || !integer(row.plannedMinutes, 1, 40) || row.minutes !== row.plannedMinutes * Number(result.duration) / 40
+        || !energy(row.energyBefore) || !energy(row.energyAfter) || row.energyAfter > row.energyBefore) return false;
+      const keys = ["points", "twoMade", "twoAttempted", "threeMade", "threeAttempted", "freeMade", "freeAttempted", "rebounds", "assists", "turnovers", "steals", "blocks"];
+      if (!keys.every(key => integer(row[key]))) return false;
+      if (Number(row.twoMade) > Number(row.twoAttempted) || Number(row.threeMade) > Number(row.threeAttempted) || Number(row.freeMade) > Number(row.freeAttempted) || row.points !== Number(row.twoMade) * 2 + Number(row.threeMade) * 3 + Number(row.freeMade)) return false;
+      ids.add(row.playerId); points += Number(row.points); plannedMinutes += row.plannedMinutes;
+    }
+    if (points !== own || plannedMinutes !== 200) return false;
+    previousAvailable = result.availableAt;
+  }
+  const last = value.results[value.results.length - 1];
+  return value.energyUpdatedAt === last.playedAt && value.nextMatchAt === last.availableAt && value.teamEnergy === last.teamEnergyAfter;
+}

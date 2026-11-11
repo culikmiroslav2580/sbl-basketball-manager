@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Original SBL Manager game UI. Not official league or NBA brand specifications. */
+:root { color-scheme: dark; --background: #080d16; --foreground: #edf2fc; }
+@theme inline { --color-background: var(--background); --color-foreground: var(--foreground); --font-sans: var(--font-manrope); }
+@theme {
+  --color-primary: #edf2fc;
+  --color-primary-hover: #c6d5f7;
+  --color-primary-light: #a9bcec;
+  --color-brand: #3159df;
+  --color-brand-hover: #426df6;
+  --color-accent: #df233b;
+  --color-accent-hover: #c91830;
+  --color-accent-light: #ff7c8b;
+  --color-surface: #0b121e;
+  --color-panel: #131e2e;
+  --color-muted: #9eacc2;
+  --color-subtle: #c4cee0;
+  --color-line: #2a3850;
+  --color-focus: #91baff;
+  --color-success: #6cdeb0;
 }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+body { background: var(--background); color: var(--foreground); font-family: var(--font-manrope), Arial, sans-serif; }
+button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), label:has(input) { cursor: pointer; }
+:where(a, button, input, select, summary):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
+::selection { background: var(--color-brand); color: white; }
+h1, h2, h3, .display-font { font-family: var(--font-display), "Arial Narrow", "Impact", sans-serif; font-stretch: condensed; }
+input, select { color-scheme: dark; }
+input[type="number"] { font-variant-numeric: tabular-nums; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+dialog { max-height: 90dvh; overflow-y: auto; box-shadow: 0 30px 100px #000b; border-top: 3px solid var(--color-accent); }
+dialog::backdrop { background: #02050dd9; backdrop-filter: blur(7px); }
+@layer components {
+  .page-container { @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12; }
+  .eyebrow { @apply text-[10px] font-extrabold tracking-[0.19em] uppercase sm:text-xs; }
+  .button-primary { @apply inline-flex min-h-12 items-center justify-center gap-4 rounded-sm border border-white/10 bg-accent px-6 py-4 text-xs font-extrabold tracking-[0.09em] text-white transition hover:-translate-y-0.5 hover:bg-accent-hover disabled:translate-y-0 disabled:border-line disabled:bg-line disabled:text-muted; box-shadow: 0 5px 22px #ed334820; }
+  .button-secondary { @apply inline-flex min-h-12 items-center justify-center gap-4 rounded-sm border border-line bg-panel px-6 py-4 text-xs font-extrabold tracking-[0.05em] text-primary transition hover:border-primary-light hover:bg-brand/15 disabled:opacity-40; }
+  .section-title { @apply text-3xl leading-[1.02] font-black tracking-[-0.035em] text-primary uppercase sm:text-4xl lg:text-5xl; }
+  .game-shell { background: radial-gradient(ellipse at 95% 0%, #22408b25, transparent 45%), var(--background); }
+  .game-content { @apply mx-auto w-full max-w-400 p-5 sm:p-8 xl:p-10; }
+  .game-panel { @apply relative overflow-hidden rounded-sm border border-line bg-panel; background-image: linear-gradient(140deg, #ffffff04, transparent 50%); }
+  .arena-backdrop { background-image: linear-gradient(90deg, #070d18f5 0%, #08101bcc 35%, #08101b40 75%), url('/images/career-arena.webp'); background-size: cover; background-position: center; }
+  .arena-hero { @apply relative isolate overflow-hidden border border-line; background-color: #111f35; }
+  .arena-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, #080d16b0, transparent 55%); }
+  .broadcast-label { @apply inline-flex items-center gap-2 border border-white/20 bg-black/30 px-3 py-2 text-[10px] font-extrabold tracking-[0.18em] text-white uppercase; }
+  .broadcast-label::before { content: ""; width: 5px; height: 5px; background: var(--color-accent); box-shadow: 0 0 10px #ed334899; }
+  .rating-badge { @apply flex size-16 shrink-0 flex-col items-center justify-center border border-white/20 bg-brand text-white; transform: skew(-5deg); box-shadow: 4px 4px 0 #060b13; }
+  .rating-badge > * { transform: skew(5deg); }
+  .score-number { font-family: var(--font-display), "Impact", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .game-nav-active { background: linear-gradient(90deg, #3159df55, #3159df15); border-left-color: var(--color-accent) !important; box-shadow: inset 0 1px #ffffff08; }
+  .player-game-card { background: radial-gradient(ellipse at 100% 0, #3159df22, transparent 65%), linear-gradient(135deg, #172337, #0e1725); }
+  .player-game-card:hover { border-color: #5d78b3; }
+  .jersey-art { @apply flex h-20 w-17 shrink-0 items-center justify-center text-3xl font-black text-white; background: linear-gradient(150deg, #3c5bb7, #182750); clip-path: polygon(23% 0, 38% 9%, 62% 9%, 77% 0, 100% 19%, 84% 38%, 77% 29%, 77% 100%, 23% 100%, 23% 29%, 16% 38%, 0 19%); }
+  .map-marker { @apply absolute z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-line bg-panel text-[10px] font-extrabold text-primary shadow-sm transition-colors hover:border-primary; }
+  .map-marker[aria-pressed="true"] { @apply z-20 border-accent ring-4 ring-accent/20; }
+  .map-marker:focus-visible { @apply z-30; }
+  .map-marker-label { @apply pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-sm border border-line bg-panel px-2 py-1 text-[10px] font-bold text-primary shadow-sm sm:block; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+@layer components {
+  .lineup-court { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 24px 12px; overflow: hidden; border: 1px solid #344861; background: radial-gradient(ellipse at 50% 0%, #3559a535, transparent 70%), repeating-linear-gradient(90deg, #172234 0, #172234 60px, #192638 61px, #192638 62px); }
+  .lineup-court > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .28; }
+  .lineup-slot { min-width: 0; border: 1px solid #354761; padding: 14px; background: #09121fe8; }
+  .lineup-slot:last-child { grid-column: 1 / -1; width: calc(50% - 6px); justify-self: center; }
+  .lineup-slot .jersey-art { height: 64px; width: 54px; margin: 12px auto; font-size: 24px; }
+}
+@media (min-width: 900px) {
+  .lineup-court { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 16px; padding: 32px; }
+  .lineup-slot { grid-column: span 2; }
+  .lineup-slot:first-of-type { grid-column: 2 / 4; }
+  .lineup-slot:nth-of-type(2) { grid-column: 4 / 6; }
+  .lineup-slot:last-child { grid-column: span 2; width: auto; justify-self: stretch; }
+}
+@media (max-width: 639px) { [data-match-team] [data-club-logo-frame] { width: 72px; height: 72px; } }
+@media (max-width: 400px) { .player-game-card .jersey-art { width: 48px; height: 64px; } .player-game-card .rating-badge { width: 52px; height: 58px; } }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+/* All career routes share the table's explicit dark canvas and panel surfaces. */
+[data-game-screen] { background-color: var(--background); color: var(--foreground); color-scheme: dark; min-height: calc(100dvh - 88px); }
+[data-game-screen] fieldset { min-width: 0; background-color: transparent; color: inherit; }
+[data-game-screen="tactics"] :is(select, option, input[type="number"]),
+[data-game-screen="matches"] :is(select, option, input[type="number"]) { background-color: var(--color-panel); color: var(--foreground); color-scheme: dark; }

@@ -1,0 +1,64 @@
+export const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
+export type Position = typeof POSITIONS[number];
+export const STAT_KEYS = ["games", "minutes", "points", "twoPointMade", "twoPointAttempted", "threePointMade", "threePointAttempted", "freeThrowMade", "freeThrowAttempted", "offensiveRebounds", "defensiveRebounds", "assists", "turnovers", "steals", "blocks", "fouls"] as const;
+export type StatKey = typeof STAT_KEYS[number];
+/** Totals only. null means undocumented, never zero. */
+export type RawStats = Record<StatKey, number | null>;
+export const ATTRIBUTE_KEYS = ["twoPointShooting", "threePointShooting", "freeThrows", "ballHandling", "passing", "rebounding", "perimeterDefense", "interiorDefense", "blocking", "speed", "stamina", "teamwork", "basketballIQ", "potential"] as const;
+export type AttributeKey = typeof ATTRIBUTE_KEYS[number];
+export type GameAttribute = { value: number; basis: "statistical" | "estimate"; evidence: StatKey[]; explanation: string };
+export type ForeignStatus = "domestic" | "foreign" | "unknown";
+export type SourceReference = { id: string; title: string; url: string; accessedAt: string; fields: string[] };
+export type RawPlayer = {
+  id: string;
+  fullName: string;
+  birthDate: string | null;
+  nationality: string | null;
+  foreignPlayerStatus: { status: ForeignStatus; sourceReferenceId: string | null };
+  heightCm: number | null;
+  positions: Position[];
+  realWorldClubId: string | null;
+  season: string;
+  sourceReferences: SourceReference[];
+  stats: RawStats;
+  statsContext: { competition: string; throughDate: string; sample: string; minutesPrecision: "exact" | "rounded" } | null;
+  notes: string[];
+};
+export type Player = RawPlayer & {
+  sourceRosterId?: string;
+  gameEligibility?: { status: ForeignStatus; nationalityAsListed: string; basis: "user-confirmed-roster" };
+  captain?: { selected: boolean; origin: "listed_in_supplied_roster" | "game_assigned_random" | null };
+  rosterConfidence?: "user-confirmed";
+  pricingAdjustment?: { valueEUR: number; wageEUR: number };
+  baseMarketValueEUR?: number;
+  baseMonthlyWageEUR?: number;
+  valuationProvisional?: boolean;
+  modelVersion: string;
+  catalogVersion: string;
+  ratingAsOf: string;
+  attributes: Record<AttributeKey, GameAttribute>;
+  overallRating: number;
+  potential: number;
+  marketValueEUR: number;
+  monthlyWageEUR: number;
+  contractMonths: number;
+  /** Initial GAME condition, not a statement about the real athlete's health. */
+  morale: number;
+  fitness: number;
+  injuryStatus: "unknown" | "healthy" | "injured";
+};
+export type OwnedContract = {
+  playerId: string;
+  fullName: string;
+  signedAt: string;
+  signingFeeEUR: number;
+  monthlyWageEUR: number;
+  contractMonths: number;
+  ratingModelVersion: string;
+  economyModelVersion: string;
+  catalogVersion: string;
+  morale: number;
+  fitness: number;
+  injuryStatus: "healthy" | "injured";
+};
+export type SigningTransaction = { type: "signing"; playerId: string; amountEUR: number; date: string };

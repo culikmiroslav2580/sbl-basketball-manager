@@ -1,106 +1,22 @@
-
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
+import { clubs } from "@/src/data/clubs";
+import { ClubLogo } from "@/src/components/club-logo";
+import { Icon, SiteFooter, SiteHeader } from "@/src/components/ui";
 
 export default function Home() {
-  const [mode, setMode] = useState<"campaign" | "online" | null>(null);
-
-  return (
-    <main className="min-h-screen bg-[#090d16] text-white">
-      <header className="flex items-center justify-between border-b border-white/10 px-6 py-5 md:px-12">
-        <div>
-          <div className="text-xl font-black tracking-wider">
-            SBL <span className="text-orange-500">MANAGER</span>
-          </div>
-          <div className="text-[10px] tracking-[0.3em] text-gray-500">
-            BASKETBALL MANAGEMENT
-          </div>
-        </div>
-
-        <div className="rounded-full border border-white/10 px-4 py-2 text-xs text-gray-400">
-          SEASON 2026 / 2027
-        </div>
-      </header>
-
-      <section className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-24">
-        <div className="mb-4 text-sm font-bold tracking-[0.3em] text-orange-500">
-          YOUR CLUB. YOUR LEGACY.
-        </div>
-
-        <h1 className="max-w-3xl text-5xl font-black leading-tight md:text-7xl">
-          VYBUDUJ SVOJU
-          <span className="block text-orange-500">BASKETBALOVÚ</span>
-          DYNASTIU.
-        </h1>
-
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-gray-400">
-          Prevezmi kontrolu nad klubom slovenskej basketbalovej ligy.
-          Rozhoduj o hráčoch, financiách, taktike a budúcnosti svojho tímu.
-        </p>
-
-        <div className="mt-14">
-          <div className="mb-5 text-sm font-bold tracking-widest text-gray-400">
-            VYBER SI HERNÝ REŽIM
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <button
-              onClick={() => setMode("campaign")}
-              className={`rounded-2xl border p-7 text-left transition ${
-                mode === "campaign"
-                  ? "border-orange-500 bg-orange-500/10"
-                  : "border-white/10 bg-white/[0.03] hover:border-orange-500/50"
-              }`}
-            >
-              <div className="text-3xl">🏆</div>
-              <h2 className="mt-5 text-2xl font-black">KAMPAŇ</h2>
-              <p className="mt-3 leading-relaxed text-gray-400">
-                Buduj svoj klub, rozvíjaj hráčov a bojuj proti AI manažérom.
-                Vytvor vlastnú klubovú históriu.
-              </p>
-              <div className="mt-6 text-sm font-bold text-orange-500">
-                {mode === "campaign" ? "VYBRANÉ ✓" : "VYBRAŤ KAMPAŇ →"}
-              </div>
-            </button>
-
-            <button
-              onClick={() => setMode("online")}
-              className={`rounded-2xl border p-7 text-left transition ${
-                mode === "online"
-                  ? "border-orange-500 bg-orange-500/10"
-                  : "border-white/10 bg-white/[0.03] hover:border-orange-500/50"
-              }`}
-            >
-              <div className="text-3xl">🌐</div>
-              <h2 className="mt-5 text-2xl font-black">ONLINE</h2>
-              <p className="mt-3 leading-relaxed text-gray-400">
-                Súťaž proti skutočným manažérom. Každý manažér má
-                vlastný klub, rozpočet a kariéru.
-              </p>
-              <div className="mt-6 text-sm font-bold text-orange-500">
-                {mode === "online" ? "VYBRANÉ ✓" : "VYBRAŤ ONLINE →"}
-              </div>
-            </button>
-          </div>
-
-          <button
-            disabled={!mode}
-            onClick={() => alert(
-              mode === "campaign"
-                ? "Vybral si režim Kampaň!"
-                : "Vybral si režim Online!"
-            )}
-            className="mt-8 w-full rounded-xl bg-orange-500 px-8 py-4 font-black tracking-widest text-black transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-30 md:w-auto"
-          >
-            POKRAČOVAŤ →
-          </button>
+  return <>
+    <SiteHeader />
+    <main id="obsah">
+      <section className="arena-hero arena-backdrop border-x-0 border-t-0">
+        <div className="page-container relative flex min-h-150 items-center py-18 sm:min-h-175 lg:py-24">
+          <div className="relative z-10 max-w-170"><span className="broadcast-label">SLOVENSKÝ BASKETBAL · SEZÓNA 2026/27</span><h1 className="display-font mt-7 text-[clamp(4.5rem,10vw,9rem)] leading-[.88] font-extrabold tracking-[-.025em] text-white">TVOJ KLUB.<br /><span className="text-accent">TVOJA ÉRA.</span></h1><p className="mt-8 max-w-105 text-sm leading-7 text-subtle sm:text-base">Zostav tím. Ovládni lavičku. Preži každý zápas. Vyber si z jedenástich klubov a napíš svoj basketbalový príbeh.</p><div className="mt-8 flex flex-wrap gap-3"><Link href="/kampan" className="button-primary">VYBRAŤ KLUB<Icon name="arrow" className="size-4" /></Link><a href="#rezimy" className="button-secondary border-white/25 bg-black/30">HERNÉ REŽIMY<Icon name="court" className="size-4" /></a></div><p className="mt-5 text-[10px] font-semibold tracking-wide text-muted">LOKÁLNA KARIÉRA · BEZ REGISTRÁCIE</p></div>
+          <div className="absolute right-10 bottom-8 hidden text-right lg:block"><p className="text-[10px] font-bold tracking-[.3em] text-white/60">PALUBOVKA ČAKÁ</p><p className="display-font mt-2 text-5xl font-bold text-white/90">PRVÝ HVIZD.<br />NOVÝ PRÍBEH.</p></div>
         </div>
       </section>
-
-      <footer className="border-t border-white/10 px-6 py-6 text-center text-xs text-gray-600">
-        SBL BASKETBALL MANAGER · UNOFFICIAL FAN PROJECT
-      </footer>
-    </main>
-  );
+      <div className="border-b border-line bg-panel"><div className="page-container grid grid-cols-3 divide-x divide-line py-6">{[["11","KLUBOV"],["146","HRÁČOV"],["01","TVOJA KARIÉRA"]].map(([value,label])=><div key={label} className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-4"><strong className="score-number text-3xl text-white sm:text-4xl">{value}</strong><span className="text-[9px] font-extrabold tracking-widest text-muted sm:text-xs">{label}</span></div>)}</div></div>
+      <section id="rezimy" className="page-container py-16 sm:py-22"><p className="eyebrow text-accent-light">VSTÚP DO HRY</p><h2 className="section-title mt-3">KAŽDÁ DYNASTIA MÁ ZAČIATOK.</h2><div className="mt-8 grid gap-5 lg:grid-cols-[1.5fr_1fr]"><article className="game-panel relative p-7 sm:p-10"><div className="pointer-events-none absolute -right-4 -bottom-7 display-font text-[10rem] font-extrabold text-white/[.035]" aria-hidden="true">KARIÉRA</div><span className="broadcast-label">DOSTUPNÉ V DEME</span><h3 className="mt-6 text-4xl font-extrabold uppercase text-white sm:text-5xl">MOJA KARIÉRA</h3><p className="mt-4 max-w-120 text-sm leading-7 text-muted">Tvoj znak na hrudi. Tvoje rozhodnutia na lavičke. Vyber klub, podpíš hráčov a priprav tím na prvý prípravný zápas.</p><Link href="/kampan" className="button-primary relative mt-7">VSTÚPIŤ DO KAMPANE<Icon name="arrow" /></Link></article><article className="game-panel p-7 sm:p-10"><p className="eyebrow text-muted">PRIPRAVUJEME</p><h3 className="mt-7 text-4xl font-extrabold uppercase text-primary-light">ONLINE LIGA</h3><p className="mt-4 text-sm leading-7 text-muted">Skutoční manažéri. Nové rivality. Online režim ešte nie je dostupný; teraz môžeš začať vlastnú lokálnu kariéru.</p><span className="mt-8 inline-flex border border-line px-3 py-2 text-[10px] font-bold tracking-widest text-muted">ĎALŠIA KAPITOLA</span></article></div></section>
+      <section id="kluby" className="border-y border-line bg-surface py-16 sm:py-22"><div className="page-container"><div className="flex flex-wrap items-end justify-between gap-5"><div><p className="eyebrow text-accent-light">ZA KTORÝ ZNAK BUDEŠ BOJOVAŤ?</p><h2 className="section-title mt-3">VYBER SI SVOJE FARBY.</h2></div><Link href="/kampan" className="inline-flex min-h-11 items-center gap-3 text-xs font-bold text-primary">VŠETKY KLUBY<Icon name="arrow" /></Link></div><ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Kluby sezóny 2026/27">{clubs.map(club=><li key={club.id} data-league-club={club.id} className="player-game-card flex min-h-59 flex-col items-center justify-center border border-line p-3 text-center transition-colors"><ClubLogo club={club} decorative /><h3 className="mt-5 flex h-10 items-center justify-center font-sans text-xs leading-5 font-extrabold text-white">{club.name}</h3><p className="mt-1 text-[10px] text-muted">{club.city}</p></li>)}<li className="flex min-h-59 items-center justify-center border border-dashed border-line bg-panel p-5 text-center"><Link href="/kampan" className="group flex min-h-40 flex-col items-center justify-center gap-5 text-primary"><span className="display-font text-3xl font-bold uppercase">TVOJ KLUB.<br />TVOJE PRAVIDLÁ.</span><span className="flex items-center gap-2 text-[10px] font-extrabold text-accent-light">VYBRAŤ KLUB<Icon name="arrow" className="size-4" /></span></Link></li></ul></div></section>
+      <section id="o-hre" className="page-container py-16 sm:py-22"><p className="eyebrow text-accent-light">OD ŠATNE PO POSLEDNÚ SIRÉNU</p><h2 className="section-title mt-3">RIADIŠ VIAC NEŽ VÝSLEDOK.</h2><div className="mt-8 grid gap-4 md:grid-cols-3">{[{icon:"people" as const,title:"ZOSTAV SVOJ TÍM",text:"146 hráčov, vlastný prestupový trh a zmluvy. Nájdi správnu rovnováhu talentu a rozpočtu."},{icon:"tactics" as const,title:"OVLÁDNI LAVIČKU",text:"Vyber päťku, zapoj lavičku a nastav herný štýl. Jednoduché odporúčania alebo vlastný plán."},{icon:"court" as const,title:"PREŽI ZÁPAS",text:"Prípravná simulácia, štvrtiny a hráčske výkony. Sleduj energiu a daj tímu čas na regeneráciu."}].map((item,index)=><article key={item.title} className="game-panel p-6"><div className="flex items-center justify-between"><Icon name={item.icon} className="size-7 text-accent-light" /><span className="score-number text-4xl text-white/10">0{index+1}</span></div><h3 className="mt-7 text-2xl font-bold text-white">{item.title}</h3><p className="mt-3 text-sm leading-7 text-muted">{item.text}</p></article>)}</div></section>
+    </main><SiteFooter />
+  </>;
 }

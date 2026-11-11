@@ -1,36 +1,154 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SBL Basketball Manager
 
-## Getting Started
+Neoficiálny slovenský basketbalový manažér: Next.js App Router, TypeScript,
+Tailwind CSS. Lokálna demo kampaň bez účtov, serverového ukladania či simulácie.
 
-First, run the development server:
+## Vývoj a kontrola
 
-```bash
+```sh
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm run build
+node --test tests/campaign.test.mjs
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Po produkčnom builde: `npm run start -- --port 3100`.
+Manrope sa používa cez `next/font/google` (vrátane latin-ext); pri prvom builde
+je potrebné stiahnutie fontu. Prehliadač dostáva fonty z aplikácie.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stránky a vizuálny systém
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/`: úvodná stránka, predstavenie vízie a dostupného dema.
+- `/kampan`: geografická mapa, klávesnicou ovládateľné markery a zoznam 11 klubov.
+- `/hra`: existujúci prehľad demo kariéry; ostatné sekcie sú označené „Pripravujeme“.
+- `src/app/globals.css`: centrálne farebné tokeny a zdieľané triedy.
+- `src/components/ui.tsx`: textový wordmark, hlavička, päta a vlastné SVG ikony.
+- `src/components/court-art.tsx`: pôvodná SVG kompozícia, žiadne cudzie fotografie.
 
-## Learn More
+Farebnosť je návrh produktu, nie oficiálna špecifikácia TIPOS SBL. Klubové logá dodal vlastník projektu; sú uložené lokálne v `public/clubs`.
+Ich použitie nevyjadruje sponzorstvo či partnerské prepojenie. Logo TIPOS sa nepoužíva.
+Komponent `ClubLogo` používa pre všetky kluby rovnaké rámiky a zachováva proporcie.
+Podrobnosti o pôvodných súboroch sú v `public/clubs/README.md`.
 
-To learn more about Next.js, take a look at the following resources:
+## Kluby, mapa a arény
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`src/data/clubs.ts` obsahuje stabilné ID, plné názvy miest, domáce arény, odkazy
+na zdroje a WGS84 súradnice centier miest. Údaje pre sezónu 2026/27 vychádzajú
+zo zadania; nejde o automaticky synchronizovaný živý adresár. Pri premenovaní
+klubu zachovať ID, aby zostali funkčné uložené kariéry.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Lokálna hranica Slovenska: Natural Earth v5.1.2, 1:50m, public domain.
+Zdroj a spracovanie sú v `src/data/geo/README.md`. Hranica a mestá používajú
+rovnakú sférickú Mercatorovu projekciu v `src/lib/slovakia-map.ts`.
+Posunuté markery majú spojnicu ku skutočnému bodu mesta. Bratislavské kluby majú
+samostatné markery a ovládacie prvky; súradnice nepredstavujú vstupy do arén.
 
-## Deploy on Vercel
+## Rozpočet a spätná kompatibilita
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`src/data/game-config.ts` exportuje `INITIAL_BUDGET_EUR = 750000`.
+Každá **nová** kampaň používa rovnaký rozpočet, nezávisle od klubu.
+Ide o hernú rovnováhu, nie o skutočné klubové financie.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Nové uloženie: `sbl-manager:campaign:v2`, JSON s `mode: "campaign"`, verziou,
+  klubom, sezónou, rozpočtom a časom vytvorenia.
+- Pôvodné uloženie: `sbl-manager:demo-club:v1`, samotné ID. Načíta sa bez zápisu
+  a zachová si pôvodne zobrazovaný ilustračný rozpočet.
+- Nová kampaň má prednosť pred legacy záznamom. Pôvodný kľúč sa nemaže ani nemení.
+- Výber na mape alebo v zozname nič neukladá. Novú kariéru vytvorí až tlačidlo
+  „PREVZIAŤ KLUB“. Existujúce (aj poškodené) údaje vyžadujú výslovné potvrdenie
+  nahradenia v dialógu. Zrušenie nič nemení.
+- Budúci online režim musí mať vlastný stav a priestor na ukladanie. Parser
+  kampane odmieta záznamy s `mode: "online"`.
+
+## Kontrola v prehliadači
+
+`scripts/check-ui.mjs` overuje tok úvod → mapa → klub → dashboard, všetkých 11
+markerov, rozpočty, staré uloženia, potvrdenie nahradenia, chybu úložiska a šírky
+320/375/390/768/1024 px. Vytvára snímky do `/tmp/sbl-ui-qa` a používa izolované
+profily; nemení kariéry v používateľovom prehliadači.
+
+Playwright nie je runtime ani projektová závislosť. Pre dočasnú QA inštaláciu:
+
+```sh
+npm install --prefix /tmp/sbl-browser-qa --no-package-lock playwright
+PLAYWRIGHT_BROWSERS_PATH=/tmp/sbl-browser-qa/browsers /tmp/sbl-browser-qa/node_modules/.bin/playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=/tmp/sbl-browser-qa/browsers SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node scripts/check-ui.mjs
+```
+
+Preview musí byť spustené na porte 3100, prípadne nastav `SBL_PREVIEW_URL`.
+
+## Súbory upravené alebo pridané pri redizajne
+
+- Stránky a štýly: `src/app/page.tsx`, `src/app/kampan/page.tsx`,
+  `src/app/hra/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`.
+- Komponenty: `src/components/ui.tsx`, `src/components/court-art.tsx`,
+  `src/components/club-map.tsx`, `src/components/club-selector.tsx`,
+  `src/components/game-sidebar.tsx`, `src/components/club-logo.tsx`,
+  `src/components/site-navigation.tsx`.
+- Dáta: `src/data/clubs.ts`, `src/data/game-config.ts`,
+  `src/data/geo/slovakia.json`, `src/data/geo/README.md`.
+- Logika: `src/lib/career.ts`, `src/lib/career-state.ts`,
+  `src/lib/slovakia-map.ts`, `src/lib/map-markers.ts`.
+- Kontroly: `tests/campaign.test.mjs`, `scripts/check-ui.mjs`.
+- Dokumentácia: `README.md`.
+
+Existujúca zmena `AGENTS.md` nebola súčasťou redizajnu. Žiadne projektové
+závislosti ani zámok balíkov sa pri tejto implementácii nemenili.
+
+
+## Aktualizácia klubovej identity
+
+Úvod používa titulok „Tvoja liga. Tvoj klub. Tvoj odkaz.“, navigáciu vrátane
+mobilného menu, sekciu 11 klubových log a odkaz na `#o-hre`. Predvolené farby
+sú biela, námornícka modrá #182B73 a červená #E52629.
+
+Pridané: `public/clubs/` (11 pôvodných PNG a README),
+`src/components/club-logo.tsx`, `src/components/site-navigation.tsx`.
+Upravené: `src/app/page.tsx`, `src/app/kampan/page.tsx`, `src/app/globals.css`,
+`src/components/ui.tsx`, `src/components/club-map.tsx`,
+`src/components/club-selector.tsx`, `src/data/clubs.ts`,
+`src/lib/map-markers.ts`, `tests/campaign.test.mjs`, `scripts/check-ui.mjs`,
+`README.md`, `src/data/geo/README.md`. Ukladanie kariér a dashboard ostávajú funkčne nezmenené.
+
+## Hráčska databáza, trh a súpiska
+
+Nové kampane začínajú s 750 000 € a prázdnym tímom. `/hra/supiska` obsahuje
+trh, filtre, potvrdenie podpisu, vlastné zmluvy a zápasovú nomináciu. Profily
+`/hra/hraci/[id]` oddeľujú doložené štatistiky od herných atribútov a uvádzajú
+zdroje. Aktívny trh obsahuje úplnú používateľom potvrdenú súpisku 146 hráčov; šesť profilov má samostatné verejne doložené zdroje.
+
+Schéma v3 pod existujúcim kľúčom kampane zachováva staršie zostatky. Zmluvy,
+poplatky a rezervované mzdy sú lokálne pre každú kampaň. Nový parser v3
+nahrádza vyššie opísaný v2 obsah; kľúč ani pôvodné legacy údaje nemení.
+
+Podrobnosti, obmedzenia dát, vzorce, migrácia, import a kompletný zoznam
+zmenených súborov sú v [docs/player-database.md](docs/player-database.md).
+
+```sh
+npm run test
+node scripts/validate-player-import.mjs src/data/players/seed.json
+node scripts/validate-player-import.mjs docs/player-import.csv
+```
+
+Kontrola trhu v izolovanom Chromium profile po spustení produkčného náhľadu:
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/sbl-browser-qa/browsers SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node scripts/check-squad-ui.mjs
+```
+
+Pôvodný CSV archív 146 hráčov: [pracovný import](docs/working-roster-import.md).
+
+Aktuálny model a pravidlá: [hodnotenia a ekonomika 2.1](docs/ratings-economy-2.1.md).
+
+Taktika a rotácie sú dostupné na `/hra/taktika`: [pravidlá a kompatibilita fázy 2.2](docs/tactics-2.2.md).
+
+Prípravné zápasy, energia a pravidlá odpočinku: [simulácia 0.1](docs/match-simulation.md), stránka `/hra/zapasy`.
+
+Jednoduchý režim taktiky a správne domáce/legionárske zaradenie: [aktualizované pravidlá](docs/simple-tactics-and-eligibility.md).
+
+Nový herný vizuál kariéry, pôvodná grafika arény a jej prompt: [dizajn hry](docs/game-design.md).
+
+Simulovaná ukážková ligová tabuľka: `/hra/tabulka`, [pravidlá a oddelenie od kariéry](docs/demo-standings.md).
+
+Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).

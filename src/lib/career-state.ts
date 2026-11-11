@@ -1,0 +1,91 @@
+import { isSimulationState } from "./simulation/validation";
+import type { SimulationState } from "./simulation/types";
+import { isTacticsPlan, type TacticsPlan } from "./tactics";
+import { findClub } from "../data/clubs";
+import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
+import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
+import type { OwnedContract, SigningTransaction } from "./players/types";
+
+// Keep the existing key; the envelope version handles the non-destructive migration.
+export const CAMPAIGN_STORAGE_KEY = "sbl-manager:campaign:v2";
+export const LEGACY_STORAGE_KEY = "sbl-manager:demo-club:v1";
+
+export type CampaignCareer = {
+  version: 3;
+  mode: "campaign";
+  careerId: string;
+  revision: number;
+  clubId: string;
+  season: string;
+  budgetEur: number;
+  initialBudgetEur: number;
+  startedAt: string;
+  catalogVersion: string;
+  contracts: OwnedContract[];
+  transactions: SigningTransaction[];
+  confirmedMatchday: string[];
+  tactics?: TacticsPlan;
+  simulation?: SimulationState;
+};
+
+const legacyBalances: Record<string, number> = {
+  levice: 850000, prievidza: 650000, inter: 700000,
+  "spisski-rytieri": 600000, handlova: 480000, komarno: 520000,
+};
+
+function emptySquad(base: { clubId: string; season: string; budgetEur: number; startedAt: string }, careerId: string): CampaignCareer {
+  return {
+    ...base, version: 3, mode: "campaign", careerId, revision: 0,
+    initialBudgetEur: base.budgetEur, catalogVersion: PLAYER_CATALOG_VERSION,
+    contracts: [], transactions: [], confirmedMatchday: [],
+  };
+}
+
+export function createCampaign(clubId: string): CampaignCareer {
+  if (!findClub(clubId)) throw new Error("Neplatný klub.");
+  return emptySquad({ clubId, season: CAMPAIGN_SEASON, budgetEur: INITIAL_BUDGET_EUR, startedAt: new Date().toISOString() }, globalThis.crypto.randomUUID());
+}
+
+function isObject(value: unknown): value is Record<string, unknown> { return Boolean(value && typeof value === "object" && !Array.isArray(value)); }
+function money(value: unknown): value is number { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0; }
+function string(value: unknown): value is string { return typeof value === "string" && value.length > 0; }
+function validContract(value: unknown): value is OwnedContract {
+  if (!isObject(value)) return false;
+  return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
+    && money(value.signingFeeEUR) && money(value.monthlyWageEUR)
+    && typeof value.contractMonths === "number" && Number.isInteger(value.contractMonths) && value.contractMonths >= 1 && value.contractMonths <= 60
+    && [value.morale, value.fitness].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 1 && n <= 99)
+    && ["healthy", "injured"].includes(String(value.injuryStatus));
+}
+
+export function parseCampaign(raw: string | null): CampaignCareer | null {
+  if (!raw) return null;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!isObject(data) || data.mode !== "campaign" || !findClub(typeof data.clubId === "string" ? data.clubId : null)
+      || !money(data.budgetEur) || !string(data.season) || typeof data.startedAt !== "string") return null;
+    if (data.version === 2) {
+      return emptySquad({ clubId: data.clubId as string, season: data.season, budgetEur: data.budgetEur, startedAt: data.startedAt }, `v2:${data.clubId}:${data.startedAt}`);
+    }
+    if (data.version !== 3 || !string(data.careerId) || !money(data.revision) || !money(data.initialBudgetEur)
+      || !string(data.catalogVersion) || !Array.isArray(data.contracts) || !data.contracts.every(validContract)
+      || new Set(data.contracts.map((c) => c.playerId)).size !== data.contracts.length
+      || !Array.isArray(data.transactions) || !Array.isArray(data.confirmedMatchday)) return null;
+    const contracts = data.contracts as OwnedContract[];
+    if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
+    const transactions = data.transactions as SigningTransaction[];
+    if (transactions.length !== contracts.length || contracts.some((c) => transactions.filter((t) => t.playerId === c.playerId && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length !== 1)) return null;
+    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0)) return null;
+    const ids = data.confirmedMatchday;
+    if (ids.length > 12 || new Set(ids).size !== ids.length || ids.some((id) => typeof id !== "string" || !contracts.some((c) => c.playerId === id))) return null;
+    if (data.tactics !== undefined && !isTacticsPlan(data.tactics)) return null;
+    if (data.simulation !== undefined && !isSimulationState(data.simulation, { clubId: data.clubId as string, season: data.season })) return null;
+    return data as unknown as CampaignCareer;
+  } catch { /* Preserve malformed saves for explicit user-approved replacement. */ }
+  return null;
+}
+
+export function legacyCampaign(id: string | null): CampaignCareer | null {
+  if (!id || !findClub(id) || !Object.hasOwn(legacyBalances, id)) return null;
+  return emptySquad({ clubId: id, season: CAMPAIGN_SEASON, budgetEur: legacyBalances[id], startedAt: "" }, `legacy:${id}`);
+}

@@ -1,0 +1,732 @@
+{
+  "sbl26-01-01": {
+    "status": "foreign",
+    "nationalityAsListed": "USA / Nigéria",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-02": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-05": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-06": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-09": {
+    "status": "foreign",
+    "nationalityAsListed": "Čierna Hora",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-12": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-01-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-01": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-02": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-03": {
+    "status": "foreign",
+    "nationalityAsListed": "Chorvátsko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-06": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-08": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-09": {
+    "status": "foreign",
+    "nationalityAsListed": "Slovinsko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-11": {
+    "status": "foreign",
+    "nationalityAsListed": "Luxembursko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-12": {
+    "status": "foreign",
+    "nationalityAsListed": "Čierna Hora",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-14": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-02-15": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-02": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-04": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-07": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-09": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-10": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-11": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-12": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-03-14": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-01": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-04": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-09": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-11": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-12": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-04-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-02": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-03": {
+    "status": "foreign",
+    "nationalityAsListed": "Kanada",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-04": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-09": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-12": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-05-13": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-04": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-06": {
+    "status": "foreign",
+    "nationalityAsListed": "Austrália",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-09": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-10": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-12": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-06-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-01": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-02": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-07": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-09": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-10": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-12": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-13": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-07-14": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-03": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-04": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-05": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-07": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-09": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-08-11": {
+    "status": "foreign",
+    "nationalityAsListed": "Angola",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-03": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-05": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-06": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-07": {
+    "status": "foreign",
+    "nationalityAsListed": "Srbsko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-08": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-09": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-11": {
+    "status": "foreign",
+    "nationalityAsListed": "Srbsko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-12": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-09-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-01": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-03": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-05": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-06": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-07": {
+    "status": "foreign",
+    "nationalityAsListed": "Ukrajina",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-08": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-09": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-10": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-12": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-10-13": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-01": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-02": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-03": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-04": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-05": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-06": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-07": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-08": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-09": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-10": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-11": {
+    "status": "domestic",
+    "nationalityAsListed": "Slovensko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-12": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-13": {
+    "status": "foreign",
+    "nationalityAsListed": "Srbsko",
+    "basis": "user-confirmed-roster"
+  },
+  "sbl26-11-14": {
+    "status": "foreign",
+    "nationalityAsListed": "USA",
+    "basis": "user-confirmed-roster"
+  }
+}
