@@ -43,3 +43,7 @@ Každá inštancia má vlastnú formu, morálku a limitovanú históriu zdravia.
 ## Fáza 5.2 · Personál a potenciál
 
 Používateľ aj AI môžu zamestnať simulovaných trénerov za rovnakých finančných podmienok. Personál podporuje prípravu, tréning, regeneráciu a morálku. Mzdy zostávajú rezervované. [Herný potenciál](PLAYER_POTENTIAL.md) ovplyvňuje náročnosť individuálneho rozvoja. Klubové karty rozlišujú katalógovú súpisku od zmluvných hráčov kariéry.
+
+## Fáza 5.3.1 · Architektúra IndexedDB
+
+Asynchrónne rozhranie pre kariéry má samostatný IndexedDB adaptér so siedmimi kolekciami, transakčnou kontrolou revízie, zálohami a overeným prenosovým formátom. Produkčná hra naďalej používa existujúce localStorage. Test v reálnom Chromium porovnal kompletnú sezónu vrátane tréningu, personálu a play-off po uložení, importe a obnove. [Audit a overenie](STORAGE_ARCHITECTURE.md) · [Schéma](INDEXEDDB_SCHEMA.md) · [Plán migrácie](STORAGE_MIGRATION_PLAN.md).
