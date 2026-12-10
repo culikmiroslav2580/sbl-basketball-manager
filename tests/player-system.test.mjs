@@ -33,7 +33,7 @@ test("OVR80 captain and noncaptain satisfy exact acceptance prices at multiplier
 });
 test("official snapshots reconcile made shots, totals, units, log provenance and unchanged 146 identities",()=>{
  assert.equal(playerCatalog.length,146);assert.equal(new Set(playerCatalog.map(p=>p.id)).size,146);assert.equal(playerCatalog.filter(p=>p.captain.selected).length,11);
- assert.equal(playerCatalog.filter(p=>p.sourceReferences.some(ref=>ref.id==="sba-current")).length,111);
+ assert.equal(playerCatalog.filter(p=>p.sourceReferences.some(ref=>ref.id==="sba-current")).length,134);
  for(const p of playerCatalog){assert.equal(p.overall,p.overallRating);assert.equal(p.playerId,p.id);assert.equal(p.clubId,p.realWorldClubId);assert.equal(p["3PM"],p.statsSeason?.threePM??null);assert.ok(p.overallRating>=40&&p.overallRating<=99);assert.ok(p.performance);assert.ok(p.performance.provisional||p.statsSeason.gamesPlayed>=5);assert.ok(p.potential===null||p.birthDate!==null);for(const s of [p.statsSeason,p.statsPreviousSeason])if(s?.gameLogs){assert.equal(s.units,"totals");assert.equal(s.gamesPlayed,s.gameLogs.length);assert.equal(s.points,s.gameLogs.reduce((sum,g)=>sum+g.points,0));for(const g of s.gameLogs){assert.equal(g.points,2*(g.FGM-g.threePM)+3*g.threePM+g.FTM);assert.ok(g.date<=s.throughDate);assert.ok(g.source.startsWith('https://slovakbasket.sk/'));}}}
 });
 test("every club can afford a legal twelve-player roster with preserved operating and wage reserves",()=>{

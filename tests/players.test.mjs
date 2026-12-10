@@ -218,6 +218,6 @@ test("save parser rejects duplicate contracts, mismatched ledger and tampered fi
 
 test("versioned rating and price snapshot prevents unintended model drift", () => {
   const first = playerCatalog.find(p => p.id === "lukas-bolek");
-  assert.deepEqual([first.overallRating, first.potential, first.marketValueEUR, first.monthlyWageEUR], [75, null, 21400, 2210]);
+  assert.deepEqual([first.overallRating, first.potential, first.marketValueEUR, first.monthlyWageEUR], [76, null, 22900, 2340]);
   assert.ok(playerCatalog.every(p => p.modelVersion === "sbl-percentiles-1.0"));
 });

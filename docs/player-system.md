@@ -10,9 +10,9 @@ Pred prvým zápisom kariéry sa pod existujúcim Web Lock vytvorí presná zál
 
 Primárny zdroj: [oficiálne hráčske štatistiky SBA 2026/27](https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga?statsType=B) a [2025/26](https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga?statsType=B). Každá snímka a každý game log majú vlastný URL zdroj; sezónna snímka má dátum načítania, posledný dátum vzorky a hash zdrojového HTML.
 
-- 111 jednoznačne priradených aktuálnych profilov, 919 aktuálnych zápisov.
-- 38 minuloročných profilov, 1 191 minuloročných zápisov.
-- 35 zachovaných hráčov bez jednoznačne priradenej aktuálnej oficiálnej vzorky. Nejednoznačné prezývky, rozdielny zápis mena ani nový hráč z ligového zoznamu sa automaticky nepripájajú k existujúcemu ID.
+- 134 jednoznačne priradených aktuálnych profilov, 1 050 aktuálnych zápisov.
+- 51 minuloročných profilov, 1 431 minuloročných zápisov.
+- 12 zachovaných hráčov bez jednoznačne priradenej aktuálnej oficiálnej vzorky. Nejednoznačné prezývky, rozdielny zápis mena ani nový hráč z ligového zoznamu sa automaticky nepripájajú k existujúcemu ID.
 - Nedoplnené dátumy narodenia, pozície a počet dostupných zápasov zostávajú `null`. Publikovaný vek alebo samotný rok narodenia sa neprepočítava na vymyslený presný dátum narodenia. Pôvodné doložené údaje zostávajú.
 - `SeasonStats` a ploché metriky hráča sú **súčty**; `minutesPerGame` je explicitne odvodený priemer. Klubové karty výslovne zobrazujú body/doskoky/asistencie **na zápas**. Strelecké počty sú zásahy a pokusy.
 - Minúty v SBA profiloch sú publikované zaokrúhlene, preto sú tak označené. Neúčasť alebo zranenie sa nedopĺňa ako zápas s nulovým výkonom. Neoverený údaj sa nenahrádza nulou.

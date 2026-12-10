@@ -117,7 +117,7 @@ Upravené: `src/app/page.tsx`, `src/app/kampan/page.tsx`, `src/app/globals.css`,
 Nové kampane začínajú s 750 000 € a prázdnym tímom. `/hra/supiska` obsahuje
 trh, filtre, potvrdenie podpisu, vlastné zmluvy a zápasovú nomináciu. Profily
 `/hra/hraci/[id]` oddeľujú doložené štatistiky od herných atribútov a uvádzajú
-zdroje. Aktívny trh obsahuje úplnú používateľom potvrdenú súpisku 146 hráčov; 111 hráčov má priradené aktuálne oficiálne zápisy SBA a 38 má vzorku z predchádzajúcej sezóny.
+zdroje. Aktívny trh obsahuje úplnú používateľom potvrdenú súpisku 146 hráčov; 134 hráčov má priradené aktuálne oficiálne zápisy SBA a 51 má vzorku z predchádzajúcej sezóny.
 
 Schéma v3 pod existujúcim kľúčom kampane zachováva staršie zostatky. Zmluvy,
 poplatky a rezervované mzdy sú lokálne pre každú kampaň. Nový parser v3

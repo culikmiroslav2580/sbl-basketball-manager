@@ -30,7 +30,12 @@ test("146 original identities and eleven captain choices are preserved exactly",
     assert.equal(p.nationality,sourced ? sourced.nationality : candidate.reported.nationality);
     if (!p.sourceReferences.some(ref=>ref.id==="sba-current")) assert.deepEqual(p.stats,sourced?.stats ?? candidate.stats);
     else assert.ok(p.statsSeason.gameLogs.length>0);
-    if(!sourced) { assert.deepEqual(p.positions,[]); assert.equal(p.birthDate,null); }
+    const reviewed = load("../src/data/players/imports/verified-player-fields.json")[candidate.sourceId];
+    assert.deepEqual(p.positions, sourced?.positions.length ? sourced.positions : reviewed?.positions?.value ?? []);
+    assert.equal(p.birthDate, sourced?.birthDate ?? reviewed?.birthDate?.value ?? null);
+    for (const [field, evidence] of Object.entries(reviewed ?? {})) {
+      assert.ok(p.sourceReferences.some(ref => ref.fields.includes(field) && ref.url === evidence.url && ref.accessedAt === evidence.verifiedAt));
+    }
   }
   assert.equal(playerCatalog.filter(p => p.captain.selected).length,11);
 });

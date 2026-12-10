@@ -1,0 +1,136 @@
+{
+  "sbl26-04-05": {
+    "birthDate": {
+      "value": "2004-01-19",
+      "url": "https://www.fiba.basketball/en/players/290312-adam-galko",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Presný dátum v profile FIBA."
+    }
+  },
+  "sbl26-04-10": {
+    "birthDate": {
+      "value": "2005-02-15",
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/nitra-blue-wings/301765-lubomir-urban",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Presný dátum v profile FIBA pre Nitru."
+    },
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/nitra-blue-wings/301765-lubomir-urban",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "FIBA uvádza Shooting Guard. Klub používa širšie označenie krídlo."
+    }
+  },
+  "sbl26-05-11": {
+    "birthDate": {
+      "value": "2008-01-14",
+      "url": "https://www.fiba.basketball/en/events/fiba-u16-eurobasket-2024-division-b/teams/slovakia/345898-matus-zlocha",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Presný dátum v profile FIBA."
+    },
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u16-eurobasket-2024-division-b/teams/slovakia/345898-matus-zlocha",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "FIBA uvádza Point Guard a klubová súpiska rozohrávača."
+    }
+  },
+  "sbl26-02-04": {
+    "birthDate": {
+      "value": "1999-12-21",
+      "url": "https://www.fiba.basketball/es/history/233-fiba-u16-eurobasket-division-b/9197/players",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Presný dátum v zozname FIBA."
+    },
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://reports.fiba.basketball/reports/2025/FIBA%20Basketball%20World%20Cup%202027%20European%20Pre-Qualifiers/Window%204/2025-08-02/D1_SVK_SUI/start-list_D1_SVK_SUI_20250802.pdf#page=1",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Pozícia PG v súpiske zápasu FIBA."
+    }
+  },
+  "sbl26-10-01": {
+    "birthDate": {
+      "value": "1997-11-04",
+      "url": "https://lamarcardinals.com/sports/mens-basketball/roster/t-j-atwood/4960",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Presný dátum na univerzitnej súpiske. Guard/Forward nestačí na konkrétnu pozíciu."
+    }
+  },
+  "sbl26-05-01": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.bkmlucenec.sk/supiska",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub uvádza rozohrávača. Prípadné všeobecné označenie krídlo nerozlišuje SF a PF."
+    }
+  },
+  "sbl26-05-02": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.bkmlucenec.sk/supiska",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub uvádza rozohrávača. Prípadné všeobecné označenie krídlo nerozlišuje SF a PF."
+    }
+  },
+  "sbl26-05-04": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.bkmlucenec.sk/supiska",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub uvádza rozohrávača. Prípadné všeobecné označenie krídlo nerozlišuje SF a PF."
+    }
+  },
+  "sbl26-05-06": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.bkmlucenec.sk/supiska",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub uvádza rozohrávača. Prípadné všeobecné označenie krídlo nerozlišuje SF a PF."
+    }
+  },
+  "sbl26-03-03": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://bcprievidza.sk/novinka/moderny-power-forward-prievidzu-posilni-vyhla-20260622",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub výslovne uvádza power forward."
+    }
+  },
+  "sbl26-03-12": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.bcprievidza.sk/novinka/k-prievidzi-sa-pripaja-mvp-albanskej-superlig-20260527",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub výslovne uvádza rozohrávača."
+    }
+  },
+  "sbl26-08-04": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.mbkhandlova.sk/do-pripravy-sa-zapoji-dalsia-americka-posila-oznam/mid/516484/.html",
+      "verifiedAt": "2026-12-10",
+      "uncertainty": "Klub výslovne uvádza rozohrávača."
+    }
+  }
+}

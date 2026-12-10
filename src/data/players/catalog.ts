@@ -1,3 +1,4 @@
+import verifiedFields from "./imports/verified-player-fields.json";
 import officialStats from "./imports/official-stats.json";
 import type { SeasonStats } from "../../lib/players/performance-types";
 import { ratePerformance, PERFORMANCE_VERSION, PERFORMANCE_AS_OF } from "../../lib/players/performance";
@@ -7,9 +8,9 @@ import { verifiedSeed } from "./verified-seed";
 import { workingRoster } from "./working-roster";
 import { ratePlayer } from "../../lib/players/ratings";
 import { quotePlayer } from "../../lib/players/economy";
-import type { Player, RawPlayer } from "../../lib/players/types";
+import type { Player, RawPlayer, Position } from "../../lib/players/types";
 
-export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.0";
+export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.2";
 // User-confirmed roster facts are separate from publicly sourced statistics.
 // Existing profile/contract IDs win; original CSV IDs remain available as sourceRosterId.
 const identities = workingRoster.candidates.map((candidate) => {
@@ -22,8 +23,20 @@ const identities = workingRoster.candidates.map((candidate) => {
     sourceReferences: [], stats: candidate.stats, statsContext: null,
     notes: ["Meno, klub a národnosť: používateľom potvrdený CSV podklad. Verejné zdroje štatistík zatiaľ nedoplnené."],
   };
+  const review = (verifiedFields as Record<string, {
+    birthDate?: { value: string; url: string; verifiedAt: string; uncertainty: string };
+    positions?: { value: string[]; url: string; verifiedAt: string; uncertainty: string };
+  }>)[candidate.sourceId];
+  const birthDate = raw.birthDate === null ? review?.birthDate : undefined;
+  const positions = raw.positions.length === 0 ? review?.positions : undefined;
+  const fieldReferences = Object.entries({ birthDate, positions }).flatMap(([field, source]) =>
+    source ? [{ id: `phase32-${field}`, title: source.uncertainty, url: source.url, accessedAt: source.verifiedAt, fields: [field] }] : [],
+  );
   const identity = {
     ...raw, fullName: candidate.reported.fullName, realWorldClubId: candidate.mappedClubId,
+    birthDate: birthDate?.value ?? raw.birthDate,
+    positions: (positions?.value as Position[] | undefined) ?? raw.positions,
+    sourceReferences: [...raw.sourceReferences, ...fieldReferences],
     gameEligibility: gameEligibility[candidate.sourceId as keyof typeof gameEligibility] as Player["gameEligibility"],
     sourceRosterId: candidate.sourceId, rosterConfidence: "user-confirmed" as const,
     // Preserve publicly sourced nationality on existing profiles; retain CSV spelling in the source artifact.
@@ -35,7 +48,11 @@ const identities = workingRoster.candidates.map((candidate) => {
   return { ...identity, stats: current ? rawFromSeason(current) : identity.stats,
     statsContext: current ? { competition: `TIPOS SBL ${current.season}`,throughDate:current.throughDate,sample:`Oficiálna vzorka: ${current.gamesPlayed} zápasov; súčty, nie priemery.`,minutesPrecision:current.minutesPrecision } : identity.statsContext,
     notes: official?.current ? identity.notes.filter(note=>!note.includes("Verejn\u00e9 zdroje")) : identity.notes,
-    sourceReferences: official?.current ? [...identity.sourceReferences,{id:"sba-current",title:`SBA – oficiálne zápisy ${current!.season}`,url:current!.source,accessedAt:current!.sourceDate,fields:["stats"]},...(previous?[{id:"sba-previous",title:`SBA – zápisy ${previous.season}`,url:previous.source,accessedAt:previous.sourceDate,fields:["statsPreviousSeason"]}]:[])] : identity.sourceReferences,
+    sourceReferences: [
+      ...identity.sourceReferences,
+      ...(official?.current && current ? [{id:"sba-current",title:`SBA – oficiálne zápisy ${current.season}`,url:current.source,accessedAt:current.sourceDate,fields:["stats"]}] : []),
+      ...(previous ? [{id:"sba-previous",title:`SBA – zápisy ${previous.season}`,url:previous.source,accessedAt:previous.sourceDate,fields:["statsPreviousSeason"]}] : []),
+    ],
     statsSeason:current,statsPreviousSeason:previous };
 });
 const pool=identities.map(player=>({id:player.id,positions:player.positions,birthDate:player.birthDate,current:player.statsSeason,previous:player.statsPreviousSeason}));

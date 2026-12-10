@@ -591,5 +591,229 @@
     "playerId": "sbl26-11-13",
     "name": "DOBRAŠINOVIĆ, Vuk",
     "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032952/dobrasinovic-vuk"
+  },
+  {
+    "playerId": "sbl26-01-13",
+    "name": "HORVÁTH, Filip",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032068/horvath-filip",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-10-13",
+    "name": "PIVKO, Michal",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033804/pivko-michal",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-10-11",
+    "name": "DUTKO, Daniel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033805/dutko-daniel",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-09-11",
+    "name": "NIKOLIĆ, Miloš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034041/nikolic-milos",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-08-09",
+    "name": "DOLNÍK, Michal",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035850/dolnik-michal",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-07-13",
+    "name": "VERHOEVEN, Tydus John",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1039803/verhoeven-tydus-john",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-05-10",
+    "name": "SCHLEICHER, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1036024/schleicher-samuel",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-05-08",
+    "name": "BOROS, Zsolt",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035880/boros-zsolt",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-05-06",
+    "name": "FÍZEĽ, Jakub",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035729/fizel-jakub",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-05-04",
+    "name": "LAWRENCE, Tyrin Keionne",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1038771/lawrence-tyrin-keionne",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team"
+  },
+  {
+    "playerId": "sbl26-04-05",
+    "name": "GALKO, Adam",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035820/galko-adam",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1022983/galko-adam"
+  },
+  {
+    "playerId": "sbl26-02-04",
+    "name": "MAJERČÁK, Matej",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032897/majercak-matej",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023277/majercak-matej"
+  },
+  {
+    "playerId": "sbl26-03-03",
+    "name": "POLICELLI, Franklin Andrew",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032090/policelli-franklin-andrew",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://www.bcprievidza.sk/"
+  },
+  {
+    "playerId": "sbl26-03-12",
+    "name": "MASSIE, Jonathan Allen",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032093/massie-jonathan-allen",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://www.bcprievidza.sk/hraci/"
+  },
+  {
+    "playerId": "sbl26-04-10",
+    "name": "URBAN, Ľubomír",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035821/urban-lubomir",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1022985/urban-lubomir",
+    "identitySource": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/nitra-blue-wings/301765-lubomir-urban"
+  },
+  {
+    "playerId": "sbl26-05-01",
+    "name": "ĎURIAN, Šimon",
+    "url": null,
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023831/durian-simon"
+  },
+  {
+    "playerId": "sbl26-05-02",
+    "name": "HAUPT, Lucas Joseph",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035735/haupt-lucas-joseph",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://www.bkmlucenec.sk/supiska"
+  },
+  {
+    "playerId": "sbl26-05-11",
+    "name": "ZLOCHA, Matúš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035727/zlocha-matus",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029650/zlocha-matus"
+  },
+  {
+    "playerId": "sbl26-06-01",
+    "name": "PIVOVAR, Martin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035809/pivovar-martin",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029238/pivovar-martin"
+  },
+  {
+    "playerId": "sbl26-06-13",
+    "name": "BALOGÁČ, Ján",
+    "url": null,
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024786/balogac-jan"
+  },
+  {
+    "playerId": "sbl26-07-06",
+    "name": "BALOGH, Máté",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033793/balogh-mate",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029016/balogh-mate"
+  },
+  {
+    "playerId": "sbl26-07-14",
+    "name": "KALINAY, Samuel",
+    "url": null,
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024557/kalinay-samuel"
+  },
+  {
+    "playerId": "sbl26-08-04",
+    "name": "DAVIS, Clifford Javon",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032911/davis-clifford-javon",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://www.mbkhandlova.sk/do-pripravy-sa-zapoji-dalsia-americka-posila-oznam/mid/516484/.html"
+  },
+  {
+    "playerId": "sbl26-09-04",
+    "name": "KRCHO, Michal",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034376/krcho-michal",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024473/krcho-michal"
+  },
+  {
+    "playerId": "sbl26-09-08",
+    "name": "KUXHAUSEN, Andru Joseph",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034038/kuxhausen-andru-joseph",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://www.kosicewolves.sk/tim/supiska"
+  },
+  {
+    "playerId": "sbl26-10-01",
+    "name": "ATWOOD, Tyrin Ja´Quain",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033807/atwood-tyrin-ja-quain",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1028460/atwood-tyrin-ja-quain",
+    "identitySource": "https://lamarcardinals.com/news/2016/4/13/mens-basketball-hoops-land-two-juco-standouts.aspx"
+  },
+  {
+    "playerId": "sbl26-10-04",
+    "name": "BAMBÚCH, Lukáš",
+    "url": null,
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023335/bambuch-lukas"
+  },
+  {
+    "playerId": "sbl26-10-07",
+    "name": "SOKOLOVSKYI (*HGP), Dmytro",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034374/sokolovskyi-hgp-dmytro",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "name-and-team",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029666/sokolovskyi-hgp-dmytro"
+  },
+  {
+    "playerId": "sbl26-10-10",
+    "name": "CAMPBELL, Dejuan Mikal Lamont",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033810/campbell-dejuan-mikal-lamont",
+    "verifiedAt": "2026-12-10",
+    "uncertainty": "alias-corroborated",
+    "identitySource": "https://s3.us-east-2.amazonaws.com/sidearm.nextgen.sites/calberk.sidearmsports.com/documents/2025/11/23/NOTES-CalMBB_2025_11_25_vsUCLA.pdf#page=1"
   }
 ]
