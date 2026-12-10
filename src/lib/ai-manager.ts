@@ -1,8 +1,8 @@
 import { INITIAL_BUDGET_EUR } from "../data/game-config";
 import { playerCatalog } from "../data/players/catalog";
 import type { CampaignCareer } from "./career-state";
-import { gameDate, GAME_START_DAY } from "./game-calendar";
-import { ageOn, stableHash } from "./players/ratings";
+import { estimatePotential, isDocumentedYoung } from "./players/potential";
+import { stableHash } from "./players/ratings";
 import { financialSummary, signingAssessment } from "./players/economy";
 import { signPlayer } from "./players/campaign-actions";
 import { currentProfile } from "./players/instances";
@@ -25,7 +25,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "transactions" | "confirmedMatchday" | "revision" | "development"> & {
+  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -55,14 +55,18 @@ function score(player: Player, club: AIClub, count: number) {
   const { offense, defense } = profiles.get(player.id)!;
   const fit = .53 * offense + .47 * defense;
   const price = total(player) / 10000;
-  const age = ageOn(player.birthDate, gameDate(GAME_START_DAY));
   const noise = stableHash(`${club.careerId}:${club.clubId}:${player.id}`) % 100 / 100 * (3 + preference / 25);
   const penalty = price * (1 - risk / 200);
   let rating: number;
   switch (archetype) {
     case "star": rating = player.overallRating - penalty * (count < 5 ? .25 : 4.1); break;
     case "moneyball": rating = fit - 2.2 * penalty; break;
-    case "youth": rating = fit - 1.7 * penalty + (age !== null && player.potential !== null ? Math.max(0, 25-age) + (player.potential-player.overallRating)*.6 : 0); break;
+    case "youth": {
+      const young = isDocumentedYoung(player);
+      const potential = young && estimatePotential(player, player.overallRating);
+      rating = fit - 1.7 * penalty + (potential ? 3 + (potential[3] ? (potential[1] - player.overallRating) * .5 : 0) : 0);
+      break;
+    }
     case "defensive": rating = defense * .75 + offense * .25 - penalty * 1.65; break;
     case "offensive": rating = offense * .75 + defense * .25 - penalty * 1.65; break;
     case "budget": rating = .75 * fit + .25 * player.overallRating - 3.8 * penalty; break;

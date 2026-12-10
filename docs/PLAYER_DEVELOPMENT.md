@@ -25,7 +25,7 @@ Každý stupeň trénerského centra pridáva 4 % tréningových XP. Každý stu
 
 Zápasové XP dostáva nasadená inštancia pri uložení výsledku prípravy, ligy, play-in alebo play-off. Minutáž do 40 minút dáva 0,55 XP za minútu pre všeobecnú prax. Ďalšie obmedzené XP prideľujú body do streľby, asistencie so zohľadnením strát do tvorby hry, zisky a bloky do obrany a doskoky do prípravy pod košom. Pravidlá sa zhodujú pre používateľský klub aj AI zápasy. Výška výhry XP priamo nemení.
 
-Zostatok sa vedie po jednotlivých atribútoch v stotinách XP. Cena ďalšieho bodu rastie kvadraticky nad atribútom 45 a o 21 XP za už získaný bod. Udalosť môže pridať najviac jeden bod do konkrétneho atribútu. Strop je 99 a pri jeho dosiahnutí sa zostatok atribútu zahodí. OVR sa odvodzuje zo skutočných rozdielov oproti snímke pri podpise pomocou existujúcich váh `currentProfile`. Vek ani potenciál samy nemenia cenu alebo množstvo XP.
+Zostatok sa vedie po jednotlivých atribútoch v stotinách XP. Cena ďalšieho bodu rastie kvadraticky nad atribútom 45 a o 21 XP za už získaný bod. Udalosť môže pridať najviac jeden bod do konkrétneho atribútu. Strop je 99 a pri jeho dosiahnutí sa zostatok atribútu zahodí. OVR sa odvodzuje zo skutočných rozdielov oproti snímke pri podpise pomocou existujúcich váh `currentProfile`. Od fázy 5.2 [herný potenciál](PLAYER_POTENTIAL.md) ovplyvňuje cenu ďalšieho bodu atribútu. Samotné XP prideľuje tréning alebo zápas.
 
 ## AI a uloženia
 

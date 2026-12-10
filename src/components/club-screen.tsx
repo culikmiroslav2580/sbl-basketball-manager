@@ -4,7 +4,8 @@ import type { CampaignCareer } from "../lib/career-state";
 import { findClub, venueLabel, type Club } from "../data/clubs";
 import { playerCatalog } from "../data/players/catalog";
 import { energySnapshot } from "../lib/simulation/energy";
-import { ClubPlayerHighlights } from "./club-player-highlights";
+import { currentProfile } from "../lib/players/instances";
+import { CareerPlayerHighlights, ClubPlayerHighlights } from "./club-player-highlights";
 import { ClubLogo } from "./club-logo";
 import { CareerScreen } from "./career-screen";
 import { ClubDepartments } from "./club-facility-screen";
@@ -15,12 +16,13 @@ function ClubOverview({ career, club }: { career: CampaignCareer; club: Club }) 
   const energy=energySnapshot(career);
   const results=career.simulation?.results??[];
   const wins=results.filter(result=>result.ownScore>result.opponentScore).length;
-  const owned=career.contracts.flatMap(contract=>{const player=playerCatalog.find(p=>p.id===contract.playerId);return player?[player]:[];});
+  const owned=career.contracts.flatMap(contract=>{const player=playerCatalog.find(p=>p.id===contract.playerId);return player?[currentProfile(player,contract.instance)]:[];});
   const average=owned.length?Math.round(owned.reduce((sum,p)=>sum+p.overallRating,0)/owned.length):null;
   const captains=owned.filter(player=>player.captain?.selected);
   return <>
     <header className="arena-hero arena-backdrop p-6 sm:p-9"><span className="broadcast-label">KLUBOVÁ IDENTITA · {career.season}</span><div className="mt-6 flex flex-wrap items-center gap-5"><ClubLogo club={club} variant="detail" decorative /><div className="min-w-0"><p className="eyebrow text-accent-light">TVOJE FARBY. TVOJA ÉRA.</p><h1 className="section-title mt-3 text-white">Klub</h1><p className="mt-3 display-font text-3xl font-bold uppercase text-white sm:text-4xl">{club.name}</p><p className="mt-2 text-xs text-subtle">{club.city} · {career.season}</p></div></div><p className="mt-5 max-w-150 text-sm leading-7 text-subtle">{club.ambition}</p></header>
-    <ClubPlayerHighlights clubId={club.id} career={career}/>
+    <CareerPlayerHighlights career={career} />
+    <ClubPlayerHighlights clubId={club.id} />
     <WorldClubs key={career.careerId} career={career} />
     <ClubDepartments />
     <ClubUpgrades career={career} />

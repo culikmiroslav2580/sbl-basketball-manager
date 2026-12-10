@@ -15,6 +15,7 @@ function dateLabel(value: string) { const time = Date.parse(value); return Numbe
 export function FinanceScreen() {
   return <CareerScreen active="finance">{(career, club) => {
     const finance = financialSummary(career);
+    const coachTransactions = career.staff?.hires ?? [];
     const upgradeTransactions = career.development?.purchases ?? [];
     const post = postseasonView(career)?.played.map(({fixture,game}) => ({...fixture,...game})) ?? [];
     const ledger = [...leagueScores(career), ...post].flatMap(game => {
@@ -29,8 +30,10 @@ export function FinanceScreen() {
     const allocations = [
       { label: "Prevádzka zápasov – zaplatené", value: finance.matchCostsEUR + costs, color: "bg-muted" },
       { label: "Podpisové poplatky – zaplatené", value: finance.totalSigningFeesEUR, color: "bg-accent" },
+      { label: "Podpisy trénerov – zaplatené", value: finance.staffSigningFeesEUR, color: "bg-accent" },
       { label: "Vylepšenia klubu – zaplatené", value: finance.totalUpgradeCostsEUR, color: "bg-accent-light" },
       { label: "Mzdy – rezervované na zmluvy", value: finance.committedWagesEUR, color: "bg-brand" },
+      { label: "Mzdy trénerov – rezervované", value: finance.staffCommittedWagesEUR, color: "bg-brand" },
       { label: "Prevádzková rezerva", value: finance.operatingReserveEUR, color: "bg-primary-light" },
       { label: "Voľné po rezervách", value: Math.max(0, finance.uncommittedCashEUR), color: "bg-success" },
     ];
@@ -39,6 +42,11 @@ export function FinanceScreen() {
       <section aria-label="Finančný stav klubu" className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["HOTOVOSŤ",finance.cashEUR],["VOĽNÉ PO REZERVÁCH",finance.uncommittedCashEUR],["MESAČNÉ MZDY",finance.monthlyPayrollEUR],["CELÉ ZMLUVNÉ MZDY",finance.committedWagesEUR]].map(([label,value]) => <div key={label} className="game-panel p-5"><p className="text-[9px] font-extrabold tracking-wider text-muted">{label}</p><p className={`score-number mt-3 break-words text-3xl ${Number(value) < 0 ? "text-accent-light" : "text-white"}`}>{formatBudget(Number(value))}</p></div>)}</section>
       {finance.uncommittedCashEUR < 0 && <p role="alert" className="mt-5 border-l-2 border-accent bg-panel p-4 text-sm leading-7 text-accent-light">Hotovosť nepokrýva všetky rezervy. Chýba {formatBudget(-finance.uncommittedCashEUR)}. Existujúce zmluvy zostávajú zachované, ďalšie podpisy kontroluje finančný limit.</p>}
       <section className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Príjmy zo súťaže">{[["ZÁPASOVÉ PRÍJMY",finance.matchRevenueEUR],["NÁKLADY ZÁPASOV",finance.matchCostsEUR],["ODMENY ZA UMIESTNENIE",finance.placementRevenueEUR]].map(([label,value])=><div key={label} className="game-panel p-5"><p className="text-[9px] font-bold text-muted">{label}</p><p className="score-number mt-3 text-3xl text-white">{formatBudget(Number(value))}</p></div>)}</section>
+      {coachTransactions.length > 0 && <section className="game-panel mt-5 p-5" aria-label="Záväzky personálu">
+        <h2 className="text-xl font-bold text-white">Záväzky personálu</h2>
+        <p className="mt-3 text-sm text-muted">{formatBudget(finance.staffMonthlyPayrollEUR)} / mes. · rezerva {formatBudget(finance.staffCommittedWagesEUR)} · poplatky {formatBudget(finance.staffSigningFeesEUR)}</p>
+        <Link href="/hra/personal" className="mt-3 inline-flex min-h-11 items-center text-xs font-bold text-primary-light underline">Trénerský personál</Link>
+      </section>}
       <ClubEconomyPanel career={career}/>
       {career.league && (["Ligové zúčtovanie","Zúčtovanie play-in","Zúčtovanie play-off"] as const).map((label,index) => {
         if (index && !career.postseason) return null;

@@ -3,9 +3,9 @@ import { playerWellbeing, returning, unavailable } from "./wellbeing-state";
 import { playerCatalog } from "../../data/players/catalog";
 import { DEFAULT_TRAINING, DEVELOPMENT_CONFIG, type TrainingPlan } from "../../data/player-development";
 import type { AIClub } from "../ai-manager";
-import { GAME_START_DATE, GAME_START_DAY as gameStart } from "../game-calendar";
+import { GAME_START_DAY as gameStart } from "../game-calendar";
 import { instanceAttribute } from "./instances";
-import { ageOn } from "./ratings";
+import { isDocumentedYoung } from "./potential";
 import type { TrainingAssignment } from "./training-state";
 import type { OwnedContract } from "./types";
 
@@ -13,10 +13,7 @@ const profiles = new Map(playerCatalog.map(player => [player.id, player]));
 const ai = DEVELOPMENT_CONFIG.ai;
 
 export function isDocumentedYouth(playerId: string) {
-  const player = profiles.get(playerId);
-  if (!player?.sourceReferences.some(ref => ref.fields.includes("birthDate"))) return false;
-  const age = ageOn(player.birthDate, GAME_START_DATE);
-  return age !== null && age >= 0 && age <= ai.documentedYouthMaxAge;
+  return isDocumentedYoung(profiles.get(playerId));
 }
 
 export function aiTrainingPlan(club: AIClub, day = gameStart) {

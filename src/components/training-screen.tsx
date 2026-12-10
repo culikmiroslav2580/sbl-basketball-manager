@@ -12,6 +12,7 @@ import { attributeLabels } from "../lib/players/labels";
 import { assignTraining, trainingFacilities } from "../lib/players/training";
 import { validAssignment, type TrainingAssignment } from "../lib/players/training-state";
 import { ATTRIBUTE_KEYS } from "../lib/players/types";
+import { CoachingBenefits } from "./coaching-benefits";
 import { DevelopmentHistory } from "./development-history";
 
 const number = new Intl.NumberFormat("sk-SK", { maximumFractionDigits: 1 });
@@ -76,6 +77,7 @@ export function TrainingScreen({ career }: { career: CampaignCareer }) {
       <p className="mt-3 max-w-3xl text-sm leading-7 text-muted">Trénuje sa v pondelok, utorok, štvrtok a piatok pri posune herného dňa. V deň zápasu sa atribútový tréning vynechá. Regenerácia obnovuje kondíciu bez tréningových XP.</p>
       <Link href="/hra/kalendar" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-primary-light underline underline-offset-4">Otvoriť herný kalendár</Link>
     </header>
+    <div className="mb-5"><CoachingBenefits staff={career.staff} training /></div>
     {!career.contracts.length ? <section className="game-panel p-5 sm:p-7">
       <h2 className="text-lg font-bold text-white">Súpiska je prázdna</h2>
       <Link href="/hra/supiska" className="button-primary mt-4">Prejsť na trh hráčov</Link>

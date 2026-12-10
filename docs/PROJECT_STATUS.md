@@ -9,9 +9,10 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 - **Financie a tabuľka** zobrazujú prípravný turnaj, jeho jednorazovú odmenu a samostatné ligové zúčtovanie.
 - **Individuálny tréning** na `/hra/trening` ukladá samostatné plány, XP a zmeny atribútov každej hráčskej inštancie. [Pravidlá](PLAYER_DEVELOPMENT.md) · [Audit](TRAINING_BALANCE_REPORT.md).
 - **Forma a zdravie** na `/hra/zdravie` sledujú pripravenosť hráčov, morálku, simulované zranenia a návrat do rotácie. [Pravidlá](PLAYER_WELLBEING.md) · [Audit](INJURY_BALANCE_REPORT.md).
+- **Trénerský personál** na `/hra/personal` spravuje šesť platených pozícií a samostatnú mzdovú rezervu. [Pravidlá](COACHING_STAFF.md) · [Audit](COACHING_BALANCE_REPORT.md).
 - **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
 
-Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
+Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Herný potenciál sa zobrazuje ako simulované rozpätie podľa dostupných dokladov. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
 
 Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizácii vznikne záloha pôvodného uloženia. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a perzistentných AI súperov.
 
@@ -37,3 +38,8 @@ Virtuálny kalendár spracúva tréning používateľa aj AI. Odohraný zápas p
 ## Fáza 5.1 · Forma, morálka a zranenia
 
 Každá inštancia má vlastnú formu, morálku a limitovanú históriu zdravia. Hra pri posune dňa spracúva regeneráciu a návrat do záťaže. Pokiaľ zranenia rozbijú nomináciu, používateľ môže zostaviť novú rotáciu z dostupných hráčov. Pri nevyhnutnej kontumácii sa termín uzavrie aj bez odohraných minút.
+
+
+## Fáza 5.2 · Personál a potenciál
+
+Používateľ aj AI môžu zamestnať simulovaných trénerov za rovnakých finančných podmienok. Personál podporuje prípravu, tréning, regeneráciu a morálku. Mzdy zostávajú rezervované. [Herný potenciál](PLAYER_POTENTIAL.md) ovplyvňuje náročnosť individuálneho rozvoja. Klubové karty rozlišujú katalógovú súpisku od zmluvných hráčov kariéry.

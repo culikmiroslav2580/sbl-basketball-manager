@@ -185,3 +185,15 @@ SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node
 ```
 
 [Pravidlá hráčskeho stavu](docs/PLAYER_WELLBEING.md) · [Správa z kalibrácie](docs/INJURY_BALANCE_REPORT.md).
+
+
+## Trénerský personál a herný potenciál
+
+Na `/hra/personal` nájdeš 72 fiktívnych trénerov pre šesť pozícií. Podpisové poplatky sa účtujú raz a mzdy majú vlastnú rezervu. Tréning zobrazuje účinky obsadených pozícií. Hráčske profily a klubové karty zobrazujú simulované rozpätie potenciálu, ktoré ovplyvňuje náročnosť individuálneho rastu.
+
+```sh
+node scripts/audit-coaching.mjs
+SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node scripts/check-coaching-ui.mjs
+```
+
+[Personál](docs/COACHING_STAFF.md) · [Potenciál](docs/PLAYER_POTENTIAL.md) · [Výsledky kalibrácie](docs/COACHING_BALANCE_REPORT.md).

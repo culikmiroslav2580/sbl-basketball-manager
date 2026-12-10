@@ -1,3 +1,7 @@
+import { COACHING } from "../../data/coaching-staff";
+import { playerCatalog } from "../../data/players/catalog";
+import { coachingEffects, combineCoaching } from "../coaching-effects";
+import { isDocumentedYoung, potentialCostFactor, resolvePotential } from "./potential";
 import { DEVELOPMENT_CONFIG as config, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIES, TRAINING_PLANS,
   type TrainingAttribute } from "../../data/player-development";
 import type { CampaignCareer } from "../career-state";
@@ -10,9 +14,11 @@ import { returning, unavailable } from "./wellbeing-state";
 import { emptyTraining, validAssignment, type DevelopmentMilestone, type ProgressSource, type TrainingAssignment } from "./training-state";
 import { ATTRIBUTE_KEYS, type OwnedContract } from "./types";
 
+const profiles = new Map(playerCatalog.map(player => [player.id, player]));
+
 type Award = { xp: number; attributes: readonly TrainingAttribute[] };
 
-function credit(instance: PlayerInstance, day: number, source: ProgressSource, awards: readonly Award[]) {
+function credit(instance: PlayerInstance, playerId: string, day: number, source: ProgressSource, awards: readonly Award[]) {
   const prior = instance.development;
   const training = prior?.training ?? emptyTraining();
   const attributes = { ...prior?.attributes };
@@ -31,6 +37,8 @@ function credit(instance: PlayerInstance, day: number, source: ProgressSource, a
     });
   }
   if (!earned) return instance;
+  const potential = resolvePotential(profiles.get(playerId), instance);
+  const costFactor = potentialCostFactor(potential, instanceOverall(instance));
   for (const [index, key] of TRAINABLE_ATTRIBUTES.entries()) {
     const bank = progress[key] ?? 0;
     if (!bank) continue;
@@ -41,15 +49,15 @@ function credit(instance: PlayerInstance, day: number, source: ProgressSource, a
     }
     const increase = value - instance.base[ATTRIBUTE_KEYS.indexOf(key)];
     const { base, ratingFloor, ratingDivisor, perImprovement } = config.cost;
-    const cost = config.xpPrecision * Math.ceil(base + Math.max(0, value - ratingFloor) ** 2 / ratingDivisor
-      + Math.max(0, increase) * perImprovement);
+    const cost = config.xpPrecision * Math.ceil((base + Math.max(0, value - ratingFloor) ** 2 / ratingDivisor
+      + Math.max(0, increase) * perImprovement) * costFactor);
     if (bank < cost) continue;
     attributes[key] = increase + 1;
     if (bank === cost || value + 1 === config.attributeCap) delete progress[key];
     else progress[key] = bank - cost;
     gained |= 1 << index;
   }
-  const updated = { ...instance, development: { ...prior, attributes } };
+  const updated = { ...instance, potential, development: { ...prior, attributes } };
   const milestones: DevelopmentMilestone[] = gained
     ? [...training.milestones.slice(1 - config.historyLimit), [day, source === "match" ? 1 : 0, instanceOverall(updated), gained]]
     : training.milestones;
@@ -84,7 +92,7 @@ export function trainingFacilities(development: CampaignCareer["development"]) {
 }
 
 export function trainContracts(
-  team: Pick<CampaignCareer, "contracts" | "development">,
+  team: Pick<CampaignCareer, "contracts" | "development" | "staff">,
   day: number,
   matchDay: boolean,
   choose = (contract: OwnedContract) => contract.instance?.development?.training?.assignment,
@@ -92,7 +100,10 @@ export function trainContracts(
   if (day > GAME_START_DAY + config.seasonTrainingDays) return team.contracts;
   // Epoch day zero was Thursday.
   const scheduled = !matchDay && config.weekdays.includes((day + 4) % 7);
-  const { xpBonus, energyDiscount } = trainingFacilities(team.development);
+  const facility = trainingFacilities(team.development);
+  const coaches = coachingEffects(team.staff);
+  const effects = COACHING.effects;
+  const energyDiscount = combineCoaching(facility.energyDiscount, coaches.fatigueDiscount, effects.totalFatigueDiscount);
   return team.contracts.map(contract => {
     if (!contract.instance) return contract;
     const assignment = choose(contract);
@@ -107,11 +118,19 @@ export function trainContracts(
     const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount));
     if (fitness < config.minPostWorkoutFitness) return contract;
-    const xp = effort.xp * (1 + xpBonus);
+    const youth = isDocumentedYoung(profiles.get(contract.playerId)) ? coaches.youthXP : 0;
+    const generalBonus = combineCoaching(facility.xpBonus, youth, effects.totalTrainingXP);
+    const xp = effort.xp * (1 + generalBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;
     const awards: Award[] = [{ xp: xp * (1 - specialization), attributes: TRAINABLE_ATTRIBUTES }];
-    if (specialization) awards.push({ xp: xp * specialization, attributes: TRAINING_PLANS[assignment.plan].attributes });
-    return afterTraining({ ...contract, fitness, instance: credit(contract.instance, day, "training", awards) }, intensity, day, team.development);
+    if (specialization) {
+      const specific = assignment.plan === "shooting" ? coaches.shootingXP
+        : assignment.plan === "defense" || assignment.plan === "rebounding" ? coaches.defenseXP : 0;
+      const bonus = combineCoaching(generalBonus, specific, effects.totalTrainingXP);
+      awards.push({ xp: effort.xp * (1 + bonus) * specialization, attributes: TRAINING_PLANS[assignment.plan].attributes });
+    }
+    return afterTraining({ ...contract, fitness, instance: credit(contract.instance, contract.playerId, day, "training", awards) },
+      intensity, day, team.development, coaches);
   });
 }
 
@@ -132,6 +151,6 @@ export function applyMatchDevelopment(contracts: OwnedContract[], players: reado
       { xp: Math.min(defense.cap, (row.steals + row.blocks) * defense.perStat), attributes: TRAINING_PLANS.defense.attributes },
       { xp: Math.min(rebounding.cap, row.rebounds * rebounding.perStat), attributes: TRAINING_PLANS.rebounding.attributes },
     ];
-    return { ...contract, fitness: row.energyAfter, instance: credit(instance, day, "match", awards) };
+    return { ...contract, fitness: row.energyAfter, instance: credit(instance, contract.playerId, day, "match", awards) };
   });
 }

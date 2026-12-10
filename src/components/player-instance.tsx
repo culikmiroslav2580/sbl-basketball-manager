@@ -3,6 +3,7 @@ import { playerCatalog } from "../data/players/catalog";
 import { ATTRIBUTE_KEYS, type OwnedContract, type Player } from "../lib/players/types";
 import { currentProfile, instanceHistory } from "../lib/players/instances";
 import { attributeLabels } from "../lib/players/labels";
+import { potentialLabel, resolvePotential } from "../lib/players/potential";
 import { playerRoles } from "../lib/players/wellbeing";
 import { PlayerWellbeing } from "./player-wellbeing";
 import { DevelopmentHistory } from "./development-history";
@@ -19,6 +20,7 @@ export function PlayerInstancePanel({ player, contract, career }: { player: Play
   return <section className="game-panel mt-5 p-5 sm:p-7">
     <h2 className="text-xl font-extrabold text-white">Hráč v tvojej kariére</h2>
     <p className="mt-3 text-sm text-primary">Katalógové OVR {source.overallRating} · Pri podpise {contract.instance?.baseOVR ?? source.overallRating} · Aktuálne herné OVR {current.overallRating}</p>
+    <p className="mt-2 text-sm text-muted">Herný potenciál inštancie {potentialLabel(resolvePotential(source, contract.instance))}. Rozpätie ovplyvňuje náročnosť rozvoja.</p>
     <ul className="mt-4 grid grid-cols-2 gap-3 text-xs text-muted sm:grid-cols-4">
       {["Zápasy", "Minúty", "Body", "Asistencie", "Doskoky", "Zisky", "Bloky", "Straty"].map((label, index) =>
         <li key={label} className="border border-line bg-surface p-3">{label}<strong className="mt-2 block text-primary">{index === 0 ? history.length : Number(totals[index - 1].toFixed(2))}</strong></li>)}

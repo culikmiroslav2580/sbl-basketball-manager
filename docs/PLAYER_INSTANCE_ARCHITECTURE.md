@@ -11,3 +11,5 @@ Herné body, minúty, asistencie, doskoky, zisky, bloky a straty sa odvodzujú z
 Migrácia vytvorí snímku pri prvom zápise z aktuálneho katalógu. Staršie zápasy sa priradia podľa pôvodného ID v zodpovedajúcom klube bez zmeny uloženého výsledku. Ak katalóg už neobsahuje pôvodné ID, kontrakt a história sa zachovajú a chýbajúce zdrojové údaje zostanú nedostupné.
 
 Voliteľný stav tréningu v inštancii drží individuálny plán, tréningové a zápasové XP a kompaktné míľniky. Realizované body menia existujúce atribútové rozdiely a profil ich odvodzuje zo snímky pri podpise. Staršie záznamy začínajú bez nových XP. Podrobnosti sú v [individuálnom rozvoji](PLAYER_DEVELOPMENT.md).
+
+Od fázy 5.2 môže snímka inštancie obsahovať aj [herný potenciál](PLAYER_POTENTIAL.md). Rozpätie upravuje náročnosť ďalšieho rozvoja. Katalógové hodnotenia a už realizované rozdiely zostávajú samostatné.

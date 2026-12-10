@@ -46,7 +46,7 @@ export function SigningControl({ player, career, onSigned }: { player: Player; c
             [`Mzdy za ${player.contractMonths} mesiacov – rezervované`, assessment.wagesEUR],
             ["Celkové náklady zmluvy", assessment.totalCostEUR],
             ["Hotovosť po podpise", assessment.cashAfterEUR],
-            ["Všetky rezervované mzdy po podpise", assessment.committedAfterEUR],
+            ["Rezervované mzdy hráčov po podpise", assessment.committedAfterEUR],
             ["Prevádzková rezerva", ECONOMY_CONFIG.operatingReserveEUR],
             ["Voľné prostriedky po rezervách", assessment.freeAfterEUR],
           ].map(([label, value]) => <div key={label} className="flex items-start justify-between gap-5"><dt className="text-muted">{label}</dt><dd className="shrink-0 font-bold text-primary">{formatBudget(Number(value))}</dd></div>)}

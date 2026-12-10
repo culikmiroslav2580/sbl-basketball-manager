@@ -1,5 +1,5 @@
 "use client";
-import { ClubPlayerHighlights } from "../../components/club-player-highlights";
+import { CareerPlayerHighlights } from "../../components/club-player-highlights";
 
 import Link from "next/link";
 import { findClub, formatBudget, type Club } from "@/src/data/clubs";
@@ -27,7 +27,7 @@ function CareerOverview({ career, club }: { career: CampaignCareer; club: Club }
     <CalendarControls career={career} />
     <LeagueOverview career={career} />
     <UpcomingWeek career={career} />
-    <ClubPlayerHighlights clubId={club.id} career={career}/>
+    <CareerPlayerHighlights career={career} />
     <section className="mt-5 grid grid-cols-3 gap-3" aria-label="Základné údaje klubu">{[[String(career.contracts.length),"HRÁČOV V TÍME"],[`${teamEnergy}`,"ENERGIA TÍMU"],[`${results.length} / 20`,"ODOHRANÉ ZÁPASY"]].map(([value,label])=><div key={label} className="game-panel px-3 py-5 text-center sm:px-5"><p className="score-number text-3xl text-white sm:text-5xl">{value}</p><p className="mt-2 text-[8px] font-extrabold tracking-wider text-muted sm:text-[10px]">{label}</p></div>)}</section>
     {!career.league && <div className="mt-6 grid gap-5 xl:grid-cols-[1.25fr_1fr]">
       <section className="game-panel p-6 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><p className="eyebrow text-accent-light">ĎALŠÍ NA PALUBOVKE</p><span className="text-[9px] font-bold tracking-wider text-muted">PRÍPRAVNÁ SÉRIA</span></div>{opponent ? <><div className="mt-7 grid grid-cols-[1fr_auto_1fr] items-center gap-3"><div data-match-team className="flex min-w-0 flex-col items-center text-center"><ClubLogo club={club} variant="grid" decorative /><p className="mt-3 text-xs font-bold text-primary">{club.name}</p></div><span className="display-font text-3xl font-extrabold italic text-muted">VS</span><div data-match-team className="flex min-w-0 flex-col items-center text-center"><ClubLogo club={opponent} variant="grid" decorative /><p className="mt-3 text-xs font-bold text-primary">{opponent.name}</p></div></div><p className="mt-6 text-center text-[10px] font-bold tracking-wide text-muted">ZÁPAS {next!.round} / 20 · {next!.home ? "DOMÁCA PALUBOVKA" : "VONKU"} · {gameDateLabel(next!.day)}</p><Link href="/hra/zapasy" className="button-secondary mt-5 w-full">VSTÚPIŤ DO ZÁPASOVÉHO CENTRA →</Link></> : <p className="mt-6 text-lg text-primary">Prípravná séria je dokončená.</p>}</section>

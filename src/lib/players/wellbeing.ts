@@ -1,3 +1,6 @@
+import { COACHING } from "../../data/coaching-staff";
+import { coachingEffects, combineCoaching } from "../coaching-effects";
+import type { CoachingStaff } from "../coaching-staff-state";
 import { INJURY_LEVELS, PLAYER_ROLES, WELLBEING as rules } from "../../data/player-wellbeing";
 import type { ClubDevelopment } from "../../data/club-upgrades";
 import type { TrainingIntensity } from "../../data/player-development";
@@ -9,7 +12,7 @@ import { stableHash } from "./ratings";
 import { POSITIONS, type AttributeKey, type OwnedContract, type Player, type Position } from "./types";
 import { latestInjury, playerWellbeing, returning, unavailable, type Injury, type Rating, type Severity, type Wellbeing } from "./wellbeing-state";
 
-export type WellbeingTeam = { contracts: OwnedContract[]; development?: ClubDevelopment };
+export type WellbeingTeam = { contracts: OwnedContract[]; development?: ClubDevelopment; staff?: CoachingStaff };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const towardsNeutral = (value: number, rate: number) => value + clamp(rules.neutral - value, -rate, rate);
 function draw(seed: string) {
@@ -31,6 +34,7 @@ function withWellbeing(contract: OwnedContract, state: Wellbeing): OwnedContract
 
 export function recoverPlayers(team: WellbeingTeam, day: number, playerRecovery: number) {
   const level = upgradeLevel(team.development, "recovery");
+  const coaches = coachingEffects(team.staff);
   return team.contracts.map(contract => {
     const injury = latestInjury(contract);
     const stillInjured = unavailable(contract) && (!injury || day < injury[1]);
@@ -45,19 +49,19 @@ export function recoverPlayers(team: WellbeingTeam, day: number, playerRecovery:
     const [, form, morale, load, omissions, reason, ratings, injuries, latestMinutes] = prior;
     const restingForm = day - (ratings.at(-1)?.[0] ?? 0) > rules.form.idleGraceDays;
     return withWellbeing(updated, [1, restingForm ? towardsNeutral(form, rules.form.dailyDecay) : form,
-      towardsNeutral(morale, rules.morale.dailyDecay), Math.max(0, load - rules.load.dailyDecay - level * rules.load.facilityDecay),
+      towardsNeutral(morale, rules.morale.dailyDecay + (morale < rules.neutral ? coaches.moraleRecovery : 0)), Math.max(0, load - rules.load.dailyDecay - level * rules.load.facilityDecay),
       omissions, reason, ratings, injuries, latestMinutes]);
   });
 }
 
-function exposure(contract: OwnedContract, day: number, token: string, level: number, amount: number, baseRisk: number, source: Injury[3]) {
+function exposure(contract: OwnedContract, day: number, token: string, level: number, amount: number, baseRisk: number, source: Injury[3], coaches: ReturnType<typeof coachingEffects>) {
   if (!contract.instance || unavailable(contract)) return contract;
   const [version, form, morale, load, omissions, reason, ratings, injuries, latestMinutes] = playerWellbeing(contract);
   const nextLoad = Math.min(rules.load.max, load + Math.round(amount));
   const injury = rules.injury;
   const risk = baseRisk * (1 + Math.max(0, injury.fitnessThreshold - contract.fitness) * injury.fitnessRiskScale
     + Math.max(0, nextLoad - injury.loadThreshold) * injury.loadRiskScale + (returning(contract, day) ? injury.returnRisk : 0))
-    * (1 - level * injury.facilityProtection);
+    * (1 - combineCoaching(level * injury.facilityProtection, coaches.injuryProtection, COACHING.effects.totalProtection));
   const seed = `wellbeing-v${rules.version}:${contract.instance.id}:${day}:${token}`;
   if (day >= MAX_GAME_DAY || draw(`${seed}:risk`) >= Math.min(injury.maxProbability, risk))
     return withWellbeing(contract, [version, form, morale, nextLoad, omissions, reason, ratings, injuries, latestMinutes]);
@@ -66,15 +70,15 @@ function exposure(contract: OwnedContract, day: number, token: string, level: nu
     : roll < INJURY_LEVELS[0].weight + INJURY_LEVELS[1].weight ? 1 : 2;
   const [minimum, maximum] = INJURY_LEVELS[severity].days;
   const days = minimum + Math.floor(draw(`${seed}:duration`) * (maximum - minimum + 1));
-  const absence = Math.max(injury.minimumDays, Math.round(days * (1 - level * injury.facilityHealing)));
+  const absence = Math.max(injury.minimumDays, Math.round(days * (1 - combineCoaching(level * injury.facilityHealing, coaches.healing, COACHING.effects.totalHealing))));
   const entry: Injury = [day, Math.min(MAX_GAME_DAY, day + absence), severity, source, 0];
   return withWellbeing({ ...contract, injuryStatus: "injured" }, [version, form, morale, nextLoad, omissions, reason,
     ratings, [...injuries.slice(1 - rules.injuryHistoryLimit), entry], latestMinutes]);
 }
 
-export function afterTraining(contract: OwnedContract, intensity: TrainingIntensity, day: number, development?: ClubDevelopment) {
+export function afterTraining(contract: OwnedContract, intensity: TrainingIntensity, day: number, development?: ClubDevelopment, coaches = coachingEffects()) {
   return exposure(contract, day, "training", upgradeLevel(development, "recovery"), rules.load.training[intensity],
-    rules.injury.trainingBase[intensity], 0);
+    rules.injury.trainingBase[intensity], 0, coaches);
 }
 
 export function restPlayer(contract: OwnedContract) {
@@ -108,6 +112,7 @@ export function afterMatch(
   const nominated = new Set(team.confirmedMatchday);
   const rotation = new Map(team.tactics?.rotation.map(row => [row.playerId, row.minutes]));
   const level = upgradeLevel(team.development, "recovery");
+  const coaches = coachingEffects(team.staff);
   return team.contracts.map(contract => {
     if (!contract.instance) return contract;
     const [version, form, morale, load, omissions, previousReason, ratings, injuries, latestMinutes] = playerWellbeing(contract);
@@ -127,7 +132,7 @@ export function afterMatch(
     const streak = selection ? 0 : Math.min(rules.morale.maxOmittedStreak, omissions + 1);
     const playing = clamp((minutes - expected) * rules.morale.minutesScale, -rules.morale.maxMinutesImpact, rules.morale.maxMinutesImpact);
     const omission = expected > 0 ? Math.min(rules.morale.maxOmittedImpact, Math.max(0, streak - rules.morale.omittedGrace)) : 0;
-    const result = won ? rules.morale.resultImpact : -rules.morale.resultImpact;
+    const result = won ? rules.morale.resultImpact : -rules.morale.resultImpact * (1 - coaches.lossBuffer);
     const momentum = playing + result - omission;
     const target = clamp(rules.neutral + momentum * rules.morale.minutesPace, rules.morale.minTarget, rules.morale.maxTarget);
     const nextMorale = Math.round(morale + (target - morale) * rules.morale.adjustmentRate);
@@ -143,7 +148,7 @@ export function afterMatch(
     const updated = withWellbeing(contract, [version, nextForm, nextMorale, load, streak, reason, history, injuries, Math.round(minutes)]);
     if (!row) return updated;
     const risk = rules.injury.matchBase * Math.min(rules.injury.matchExposureCap, minutes / rules.injury.matchReferenceMinutes);
-    return exposure(updated, day, fixtureId, level, minutes * rules.load.matchPerMinute, risk, 1);
+    return exposure(updated, day, fixtureId, level, minutes * rules.load.matchPerMinute, risk, 1, coaches);
   });
 }
 

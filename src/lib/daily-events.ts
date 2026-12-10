@@ -12,8 +12,8 @@ type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 
 const dailyEvents: readonly DailyEvent[] = [
   (career, day) => {
-    const recovery = recoveryRates(career);
     const playing = matchClubs(career, day);
+    const recovery = recoveryRates(career, playing.has(career.clubId));
     const contracts = recoverPlayers(career, day, recovery.player);
     return {
       ...career,

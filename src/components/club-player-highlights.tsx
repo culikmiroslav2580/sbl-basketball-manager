@@ -1,15 +1,71 @@
-"use client";
 import Link from "next/link";
 import { playerCatalog } from "../data/players/catalog";
-import { formatBudget } from "../data/clubs";
-import { clubHighlights } from "../lib/players/club-highlights";
-import { ageOn } from "../lib/players/ratings";
-import { SEASON_START } from "../lib/players/performance";
-import { nationalityLabel } from "../lib/players/labels";
+import { careerHighlights, clubHighlights, type Highlight } from "../lib/players/club-highlights";
+import { documentedPlayerAge, potentialLabel, resolvePotential } from "../lib/players/potential";
 import type { CampaignCareer } from "../lib/career-state";
-import { marketCatalog } from "../lib/players/market-rounds";
+import type { Player } from "../lib/players/types";
 import { PlayerJersey } from "./player-jersey";
-export function ClubPlayerHighlights({clubId,career}:{clubId:string;career?:CampaignCareer}) {
- const highlights=clubHighlights(clubId,career?marketCatalog(career,playerCatalog):playerCatalog);
- return <section aria-label="Hviezda a prospect klubu" className="mt-6"><p className="mb-4 text-[11px] leading-7 text-muted">Klubový úvodník podľa reálnej používateľom potvrdenej súpisky a dostupných oficiálnych štatistík. Hráči neprechádzajú automaticky do tvojej fantasy súpisky.</p><div className="grid gap-4 xl:grid-cols-2">{([{kind:"star",title:"STAR PLAYER",player:highlights.star},{kind:"prospect",title:"TOP PROSPECT",player:highlights.prospect}] as const).map(({kind,title,player})=><article key={kind} data-club-highlight={kind} className="game-panel relative overflow-hidden border-t-2 border-t-brand p-5 sm:p-7"><p className="eyebrow text-accent-light">{title}</p>{!player?<><h2 className="mt-5 text-2xl font-bold uppercase text-white">{kind==="prospect"?"Prospect zatiaľ neurčený":"Hviezda zatiaľ neurčená"}</h2><p className="mt-4 text-xs leading-7 text-muted">{kind==="prospect"?"Nemáme overeného odlišného hráča do 23 rokov s doloženým vekom a dostatočnou výkonnostnou históriou. Vek ani potenciál neodhadujeme z mena.":"Chýba dostatočný štatistický podklad na zmysluplný výber hviezdy."}</p></>:<><div className="mt-5 flex items-center gap-4"><PlayerJersey name={player.fullName}/><div className="min-w-0 flex-1"><Link href={`/hra/hraci/${player.id}`} className="display-font break-words text-3xl font-bold uppercase text-white hover:text-primary-light">{player.fullName}</Link><p className="mt-2 text-[11px] leading-6 text-muted">{player.positions.join(" / ")||"Pozícia neoverená"} · {ageOn(player.birthDate,SEASON_START)===null?"Vek neoverený":`${ageOn(player.birthDate,SEASON_START)} rokov na začiatku sezóny`} · {nationalityLabel(player.nationality)}</p></div><div className="rating-badge"><strong className="display-font text-3xl">{player.overallRating}</strong><span className="text-[8px]">OVR</span></div></div><div className="mt-5 grid grid-cols-3 gap-3">{([['points','BODY'],['rebounds','DOSKOKY'],['assists','ASISTENCIE']] as const).map(([key,label])=><div key={key} className="border border-line bg-surface p-3"><p className="score-number text-2xl text-white">{player.statsSeason?.gamesPlayed&&player.statsSeason[key]!==null?((player.statsSeason[key]??0)/player.statsSeason.gamesPlayed).toFixed(1):"—"}</p><p className="mt-1 text-[8px] text-muted">{label} / ZÁPAS</p></div>)}</div><p className="mt-5 text-xs leading-7 text-subtle">{kind==="prospect"?`Herný potenciál ${player.potential} (+${player.potential!-player.overallRating} oproti OVR). Odhad modelu, nie fakt ani záruka rozvoja.${player.performance?.trendPercentile===null?" Trend chýba: nízka istota potenciálu.":""}`:player.performance?.strengths.length?`V dostupnej štatistickej vzorke vyniká: ${player.performance.strengths.slice(0,2).join(", ").toLocaleLowerCase("sk")}. Výber vychádza z percentilov, nie reputácie.`:"Najvyššie hodnotený dostupný profil klubu; vzorka zatiaľ nepodporuje silné skautské závery."}</p><div className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4"><div><p className="text-[9px] text-muted">HERNÁ CENA</p><p className="mt-2 text-sm font-bold text-white">{formatBudget(player.marketValueEUR)}</p></div><div><p className="text-[9px] text-muted">TÝŽDENNÁ VÝPLATA</p><p className="mt-2 text-sm font-bold text-white">{formatBudget(player.weeklyWage??0)}</p></div></div><p className="mt-4 text-[10px] leading-6 text-muted">{player.performance?.provisional||(kind==="star"&&highlights.starProvisional)?"PREDBEŽNÝ VÝBER":"PODLOŽENÝ HERNÝ VÝBER"} · istota ratingu {player.confidence??0} % · aktualizácia {player.ratingUpdatedAt}. {kind==="star"&&"Klubový titul neznamená automaticky ligový rating 80+."}</p></>}</article>)}</div></section>;
+
+function catalogEntry(player: Player | null, reason: string): Highlight | null {
+  return player && { player, potential: resolvePotential(player), growth: null, reason };
+}
+
+function Highlights({ catalog, star, prospect }: { catalog: boolean; star: Highlight | null; prospect: Highlight | null }) {
+  const title = catalog ? "Katalógový klub" : "Tvoje mužstvo";
+  return <section aria-label={title} className="mt-6">
+    <h2 className="text-xl font-extrabold text-white">{title}</h2>
+    <p className="mt-2 text-xs leading-6 text-muted">{catalog
+      ? "Výber z potvrdenej reálnej súpisky a dostupných športových štatistík."
+      : "Výber zo zmluvných hráčov tejto kariéry."}</p>
+    <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      {([{ kind: "star", name: "Star Player", entry: star }, { kind: "prospect", name: "Top Prospect", entry: prospect }] as const)
+        .map(({ kind, name, entry }) => <article key={kind} {...(catalog ? { "data-club-highlight": kind } : { "data-career-highlight": kind })}
+          className="game-panel min-w-0 border-t-2 border-t-brand p-5 sm:p-7">
+          <h3 className="eyebrow text-accent-light">{name}</h3>
+          {!entry ? <p className="mt-4 text-sm leading-7 text-muted">{kind === "prospect"
+            ? "Prospekt zatiaľ neurčený. Výber vyžaduje doložený vek do 23 rokov a dostatočné údaje pre herný model."
+            : "Hviezda zatiaľ neurčená."}</p> : <HighlightContent entry={entry} catalog={catalog} />}
+        </article>)}
+    </div>
+  </section>;
+}
+
+function HighlightContent({ entry, catalog }: { entry: Highlight; catalog: boolean }) {
+  const { player, potential, growth, reason } = entry;
+  const age = documentedPlayerAge(player);
+  return <>
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <PlayerJersey name={player.fullName} />
+      <div className="min-w-0 flex-1">
+        <Link href={`/hra/hraci/${player.id}`} className="break-words text-lg font-extrabold text-white hover:underline">{player.fullName}</Link>
+        <p className="mt-1 text-xs text-muted">{age === null ? "Vek neoverený" : `${age} rokov pri štarte sezóny`}</p>
+      </div>
+    </div>
+    <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-line py-3 text-xs">
+      <div><dt className="text-muted">{catalog ? "Katalógové OVR" : "Aktuálne OVR"}</dt><dd className="mt-1 text-lg font-bold text-white">{player.overallRating}</dd></div>
+      <div><dt className="text-muted">Herný potenciál</dt><dd className="mt-1 font-bold text-primary">{potentialLabel(potential)}</dd></div>
+      {growth !== null && <div><dt className="text-muted">Progres od podpisu</dt><dd className="mt-1 font-bold text-primary">{growth >= 0 ? "+" : ""}{growth} OVR</dd></div>}
+    </dl>
+    <p className="mt-3 text-xs leading-6 text-muted">{reason}</p>
+    {catalog && !!player.statsSeason?.gamesPlayed && <dl className="mt-3 grid grid-cols-3 gap-3 text-xs">
+      {([["points", "Body"], ["rebounds", "Doskoky"], ["assists", "Asistencie"]] as const).map(([field, label]) => {
+        const value = player.statsSeason?.[field];
+        return <div key={field}><dt className="text-muted">{label} / zápas</dt>
+          <dd className="mt-1 font-bold text-primary">{value == null ? "—" : (value / player.statsSeason!.gamesPlayed!).toFixed(1)}</dd></div>;
+      })}
+    </dl>}
+  </>;
+}
+
+export function ClubPlayerHighlights({ clubId }: { clubId: string }) {
+  const selection = clubHighlights(clubId, playerCatalog);
+  return <Highlights catalog
+    star={catalogEntry(selection.star, selection.starProvisional
+      ? "Predbežný výber podľa najvyššieho dostupného katalógového OVR."
+      : "Najvyššie OVR medzi hráčmi s dostatočnou športovou vzorkou.")}
+    prospect={catalogEntry(selection.prospect, "Doložený vek do 23 rokov a najvyššia vhodná hranica herného rozvoja.")} />;
+}
+
+export function CareerPlayerHighlights({ career }: { career: CampaignCareer }) {
+  return <Highlights catalog={false} {...careerHighlights(career.contracts, playerCatalog)} />;
 }

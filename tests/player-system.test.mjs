@@ -48,7 +48,14 @@ test("round processing is idempotent and preserves fixed existing wages while pr
 });
 test("all clubs have separate star/prospect or honest empty states, without inferred ages",()=>{
  for(const club of clubs){const h=clubHighlights(club.id,playerCatalog);assert.ok(!h.star||h.star.realWorldClubId===club.id);assert.ok(!h.prospect||h.prospect.id!==h.star?.id);assert.ok(!h.prospect||h.prospect.birthDate!==null);}
- const base={...playerCatalog[0],realWorldClubId:"inter",birthDate:null,performance:{...playerCatalog[0].performance,provisional:false},confidence:90};const star={...base,id:"star",overallRating:85,potential:null};const prospect={...base,id:"prospect",overallRating:75,potential:90,birthDate:"2005-01-01"};const h=clubHighlights("inter",[star,prospect]);assert.equal(h.star.id,"star");assert.equal(h.prospect.id,"prospect");assert.equal(clubHighlights("empty",[]).star,null);
+ const base = { ...playerCatalog[0], realWorldClubId: "inter", birthDate: null, performance: { ...playerCatalog[0].performance, provisional: false }, confidence: 90 };
+ const star = { ...base, id: "star", overallRating: 85 };
+ const prospect = { ...base, id: "prospect", overallRating: 75, birthDate: "2005-01-01",
+   statsSeason: stats({ gamesPlayed: 10, minutes: 220 }), sourceReferences: [{ fields: ["birthDate", "stats"] }] };
+ const h = clubHighlights("inter", [star, prospect]);
+ assert.equal(h.star.id, "star"); assert.equal(h.prospect.id, "prospect");
+ assert.equal(clubHighlights("inter", [star, { ...prospect, sourceReferences: [] }]).prospect, null);
+ assert.equal(clubHighlights("empty", []).star, null);
 });
 test("potential requires verified young age/history; trend estimate uses only played chronological logs",()=>{
  const logs=Array.from({length:10},(_,i)=>({gameId:String(i),date:`2026-10-${String(i+1).padStart(2,'0')}`,minutes:30,points:5+i,assists:2,rebounds:4,steals:1,blocks:0,turnovers:1}));
@@ -56,7 +63,13 @@ test("potential requires verified young age/history; trend estimate uses only pl
  assert.equal(trueShooting(stats()),100/(2*(80+.44*30)));
 });
 test("unknown potential sorts last in both market directions without using legacy estimated attribute",()=>{
- const {searchPlayers,EMPTY_FILTERS}=load("../src/lib/players/search.ts");const base=playerCatalog[0],items=[{...base,id:"a",fullName:"A",potential:null},{...base,id:"b",fullName:"B",potential:90},{...base,id:"c",fullName:"C",potential:80}];assert.deepEqual(searchPlayers(items,[],{...EMPTY_FILTERS,sort:"potential:desc"}).map(p=>p.id),["b","c","a"]);assert.deepEqual(searchPlayers(items,[],{...EMPTY_FILTERS,sort:"potential:asc"}).map(p=>p.id),["c","b","a"]);
+ const { searchPlayers, EMPTY_FILTERS } = load("../src/lib/players/search.ts");
+ const base = { ...playerCatalog[0], birthDate: "2005-01-01", confidence: 90,
+   statsSeason: stats({ gamesPlayed: 10, minutes: 220 }), sourceReferences: [{ fields: ["birthDate", "stats"] }] };
+ const items = [{ ...base, id: "a", fullName: "A", birthDate: null, potential: 99 },
+   { ...base, id: "b", fullName: "B", overallRating: 75 }, { ...base, id: "c", fullName: "C", overallRating: 60 }];
+ assert.deepEqual(searchPlayers(items, [], { ...EMPTY_FILTERS, sort: "potential:desc" }).map(p => p.id), ["b", "c", "a"]);
+ assert.deepEqual(searchPlayers(items, [], { ...EMPTY_FILTERS, sort: "potential:asc" }).map(p => p.id), ["c", "b", "a"]);
 });
 
 test("closing-round targets re-run sourced ratings instead of trusting a stale cached OVR or price",()=>{

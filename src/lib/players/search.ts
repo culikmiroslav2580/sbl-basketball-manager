@@ -1,4 +1,5 @@
 import { findClub } from "../../data/clubs";
+import { resolvePotential } from "./potential";
 import { ageOn } from "./ratings";
 import { ATTRIBUTE_KEYS, type AttributeKey, type Player } from "./types";
 
@@ -24,7 +25,10 @@ export function searchPlayers(players: Player[], ownedIds: string[], f: PlayerFi
   });
   const [key, direction] = f.sort.split(":");
   function value(p: Player): number | null {
-    if (key === "potential") return p.potential;
+    if (key === "potential") {
+      const [, , high, modeled] = resolvePotential(p);
+      return modeled ? high : null;
+    }
     if (key === "weeklyWage") return p.weeklyWage ?? null;
     if (key === "age") return ageOn(p.birthDate);
     if (key === "marketValueEUR" || key === "monthlyWageEUR" || key === "overallRating") return p[key];

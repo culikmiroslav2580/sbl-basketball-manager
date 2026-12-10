@@ -1,6 +1,7 @@
 import { ATTRIBUTE_KEYS, type AttributeKey, type OwnedContract, type Player } from "./types";
 import { DEVELOPMENT_CONFIG } from "../../data/player-development";
 import { validTraining, type TrainingState } from "./training-state";
+import { estimatePotential, validPotential, type Potential } from "./potential";
 import { validWellbeing, type Wellbeing } from "./wellbeing-state";
 import type { MatchPlayer } from "../simulation/types";
 
@@ -11,6 +12,7 @@ export type PlayerInstance = {
   baseOVR: number;
   base: number[];
   wellbeing?: Wellbeing;
+  potential?: Potential;
   development?: {
     attributes?: Partial<Record<AttributeKey, number>>;
     training?: TrainingState;
@@ -28,7 +30,7 @@ export function instanceId(careerId: string, clubId: string, playerId: string) {
 
 export function createInstance(careerId: string, clubId: string, player: Player): PlayerInstance {
   return { version: 1, id: instanceId(careerId, clubId, player.id), sourceVersion: player.catalogVersion,
-    baseOVR: player.overallRating, base: ATTRIBUTE_KEYS.map(key => player.attributes[key].value) };
+    baseOVR: player.overallRating, potential: estimatePotential(player, player.overallRating), base: ATTRIBUTE_KEYS.map(key => player.attributes[key].value) };
 }
 
 const weights = [3, 3, 1, 4, 1, 4, 5, 2, 1, 1, 1, 1, 1, 0];
@@ -57,7 +59,8 @@ const bounded = (value: unknown, min: number, max: number) => typeof value === "
 export function validInstance(value: unknown, expected: string): value is PlayerInstance {
   if (!record(value) || value.version !== 1 || value.id !== expected || typeof value.sourceVersion !== "string"
     || !bounded(value.baseOVR, 1, 99) || !Array.isArray(value.base) || value.base.length !== ATTRIBUTE_KEYS.length
-    || !value.base.every(n => bounded(n, 1, 99)) || value.wellbeing !== undefined && !validWellbeing(value.wellbeing)) return false;
+    || !value.base.every(n => bounded(n, 1, 99)) || value.wellbeing !== undefined && !validWellbeing(value.wellbeing)
+    || value.potential !== undefined && !validPotential(value.potential, value.baseOVR as number)) return false;
   const d = value.development;
   if (d === undefined) return true;
   return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)

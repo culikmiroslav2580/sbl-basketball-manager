@@ -1,3 +1,5 @@
+import { COACHING } from "../../data/coaching-staff";
+import { coachingEffects } from "../coaching-effects";
 import { clubBonuses } from "../club-bonuses";
 import { DAILY_PLAYER_RECOVERY, DAILY_TEAM_RECOVERY, INITIAL_TEAM_ENERGY, MAX_ENERGY, PRESEASON_MATCH_COUNT } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
@@ -10,9 +12,11 @@ export const MATCH_CONFIG = {
   seriesMatches: PRESEASON_MATCH_COUNT,
 } as const;
 
-export function recoveryRates(career: Pick<CampaignCareer, "development">) {
+export function recoveryRates(career: Pick<CampaignCareer, "development" | "staff">, matchDay = false) {
   const bonus = clubBonuses(career).dailyRecoveryBonus;
-  return { team: DAILY_TEAM_RECOVERY + bonus, player: DAILY_PLAYER_RECOVERY + bonus };
+  const staff = coachingEffects(career.staff);
+  return { team: DAILY_TEAM_RECOVERY + bonus + (matchDay ? staff.teamPreparation : 0),
+    player: DAILY_PLAYER_RECOVERY + Math.min(COACHING.effects.totalPersonalRecoveryBonus, bonus + staff.personalRecovery) };
 }
 
 export function energySnapshot(career: CampaignCareer) {
