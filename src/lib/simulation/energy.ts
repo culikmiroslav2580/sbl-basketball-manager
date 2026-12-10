@@ -10,7 +10,7 @@ export const MATCH_CONFIG = {
   seriesMatches: PRESEASON_MATCH_COUNT,
 } as const;
 
-export function recoveryRates(career: CampaignCareer) {
+export function recoveryRates(career: Pick<CampaignCareer, "development">) {
   const bonus = clubBonuses(career).dailyRecoveryBonus;
   return { team: DAILY_TEAM_RECOVERY + bonus, player: DAILY_PLAYER_RECOVERY + bonus };
 }

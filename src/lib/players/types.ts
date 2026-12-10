@@ -1,3 +1,4 @@
+import type { PlayerInstance } from "./instances";
 import type { PerformanceRating, SeasonStats } from "./performance-types";
 export const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
 export type Position = typeof POSITIONS[number];
@@ -71,6 +72,7 @@ export type Player = RawPlayer & {
   injuryStatus: "unknown" | "healthy" | "injured";
 };
 export type OwnedContract = {
+  instance?: PlayerInstance;
   playerId: string;
   fullName: string;
   signedAt: string;

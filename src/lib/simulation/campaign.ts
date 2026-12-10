@@ -1,10 +1,15 @@
 import { processMarketRound, recalculateMarketCatalog } from "../players/market-rounds";
 import { settleNewMatch } from "../club-economy";
-import { clubBonuses } from "../club-bonuses";
+import { playerCatalog } from "../../data/players/catalog";
+import { prepareAI } from "../ai-manager";
+import { playBackgroundGames, settleAI } from "../game-world";
+import { preseasonCompetition } from "../competition/preseason";
+import { CLUB_ECONOMY } from "../../data/club-economy";
+import { matchTeam } from "./team";
 import type { CampaignCareer } from "../career-state";
 import type { Player } from "../players/types";
 import { validateTactics } from "../tactics";
-import { energySnapshot, MATCH_CONFIG, playerEnergyCost, teamEnergyCost } from "./energy";
+import { energySnapshot } from "./energy";
 import { gameActionTime, gameDateLabel, nextScheduledMatch } from "../game-calendar";
 import { MATCH_ENGINE_VERSION, simulateMatch } from "./engine";
 
@@ -26,26 +31,33 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   if (!ready.valid || !career.tactics || !ready.validation) throw new Error(ready.errors.join(" "));
   const { day, ...fixture } = ready.fixture;
   const now = gameActionTime(career);
-  const fatigue = Math.ceil(Math.max(0, MATCH_CONFIG.teamFatigueThreshold - ready.energy.team) / 3);
-  const participants = Object.entries(ready.validation.playerMinutes).filter(([, minutes]) => minutes > 0).map(([id, minutes]) => ({ player: catalog.find(p => p.id === id)!, minutes, energy: Math.max(1, ready.energy.players[id] - fatigue) }));
-  const bonuses = clubBonuses(career);
-  const simulated = simulateMatch(participants, career.tactics.settings, `${career.careerId}:${ready.fixture.fixtureId}:${MATCH_ENGINE_VERSION}`, { ...bonuses, home: ready.fixture.home });
-  const teamEnergyAfter = Math.max(0, ready.energy.team - teamEnergyCost(career.tactics.settings, simulated.duration, bonuses.teamEnergyReduction));
-  const players = simulated.players.map(row => {
-    const actualEnergy = ready.energy.players[row.playerId];
-    const player = participants.find(p => p.player.id === row.playerId)!.player;
-    return { ...row, energyBefore: actualEnergy,
-      energyAfter: Math.max(1, actualEnergy - playerEnergyCost(player, row.minutes, career.tactics!.settings, bonuses.playerEnergyReduction)) };
-  });
+  const host = matchTeam({ ...career, tactics: career.tactics, teamEnergy: ready.energy.team }, catalog, fixture.home);
+  const rival = career.world?.clubs.find(club => club.clubId === fixture.opponentClubId);
+  const opponent = rival && prepareAI(rival, day);
+  const guest = opponent && matchTeam(opponent, playerCatalog, !fixture.home);
+  const simulated = simulateMatch(host.participants, host.settings, `${career.careerId}:${fixture.fixtureId}:${MATCH_ENGINE_VERSION}`, host.bonuses, undefined, guest);
+  const teamEnergyAfter = host.teamAfter(simulated.duration);
+  const players = host.resultRows(simulated.players);
+  const opponentPlayers = guest?.resultRows(simulated.opponentPlayers!);
   const result = {
-    ...fixture, ...simulated, players, settings: { ...career.tactics.settings },
+    ...fixture, ...simulated, players, ...(guest ? { opponentPlayers, opponentSettings: guest.settings } : {}), settings: { ...career.tactics.settings },
     playedAt: now, availableAt: now + 1,
-    engineVersion: MATCH_ENGINE_VERSION, catalogVersion: participants[0].player.catalogVersion,
+    engineVersion: MATCH_ENGINE_VERSION, catalogVersion: host.participants[0].player.catalogVersion,
     teamEnergyBefore: ready.energy.team, teamEnergyAfter,
   };
+  let world = career.world;
+  if (world && opponent && guest && opponentPlayers) {
+    const played = settleAI(opponent, opponentPlayers, guest.teamAfter(simulated.duration), result.opponentScore > result.ownScore, !fixture.home);
+    world = playBackgroundGames(career, { ...world, clubs: world.clubs.map(club => club.clubId === played.clubId ? played : club) }, fixture.round);
+    if (fixture.round === career.calendar.matchDays.length) {
+      const standings = preseasonCompetition(career.clubId, career.season, [...(career.simulation?.results ?? []), result], world.games).standings;
+      world = { ...world, clubs: world.clubs.map(club => ({ ...club, budgetEur: club.budgetEur
+        + CLUB_ECONOMY.placementEUR[standings.find(row => row.club.id === club.clubId)!.rank - 1] })) };
+    }
+  }
   const after = new Map(result.players.map(p => [p.playerId, p.energyAfter]));
   return {
-    ...career, calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch(career, result), revision: career.revision + 1,
+    ...career, ...(world ? { world } : {}), calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch({ ...career, world }, result), revision: career.revision + 1,
     playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
     contracts: career.contracts.map(c => ({ ...c, fitness: after.get(c.playerId) ?? ready.energy.players[c.playerId] })),
     ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),

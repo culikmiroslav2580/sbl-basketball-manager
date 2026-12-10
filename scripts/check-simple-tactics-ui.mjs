@@ -8,7 +8,7 @@ const load=createRequire(import.meta.url);
 load.extensions[".ts"]=(m,p)=>m._compile(ts.transpileModule(readFileSync(p,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,p);
 const {playerCatalog}=load("../src/data/players/catalog.ts");
 const {gameForeignStatus}=load("../src/lib/players/roster.ts");
-const {createCampaign}=load("../src/lib/career-state.ts");
+const {createBaseCampaign:createCampaign}=load("../src/lib/career-state.ts");
 const {signPlayer,confirmMatchday}=load("../src/lib/players/campaign-actions.ts");
 const {validateTactics}=load("../src/lib/tactics.ts");
 const {POSITIONS}=load("../src/lib/players/types.ts");

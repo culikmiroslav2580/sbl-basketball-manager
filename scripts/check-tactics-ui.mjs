@@ -8,7 +8,7 @@ import ts from "typescript";
 const load=createRequire(import.meta.url);
 load.extensions[".ts"]=(module,filename)=>module._compile(ts.transpileModule(readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename);
 const { playerCatalog }=load("../src/data/players/catalog.ts");
-const { createCampaign }=load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign }=load("../src/lib/career-state.ts");
 const { signPlayer,confirmMatchday }=load("../src/lib/players/campaign-actions.ts");
 const { POSITIONS }=load("../src/lib/players/types.ts");
 const { chromium }=await import(pathToFileURL(process.env.SBL_PLAYWRIGHT_MODULE??"/tmp/sbl-browser-qa/node_modules/playwright/index.mjs").href);

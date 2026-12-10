@@ -9,6 +9,7 @@ import { ClubLogo } from "./club-logo";
 import { CareerScreen } from "./career-screen";
 import { ClubDepartments } from "./club-facility-screen";
 import { ClubUpgrades } from "./club-upgrades";
+import { WorldClubs } from "./world-clubs";
 import { Icon } from "./ui";
 function ClubOverview({ career, club }: { career: CampaignCareer; club: Club }) {
   const energy=energySnapshot(career);
@@ -20,6 +21,7 @@ function ClubOverview({ career, club }: { career: CampaignCareer; club: Club }) 
   return <>
     <header className="arena-hero arena-backdrop p-6 sm:p-9"><span className="broadcast-label">KLUBOVÁ IDENTITA · {career.season}</span><div className="mt-6 flex flex-wrap items-center gap-5"><ClubLogo club={club} variant="detail" decorative /><div className="min-w-0"><p className="eyebrow text-accent-light">TVOJE FARBY. TVOJA ÉRA.</p><h1 className="section-title mt-3 text-white">Klub</h1><p className="mt-3 display-font text-3xl font-bold uppercase text-white sm:text-4xl">{club.name}</p><p className="mt-2 text-xs text-subtle">{club.city} · {career.season}</p></div></div><p className="mt-5 max-w-150 text-sm leading-7 text-subtle">{club.ambition}</p></header>
     <ClubPlayerHighlights clubId={club.id} career={career}/>
+    <WorldClubs key={career.careerId} career={career} />
     <ClubDepartments />
     <ClubUpgrades career={career} />
     <section aria-label="Prehľad klubu" className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">{[[String(career.contracts.length),"VLASTNÍ HRÁČI"],[average===null?"—":String(average),"PRIEMERNÉ HERNÉ OVR"],[String(energy.team),"ENERGIA TÍMU"],[`${wins} – ${results.length-wins}`,"PRÍPRAVA: VÝHRY – PREHRY"]].map(([value,label])=><div key={label} className="game-panel p-5 text-center"><p className="score-number text-4xl text-white">{value}</p><p className="mt-2 text-[9px] font-extrabold tracking-wide text-muted">{label}</p></div>)}</section>

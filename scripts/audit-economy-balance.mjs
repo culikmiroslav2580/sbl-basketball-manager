@@ -15,7 +15,7 @@ const { playerCatalog: currentCatalog, PLAYER_CATALOG_VERSION } = load("../src/d
 const { ratePlayer } = load("../src/lib/players/ratings.ts");
 const playerCatalog = currentCatalog.map(player => ({ ...player, attributes: ratePlayer(player).attributes }));
 const { clubs } = load("../src/data/clubs.ts");
-const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
 const { settleNewMatch } = load("../src/lib/club-economy.ts");
 const { confirmMatchday, signPlayer } = load("../src/lib/players/campaign-actions.ts");
 const { financialSummary, signingAssessment } = load("../src/lib/players/economy.ts");

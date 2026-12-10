@@ -1,10 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { findClub } from "../data/clubs";
 import {
   CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY,
-  createCampaign, legacyCampaign, parseCampaign,
+  createCampaign, initializeWorld, legacyCampaign, parseCampaign,
 } from "./career-state";
 
 const CHANGE_EVENT = "sbl-career-change";
@@ -32,8 +32,11 @@ function snapshot() {
 
 export function useCareer() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
-  const career = raw?.startsWith("current:") ? parseCampaign(raw.slice(8))
-    : raw?.startsWith("legacy:") ? legacyCampaign(raw.slice(7)) : null;
+  const career = useMemo(() => {
+    const parsed = raw?.startsWith("current:") ? parseCampaign(raw.slice(8))
+      : raw?.startsWith("legacy:") ? legacyCampaign(raw.slice(7)) : null;
+    return parsed && initializeWorld(parsed);
+  }, [raw]);
   return {
     ready: raw !== null,
     career,
@@ -83,11 +86,15 @@ export async function mutateCareer(
     const current = raw !== null ? parseCampaign(raw) : legacyCampaign(window.localStorage.getItem(LEGACY_STORAGE_KEY));
     if (!current) throw new Error("Uložená kariéra nie je dostupná. Obnov stránku.");
     if (current.careerId !== expected.careerId || current.revision !== expected.revision) throw new Error("Kariéra sa zmenila v inom okne. Skontroluj aktuálnu súpisku a akciu zopakuj.");
-    const next = transform(current);
+    const next = transform(initializeWorld(current));
     if (next.careerId !== current.careerId || next.clubId !== current.clubId || next.initialBudgetEur !== current.initialBudgetEur || next.revision !== current.revision + 1) throw new Error("Neplatná zmena identity alebo verzie kariéry.");
     const serialized = JSON.stringify(next);
     if (!parseCampaign(serialized)) throw new Error("Zmenu kariéry sa nepodarilo overiť.");
-    const calendarMigration = raw === null || !Object.hasOwn(JSON.parse(raw), "calendar");
+    const rawSave = raw === null ? null : JSON.parse(raw);
+    if (!current.world) {
+      saveBackup(`sbl-manager:backup:game-world-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
+    }
+    const calendarMigration = rawSave === null || !Object.hasOwn(rawSave, "calendar");
     if (calendarMigration) {
       saveBackup(`sbl-manager:backup:game-calendar-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
     }

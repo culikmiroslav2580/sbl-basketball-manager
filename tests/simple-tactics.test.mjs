@@ -8,7 +8,7 @@ load.extensions[".ts"]=(m,p)=>m._compile(ts.transpileModule(readFileSync(p,"utf8
 const {playerCatalog}=load("../src/data/players/catalog.ts");
 const {gameForeignStatus,validateForeignSlots,validateMatchday}=load("../src/lib/players/roster.ts");
 const {recommendStarters,automaticRotation,emptyTactics,validateTactics}=load("../src/lib/tactics.ts");
-const {createCampaign,parseCampaign}=load("../src/lib/career-state.ts");
+const {createBaseCampaign:createCampaign,parseCampaign}=load("../src/lib/career-state.ts");
 const {signPlayer}=load("../src/lib/players/campaign-actions.ts");
 const {workingRoster}=load("../src/data/players/working-roster.ts");
 test("all confirmed Slovak roster players are domestic; Slovenia and foreign nationalities are not Slovak",()=>{

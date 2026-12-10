@@ -7,7 +7,7 @@ const load = createRequire(import.meta.url);
 load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText, filename);
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { clubs } = load("../src/data/clubs.ts");
-const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
 const { signPlayer, confirmMatchday } = load("../src/lib/players/campaign-actions.ts");
 const { quotePlayer, signingAssessment, financialSummary } = load("../src/lib/players/economy.ts");
 const { ratePlayer, perMinute, per36, positionOverall, ageOn } = load("../src/lib/players/ratings.ts");

@@ -1,0 +1,68 @@
+import { ATTRIBUTE_KEYS, type AttributeKey, type OwnedContract, type Player } from "./types";
+import type { MatchPlayer } from "../simulation/types";
+
+export type PlayerInstance = {
+  version: 1;
+  id: string;
+  sourceVersion: string;
+  baseOVR: number;
+  base: number[];
+  development?: {
+    attributes?: Partial<Record<AttributeKey, number>>;
+    xp?: number;
+    form?: number;
+    potential?: number;
+    plan?: string;
+    history?: { day: number; attribute: AttributeKey; delta: number }[];
+  };
+};
+
+export function instanceId(careerId: string, clubId: string, playerId: string) {
+  return JSON.stringify([careerId, clubId, playerId]);
+}
+
+export function createInstance(careerId: string, clubId: string, player: Player): PlayerInstance {
+  return { version: 1, id: instanceId(careerId, clubId, player.id), sourceVersion: player.catalogVersion,
+    baseOVR: player.overallRating, base: ATTRIBUTE_KEYS.map(key => player.attributes[key].value) };
+}
+
+const weights = [3, 3, 1, 4, 1, 4, 5, 2, 1, 1, 1, 1, 1, 0];
+export function currentProfile(player: Player, instance?: PlayerInstance) {
+  if (!instance) return player;
+  const attributes = { ...player.attributes };
+  let contribution = 0;
+  ATTRIBUTE_KEYS.forEach((key, index) => {
+    const base = instance.base[index];
+    const value = Math.max(1, Math.min(99, base + (instance.development?.attributes?.[key] ?? 0)));
+    attributes[key] = { ...attributes[key], value };
+    contribution += (value - base) * weights[index];
+  });
+  const overallRating = Math.max(1, Math.min(99, instance.baseOVR + Math.round(contribution / 28)));
+  return { ...player, attributes, overallRating, overall: overallRating };
+}
+
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const bounded = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+
+export function validInstance(value: unknown, expected: string): value is PlayerInstance {
+  if (!record(value) || value.version !== 1 || value.id !== expected || typeof value.sourceVersion !== "string"
+    || !bounded(value.baseOVR, 1, 99) || !Array.isArray(value.base) || value.base.length !== ATTRIBUTE_KEYS.length
+    || !value.base.every(n => bounded(n, 1, 99))) return false;
+  const d = value.development;
+  if (d === undefined) return true;
+  return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)
+    .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98)))
+    && (d.xp === undefined || bounded(d.xp, 0, Number.MAX_SAFE_INTEGER))
+    && (d.form === undefined || bounded(d.form, 1, 99))
+    && (d.potential === undefined || bounded(d.potential, 1, 99))
+    && (d.plan === undefined || typeof d.plan === "string")
+    && (d.history === undefined || Array.isArray(d.history) && d.history.every(row => record(row)
+      && bounded(row.day, 0, Number.MAX_SAFE_INTEGER) && ATTRIBUTE_KEYS.includes(row.attribute as AttributeKey) && bounded(row.delta, -98, 98)));
+}
+
+export function instanceHistory(contract: OwnedContract, games: readonly { fixtureId: string; players: MatchPlayer[] }[]) {
+  return games.flatMap(game => {
+    const line = game.players.find(row => row.playerId === contract.playerId && (!row.instanceId || row.instanceId === contract.instance?.id));
+    return line ? [{ fixtureId: game.fixtureId, ...line }] : [];
+  });
+}

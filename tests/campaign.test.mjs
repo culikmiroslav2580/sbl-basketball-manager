@@ -13,7 +13,7 @@ load.extensions[".ts"] = (module, filename) => {
 };
 const { clubs, venueLabel } = load("../src/data/clubs.ts");
 const { INITIAL_BUDGET_EUR } = load("../src/data/game-config.ts");
-const { createCampaign, legacyCampaign, parseCampaign, CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY } = load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign, legacyCampaign, parseCampaign, CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY } = load("../src/lib/career-state.ts");
 const { projectCity, slovakiaPath, MAP_WIDTH, MAP_HEIGHT } = load("../src/lib/slovakia-map.ts");
 
 test("eleven unique clubs, two individually identified Bratislava clubs, city-qualified venues", () => {

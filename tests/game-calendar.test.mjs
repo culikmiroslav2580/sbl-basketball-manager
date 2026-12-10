@@ -9,7 +9,7 @@ load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModul
   readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }
 ).outputText, filename);
 
-const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
 const { advanceGameTime, advanceTarget, processGameDay } = load("../src/lib/daily-events.ts");
 const { gameDate, monthGrid, shiftMonth, nextScheduledMatch, preseasonDays } = load("../src/lib/game-calendar.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");

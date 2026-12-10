@@ -152,6 +152,6 @@ Jednoduchý režim taktiky a správne domáce/legionárske zaradenie: [aktualizo
 
 Nový herný vizuál kariéry, pôvodná grafika arény a jej prompt: [dizajn hry](docs/game-design.md).
 
-Tabuľka prípravného turnaja na `/hra/tabulka` spája odohrané zápasy kariéry s modelovými výsledkami ostatných tímov.
+Tabuľka prípravného turnaja na `/hra/tabulka` spája výsledky hráča a desiatich AI klubov zo spoločného herného sveta. Archívne kolá si zachovávajú pôvodný model. [AI manažéri](docs/AI_MANAGERS.md) · [Herný svet a migrácia](docs/GAME_WORLD_ARCHITECTURE.md) · [Hráčske inštancie](docs/PLAYER_INSTANCE_ARCHITECTURE.md).
 
 Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).

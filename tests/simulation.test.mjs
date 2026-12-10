@@ -6,7 +6,7 @@ import ts from "typescript";
 const load=createRequire(import.meta.url);
 load.extensions[".ts"]=(module,filename)=>module._compile(ts.transpileModule(readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename);
 const { playerCatalog }=load("../src/data/players/catalog.ts");
-const { createCampaign,parseCampaign }=load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign,parseCampaign }=load("../src/lib/career-state.ts");
 const { signPlayer,confirmMatchday }=load("../src/lib/players/campaign-actions.ts");
 const { POSITIONS }=load("../src/lib/players/types.ts");
 const { emptyTactics,emptyMinutes,saveTactics }=load("../src/lib/tactics.ts");

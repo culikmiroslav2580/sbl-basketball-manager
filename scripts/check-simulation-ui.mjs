@@ -10,7 +10,7 @@ load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModul
   readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }
 ).outputText, filename);
 
-const { createCampaign, CAMPAIGN_STORAGE_KEY: key } = load("../src/lib/career-state.ts");
+const { createBaseCampaign: createCampaign, CAMPAIGN_STORAGE_KEY: key } = load("../src/lib/career-state.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { signPlayer, confirmMatchday } = load("../src/lib/players/campaign-actions.ts");
 const { emptyTactics, automaticRotation, recommendStarters, saveTactics } = load("../src/lib/tactics.ts");
@@ -60,7 +60,19 @@ try {
   await chooser.getByRole("button", { name: "PREVZIAŤ KLUB", exact: true }).click();
   await chooser.waitForURL("**/hra");
   await waitDate(chooser, "2026-09-24");
-  assert.equal((await read(chooser)).budgetEur, 750000);
+  const fresh = await read(chooser);
+  assert.equal(fresh.budgetEur, 750000);
+  assert.equal(fresh.world.clubs.length, 10);
+  await chooser.goto(base + "/hra/klub");
+  const select = chooser.getByLabel("Zobraziť klub");
+  await select.selectOption(fresh.world.clubs[0].clubId);
+  const world = chooser.getByRole("region", { name: "Kluby v kariére" });
+  await world.getByText("História nákupov", { exact: true }).click();
+  assert.ok(await world.getByText(/Tolerancia rizika/).isVisible());
+  for (const width of [375, 1440]) {
+    await chooser.setViewportSize({ width, height: 900 });
+    assert.ok(await chooser.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   await newContext.close();
 
   const context = await browser.newContext();
@@ -104,6 +116,8 @@ try {
   await tab.getByRole("button", { name: "Zobraziť zápis 1. zápasu" }).waitFor();
   const first = await read(page);
   assert.equal(first.simulation.results.length, 1);
+  assert.ok(first.simulation.results[0].opponentPlayers.length >= 5);
+  assert.ok(first.world.games.length > 0);
   assert.equal(first.economy.settlements.length, 1);
   assert.equal(await play(tab).isDisabled(), true);
   await jump(page).click();
@@ -123,6 +137,9 @@ try {
 
   const old = playNextMatch(advanceGameTime(prepared, "event"), nextScheduledMatch(prepared).fixtureId, playerCatalog);
   delete old.calendar;
+  old.contracts.forEach(contract => delete contract.instance);
+  old.simulation.results[0].players.forEach(line => delete line.instanceId);
+  old.simulation.results[0].events.forEach(event => delete event.instanceId);
   const raw = JSON.stringify(old);
   const oldContext = await browser.newContext();
   const legacy = await open(oldContext, "/hra/kalendar", raw);
@@ -131,7 +148,7 @@ try {
   await legacy.evaluate(() => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.startsWith("sbl-manager:backup:game-calendar")) throw new DOMException("Quota", "QuotaExceededError");
+      if (key.startsWith("sbl-manager:backup:game-world")) throw new DOMException("Quota", "QuotaExceededError");
       return write.call(this, key, value);
     };
   });
@@ -141,9 +158,12 @@ try {
   await legacy.reload();
   await advance(legacy).click();
   await waitDate(legacy, "2026-09-27");
-  const backupKey = `sbl-manager:backup:game-calendar-v1:${old.careerId}`;
+  const backupKey = `sbl-manager:backup:game-world-v1:${old.careerId}`;
   assert.equal(await legacy.evaluate(key => localStorage.getItem(key), backupKey), raw);
   const migrated = await read(legacy);
+  assert.equal(migrated.world.startsAfterRound, 1);
+  assert.equal(migrated.world.clubs.length, 10);
+  assert.ok(migrated.contracts.every(contract => contract.instance));
   assert.deepEqual(migrated.simulation, old.simulation);
   assert.deepEqual(migrated.economy, old.economy);
   assert.deepEqual(migrated.playerMarket, old.playerMarket);

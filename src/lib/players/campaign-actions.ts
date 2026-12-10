@@ -2,12 +2,16 @@ import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import { ECONOMY_MODEL_VERSION, signingAssessment } from "./economy";
 import { validateMatchday } from "./roster";
+import { createInstance } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-export function signPlayer(career: CampaignCareer, player: Player, signedAt = gameDate(career.calendar.day)): CampaignCareer {
+type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision">;
+
+export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   const assessment = signingAssessment(career, player);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
   const contract: OwnedContract = {
+    instance: createInstance(career.careerId, career.clubId, player),
     playerId: player.id, fullName: player.fullName, signedAt,
     signingFeeEUR: assessment.feeEUR, monthlyWageEUR: player.monthlyWageEUR,
     ...(player.weeklyWage !== undefined ? {weeklyWageEUR:player.weeklyWage} : {}),

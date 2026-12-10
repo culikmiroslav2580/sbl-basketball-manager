@@ -1,0 +1,131 @@
+import { INITIAL_BUDGET_EUR } from "../data/game-config";
+import { playerCatalog } from "../data/players/catalog";
+import type { CampaignCareer } from "./career-state";
+import { gameDate, GAME_START_DAY } from "./game-calendar";
+import { ageOn, stableHash } from "./players/ratings";
+import { financialSummary, signingAssessment } from "./players/economy";
+import { signPlayer } from "./players/campaign-actions";
+import { currentProfile } from "./players/instances";
+import { gameForeignStatus, validateMatchday } from "./players/roster";
+import type { Player } from "./players/types";
+import { automaticRotation, emptyTactics, recommendStarters, validateTactics, type TacticsPlan } from "./tactics";
+
+export const MANAGERS = {
+  star: ["Staviteľ hviezd", "Investuje do kvality základnej päťky."],
+  moneyball: ["Dátový analytik", "Hľadá prínos v zápase vzhľadom na celý zmluvný záväzok."],
+  youth: ["Rozvoj mladých", "Uprednostňuje doloženú mladosť a potenciál. Pri chýbajúcich údajoch hodnotí prínos a cenu."],
+  defensive: ["Defenzívny tréner", "Uprednostňuje doskok, obranu a kontrolu tempa."],
+  offensive: ["Ofenzívny tréner", "Hľadá streľbu, tvorbu šancí a kontrolu lopty."],
+  balanced: ["Vyvážený manažér", "Kombinuje kvalitu, hĺbku súpisky a stabilnú hotovosť."],
+  budget: ["Strážca rozpočtu", "Chráni hotovosť a hľadá cenovo dostupnú konkurencieschopnú rotáciu."],
+} as const;
+export type Archetype = keyof typeof MANAGERS;
+export type Manager = { archetype: Archetype; risk: number; preference: number };
+export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
+  | "transactions" | "confirmedMatchday" | "revision" | "development"> & {
+  teamEnergy: number;
+  manager: Manager;
+  tactics: TacticsPlan;
+};
+export const ROSTER_SIZE = 12;
+const archetypes = Object.keys(MANAGERS) as Archetype[];
+const foreign = (player: Player) => Number(gameForeignStatus(player) !== "domestic");
+const total = (p: Player) => p.marketValueEUR + p.monthlyWageEUR * p.contractMonths;
+const cheapest = [...playerCatalog].sort((a, b) => total(a) - total(b) || a.id.localeCompare(b.id));
+const catalogById = new Map(playerCatalog.map(p => [p.id, p]));
+const profile = (p: Player) => {
+  const a = p.attributes;
+  const offense = (3*a.twoPointShooting.value + 3*a.threePointShooting.value + 4*a.ballHandling.value + a.passing.value) / 11;
+  const defense = (5*a.perimeterDefense.value + 2*a.interiorDefense.value + 4*a.rebounding.value + a.blocking.value) / 12;
+  return { offense, defense };
+};
+const profiles = new Map(playerCatalog.map(p => [p.id, profile(p)]));
+
+export function managerFor(careerId: string, clubId: string, index: number): Manager {
+  const seed = stableHash(`${careerId}:manager:${clubId}`);
+  return { archetype: archetypes[(stableHash(careerId) + index) % archetypes.length],
+    risk: 35 + seed % 56, preference: (seed >>> 9) % 101 };
+}
+
+function score(player: Player, club: AIClub, count: number) {
+  const { archetype, risk, preference } = club.manager;
+  const { offense, defense } = profiles.get(player.id)!;
+  const fit = .53 * offense + .47 * defense;
+  const price = total(player) / 10000;
+  const age = ageOn(player.birthDate, gameDate(GAME_START_DAY));
+  const noise = stableHash(`${club.careerId}:${club.clubId}:${player.id}`) % 100 / 100 * (3 + preference / 25);
+  const penalty = price * (1 - risk / 200);
+  let rating: number;
+  switch (archetype) {
+    case "star": rating = player.overallRating - penalty * (count < 5 ? .25 : 4.1); break;
+    case "moneyball": rating = fit - 2.2 * penalty; break;
+    case "youth": rating = fit - 1.7 * penalty + (age !== null && player.potential !== null ? Math.max(0, 25-age) + (player.potential-player.overallRating)*.6 : 0); break;
+    case "defensive": rating = defense * .75 + offense * .25 - penalty * 1.65; break;
+    case "offensive": rating = offense * .75 + defense * .25 - penalty * 1.65; break;
+    case "budget": rating = .75 * fit + .25 * player.overallRating - 3.8 * penalty; break;
+    default: rating = .50 * fit + .50 * player.overallRating - 2.9 * penalty;
+  }
+  return rating + noise + (player.positions.length ? preference / 100 : 0);
+}
+
+export function prepareAI(club: AIClub, day: number): AIClub {
+  let team = club;
+  if (team.contracts.length < ROSTER_SIZE) {
+    const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
+    const pool = new Set(team.contracts.map(c => c.playerId));
+    let slots = 6 - team.contracts.reduce((n, c) => n + foreign(catalogById.get(c.playerId)!), 0);
+    const rank = (count: number) => playerCatalog.map(p => ({ p, score: score(p, club, count) }))
+      .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
+    const first = rank(0), bench = club.manager.archetype === "star" ? rank(5) : first;
+    for (let count = team.contracts.length; count < ROSTER_SIZE; count++) {
+      const room = financialSummary(team);
+      const ranking = count < 5 ? first : bench;
+      const need = ROSTER_SIZE - count - 1;
+      const chosen = ranking.find(p => {
+        if (pool.has(p.id) || foreign(p) > slots || !signingAssessment(team, p).allowed) return false;
+        let remaining = slots - foreign(p), cost = total(p), wages = p.monthlyWageEUR, found = 0;
+        for (const candidate of cheapest) {
+          if (found === need) break;
+          if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining) continue;
+          remaining -= foreign(candidate); cost += total(candidate); wages += candidate.monthlyWageEUR; found++;
+        }
+        const buffer = team.manager.archetype === "budget" ? 210000 : 0;
+        return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.monthlyPayrollEUR <= room.monthlyWageCapacityEUR;
+      });
+      if (!chosen) break;
+      const { calendar: discarded, ...signed } = signPlayer({ ...team, calendar }, chosen);
+      void discarded;
+      team = signed;
+      slots -= foreign(chosen);
+      pool.add(chosen.id);
+    }
+  }
+  const eligible = team.contracts.filter(c => c.injuryStatus !== "injured" && catalogById.has(c.playerId));
+  const catalog = eligible.map(c => currentProfile(catalogById.get(c.playerId)!, c.instance));
+  const ids = eligible.map(c => c.playerId);
+  if (!validateMatchday(ids, team.contracts, catalog).valid) throw new Error("AI nedokázala pripraviť platnú nomináciu.");
+  const energy = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness]));
+  const plan = emptyTactics();
+  plan.starters = recommendStarters(ids, catalog, energy);
+  const type = team.manager.archetype;
+  const tired = team.teamEnergy < 65 || Object.values(plan.starters).some(id => energy[id] < 60);
+  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : type === "star" ? "strong" : "balanced", energy);
+  const starters = Object.values(plan.starters).map(id => catalog.find(p => p.id === id)!);
+  const mean = (key: "twoPointShooting" | "threePointShooting") => starters.reduce((sum, p) => sum + p.attributes[key].value / 5, 0);
+  const spacing = mean("threePointShooting") - mean("twoPointShooting");
+  plan.settings = {
+    tempo: type === "offensive" && !tired ? "fast" : type === "defensive" || tired ? "slow" : "balanced",
+    offense: spacing > 3 ? "threes" : spacing < -4 ? "inside" : "balanced",
+    defense: type === "defensive" && starters.reduce((s,p)=>s+p.attributes.interiorDefense.value-p.attributes.perimeterDefense.value,0) > 0 ? "zone" : "man",
+    intensity: tired ? "conserve" : type === "defensive" && team.manager.risk >= 65 ? "high" : "standard",
+  };
+  if (!validateTactics(plan, { ...team, confirmedMatchday: ids }, catalog).valid)
+    throw new Error("AI nedokázala pripraviť platnú rotáciu.");
+  return { ...team, confirmedMatchday: ids, tactics: plan };
+}
+
+export function createAI(careerId: string, clubId: string, season: string, index: number, day: number): AIClub {
+  return prepareAI({ careerId, clubId, season, revision: 0, budgetEur: INITIAL_BUDGET_EUR, initialBudgetEur: INITIAL_BUDGET_EUR,
+    contracts: [], transactions: [], confirmedMatchday: [], tactics: emptyTactics(), teamEnergy: 90,
+    manager: managerFor(careerId, clubId, index) }, day);
+}

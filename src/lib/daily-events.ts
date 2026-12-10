@@ -1,14 +1,16 @@
 import type { CampaignCareer } from "./career-state";
 import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
+import { runWorldDay } from "./game-world";
 import { recoveryRates } from "./simulation/energy";
 
 type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 
 const dailyEvents: readonly DailyEvent[] = [
-  (career) => {
+  (career, day) => {
     const recovery = recoveryRates(career);
     return {
       ...career,
+      ...(career.world ? { world: runWorldDay(career.world, day) } : {}),
       calendar: { ...career.calendar, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
       contracts: career.contracts.map(contract => ({ ...contract, fitness: Math.min(MAX_ENERGY, contract.fitness + recovery.player) })),
     };

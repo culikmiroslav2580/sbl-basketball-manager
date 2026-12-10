@@ -8,8 +8,8 @@ export function matchSettlement(result:MatchResult):MatchSettlement {
   const operatingCostEUR=result.home?CLUB_ECONOMY.homeCostEUR:CLUB_ECONOMY.awayCostEUR;
   return {fixtureId:result.fixtureId,round:result.round,settledAt:result.playedAt,resultAwardEUR,appearanceEUR:CLUB_ECONOMY.appearanceEUR,operatingCostEUR,netEUR:resultAwardEUR+CLUB_ECONOMY.appearanceEUR-operatingCostEUR};
 }
-function placement(career:Pick<CampaignCareer,"clubId"|"season">,results:MatchResult[],now:number) {
-  const competition=preseasonCompetition(career.clubId,career.season,results);
+function placement(career:Pick<CampaignCareer,"clubId"|"season"|"world">,results:MatchResult[],now:number) {
+  const competition=preseasonCompetition(career.clubId,career.season,results,career.world?.games);
   if(!competition.complete)throw new Error("Odmena za umiestnenie je dostupná až po dokončení 20 zápasov turnaja.");
   const rank=competition.standings.find(row=>row.club.id===career.clubId)!.rank;
   return {competitionId:competition.id,rank,amountEUR:CLUB_ECONOMY.placementEUR[rank-1],settledAt:now};

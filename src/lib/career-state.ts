@@ -8,8 +8,11 @@ import type { SimulationState } from "./simulation/types";
 import { isTacticsPlan, type TacticsPlan } from "./tactics";
 import { findClub } from "../data/clubs";
 import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
-import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
+import { PLAYER_CATALOG_VERSION, playerCatalog } from "../data/players/catalog";
 import { createCalendar, validCalendar, type GameCalendar } from "./game-calendar";
+import { createWorld, type GameWorld } from "./game-world";
+import { validWorld } from "./game-world-validation";
+import { validInstance, instanceId, createInstance } from "./players/instances";
 import type { OwnedContract, SigningTransaction } from "./players/types";
 
 // Keep the existing key; the envelope version handles the non-destructive migration.
@@ -37,6 +40,7 @@ export type CampaignCareer = {
   playerMarket?: PlayerMarketState;
   condition?: CareerCondition;
   calendar: GameCalendar;
+  world?: GameWorld;
 };
 
 const legacyBalances: Record<string, number> = {
@@ -52,15 +56,29 @@ function emptySquad(base: { clubId: string; season: string; budgetEur: number; s
   };
 }
 
-export function createCampaign(clubId: string): CampaignCareer {
+export function createBaseCampaign(clubId: string, careerId = globalThis.crypto.randomUUID(), startedAt = new Date().toISOString()): CampaignCareer {
   if (!findClub(clubId)) throw new Error("Neplatný klub.");
-  return emptySquad({ clubId, season: CAMPAIGN_SEASON, budgetEur: INITIAL_BUDGET_EUR, startedAt: new Date().toISOString() }, globalThis.crypto.randomUUID());
+  return emptySquad({ clubId, season: CAMPAIGN_SEASON, budgetEur: INITIAL_BUDGET_EUR, startedAt }, careerId);
+}
+
+export function createCampaign(clubId: string, careerId?: string, startedAt?: string): CampaignCareer {
+  return initializeWorld(createBaseCampaign(clubId, careerId, startedAt));
+}
+
+export function initializeWorld(career: CampaignCareer): CampaignCareer {
+  if (career.world) return career;
+  const contracts = career.contracts.map(contract => {
+    const source = playerCatalog.find(player => player.id === contract.playerId);
+    return source && !contract.instance
+      ? { ...contract, instance: createInstance(career.careerId, career.clubId, source) } : contract;
+  });
+  return { ...career, contracts, world: createWorld(career) };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> { return Boolean(value && typeof value === "object" && !Array.isArray(value)); }
 function money(value: unknown): value is number { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0; }
 function string(value: unknown): value is string { return typeof value === "string" && value.length > 0; }
-function validContract(value: unknown): value is OwnedContract {
+export function validContract(value: unknown): value is OwnedContract {
   if (!isObject(value)) return false;
   return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
     && (value.weeklyWageEUR === undefined || money(value.weeklyWageEUR))
@@ -85,6 +103,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       || !Array.isArray(data.transactions) || !Array.isArray(data.confirmedMatchday)) return null;
     const contracts = data.contracts as OwnedContract[];
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
+    if (contracts.some(c => c.instance !== undefined && !validInstance(c.instance, instanceId(data.careerId as string, data.clubId as string, c.playerId)))) return null;
     const transactions = data.transactions as SigningTransaction[];
     if (transactions.length !== contracts.length || contracts.some((c) => transactions.filter((t) => t.playerId === c.playerId && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length !== 1)) return null;
     if (data.development !== undefined && !isClubDevelopment(data.development)) return null;
@@ -93,10 +112,12 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const ids = data.confirmedMatchday;
     if (ids.length > 12 || new Set(ids).size !== ids.length || ids.some((id) => typeof id !== "string" || !contracts.some((c) => c.playerId === id))) return null;
     if (data.tactics !== undefined && !isTacticsPlan(data.tactics)) return null;
-    if (data.simulation !== undefined && !isSimulationState(data.simulation, { clubId: data.clubId as string, season: data.season })) return null;
+    if (data.simulation !== undefined && !isSimulationState(data.simulation, { clubId: data.clubId as string, season: data.season, careerId: data.careerId })) return null;
     const simulationResults = (data.simulation as SimulationState | undefined)?.results ?? [];
     if (data.playerMarket !== undefined && !validPlayerMarket(data.playerMarket, simulationResults)) return null;
-    if (data.economy !== undefined && !isClubEconomy(data.economy, { clubId: data.clubId as string, season: data.season }, simulationResults)) return null;
+    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults)) return null;
+    const aiGames = (data.world as GameWorld | undefined)?.games;
+    if (data.economy !== undefined && !isClubEconomy(data.economy, { clubId: data.clubId as string, season: data.season }, simulationResults, aiGames)) return null;
     const economy = data.economy as ClubEconomy | undefined;
     const matchIncome = economy?.settlements.reduce((sum, receipt) => sum + receipt.netEUR, 0) ?? 0;
     if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0)) return null;
@@ -111,6 +132,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     } else if (development) return null;
     const career = data as unknown as Omit<CampaignCareer, "calendar">;
     if (data.calendar === undefined) {
+      if (data.world !== undefined) return null;
       // Legacy fitness is the last persisted snapshot. Offline elapsed time is intentionally excluded.
       const energy = career.condition?.teamEnergy ?? career.simulation?.teamEnergy;
       return { ...career, calendar: createCalendar(simulationResults.length, energy) };
