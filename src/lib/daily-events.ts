@@ -3,6 +3,7 @@ import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
 import { postseasonView } from "./competition/postseason";
 import { nextLeagueRound } from "./competition/league-state";
 import { preseasonSchedule } from "./competition/preseason";
+import { recoverPlayers } from "./players/wellbeing";
 import { trainContracts } from "./players/training";
 import { runWorldDay } from "./game-world";
 import { recoveryRates } from "./simulation/energy";
@@ -13,7 +14,7 @@ const dailyEvents: readonly DailyEvent[] = [
   (career, day) => {
     const recovery = recoveryRates(career);
     const playing = matchClubs(career, day);
-    const contracts = career.contracts.map(contract => ({ ...contract, fitness: Math.min(MAX_ENERGY, contract.fitness + recovery.player) }));
+    const contracts = recoverPlayers(career, day, recovery.player);
     return {
       ...career,
       ...(career.world ? { world: runWorldDay(career.world, day, playing) } : {}),

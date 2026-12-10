@@ -1,5 +1,6 @@
 import { clubBonuses } from "../club-bonuses";
 import type { ClubDevelopment } from "../../data/club-upgrades";
+import { effectiveMatchProfile } from "../players/wellbeing";
 import { currentProfile } from "../players/instances";
 import type { OwnedContract, Player } from "../players/types";
 import { validateTactics, type TacticsPlan } from "../tactics";
@@ -18,7 +19,8 @@ export function matchTeam(team: TeamInput, catalog: Player[], home: boolean) {
   const bonuses = { ...clubBonuses(team), home };
   const participants = Object.entries(validation.playerMinutes).filter(([, minutes]) => minutes > 0).map(([id, minutes]) => {
     const contract = contracts.get(id)!;
-    return { player: currentProfile(profiles.get(id)!, contract.instance), minutes,
+    const profile = currentProfile(profiles.get(id)!, contract.instance);
+    return { player: effectiveMatchProfile(profile, contract), minutes,
       energy: Math.max(1, contract.fitness - fatigue), instanceId: contract.instance?.id };
   });
   const resultRows = (rows: MatchPlayer[]) => rows.map(row => {

@@ -173,3 +173,15 @@ SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node
 ```
 
 [Pravidlá tréningu](docs/PLAYER_DEVELOPMENT.md) · [Sezónny audit](docs/TRAINING_BALANCE_REPORT.md).
+
+
+## Forma, morálka a zdravie
+
+`/hra/zdravie` zobrazuje dostupnosť hráčov, termíny návratu a očakávanú minutáž rolí. Forma, morálka a posledné známky sú na súpiske aj profile hráča. Zápasové centrum ponúka opravu nominácie a spracovanie kontumácie, ak zranenia neumožňujú zostaviť päťku.
+
+```sh
+node scripts/audit-wellbeing.mjs
+SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node scripts/check-wellbeing-ui.mjs
+```
+
+[Pravidlá hráčskeho stavu](docs/PLAYER_WELLBEING.md) · [Správa z kalibrácie](docs/INJURY_BALANCE_REPORT.md).

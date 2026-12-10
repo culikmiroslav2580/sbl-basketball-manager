@@ -64,10 +64,11 @@ test("daily recovery is capped, pure and does not backdate signings",()=>{
  assert.deepEqual(energySnapshot(a,Date.UTC(2050,0,1)),base);
  const next=advanceGameTime(a,"day");
  assert.equal(energySnapshot(next).team,Math.min(99,base.team+22));
- for(const [id,value] of Object.entries(base.players))assert.equal(energySnapshot(next).players[id],Math.min(99,value+12));
+ const healthy = a.contracts.filter(contract => contract.injuryStatus === "healthy");
+ for(const { playerId } of healthy) assert.equal(energySnapshot(next).players[playerId], Math.min(99, base.players[playerId] + 12));
  const full=advanceGameTime(a,"event");
  assert.equal(energySnapshot(full).team,99);
- assert.ok(Object.values(energySnapshot(full).players).every(v=>v===99));
+ assert.ok(healthy.every(contract => energySnapshot(full).players[contract.playerId] === 99));
  assert.equal(JSON.stringify(a),snapshot);
  const p=playerCatalog[7],signed=signPlayer(full,p);
  assert.equal(energySnapshot(signed).players[p.id],p.fitness);

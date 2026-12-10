@@ -3,6 +3,8 @@ import { playerCatalog } from "../data/players/catalog";
 import { ATTRIBUTE_KEYS, type OwnedContract, type Player } from "../lib/players/types";
 import { currentProfile, instanceHistory } from "../lib/players/instances";
 import { attributeLabels } from "../lib/players/labels";
+import { playerRoles } from "../lib/players/wellbeing";
+import { PlayerWellbeing } from "./player-wellbeing";
 import { DevelopmentHistory } from "./development-history";
 import { leagueMatchReports } from "../lib/competition/league-play";
 
@@ -21,6 +23,7 @@ export function PlayerInstancePanel({ player, contract, career }: { player: Play
       {["Zápasy", "Minúty", "Body", "Asistencie", "Doskoky", "Zisky", "Bloky", "Straty"].map((label, index) =>
         <li key={label} className="border border-line bg-surface p-3">{label}<strong className="mt-2 block text-primary">{index === 0 ? history.length : Number(totals[index - 1].toFixed(2))}</strong></li>)}
     </ul>
+    <PlayerWellbeing contract={contract} day={career.calendar.day} role={playerRoles(career.contracts).get(contract.playerId) ?? 4} />
     <details className="mt-5"><summary className="cursor-pointer text-sm font-bold text-primary">Rozvoj atribútov a vývoj OVR</summary>
       <table className="mt-3 w-full table-fixed text-left text-xs text-muted">
         <thead><tr className="border-b border-line text-primary"><th scope="col" className="w-2/5 py-2">Atribút</th><th scope="col">Pri podpise</th><th scope="col">Teraz</th><th scope="col">Rozdiel</th></tr></thead>

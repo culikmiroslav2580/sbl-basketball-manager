@@ -8,6 +8,8 @@ import { findClub } from "../data/clubs";
 import { playerCatalog } from "../data/players/catalog";
 import { mutateCareer } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
+import { repairMatchday } from "../lib/players/campaign-actions";
+import { unavailable } from "../lib/players/wellbeing-state";
 import { matchReadiness, playNextMatch } from "../lib/simulation/campaign";
 import { LeagueEntry } from "./league-season";
 import { phaseLabel } from "../lib/competition/league-rules";
@@ -34,6 +36,8 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
   const [selected, setSelected] = useState<string | null>(null);
   const ready = matchReadiness(career, playerCatalog);
   const recovery = recoveryRates(career);
+  const injured = career.contracts.filter(unavailable);
+  const brokenNomination = injured.some(c => career.confirmedMatchday.includes(c.playerId));
   const league = career.league;
   const leagueReports = leagueMatchReports(career);
   const post = postseasonView(career);
@@ -49,8 +53,16 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
     setPending(true); setError(""); setNotice("");
     try {
       await mutateCareer(career, current => playNextMatch(current, fixtureId, playerCatalog));
-      setWatching(watch ? fixtureId : null); setSelected(fixtureId); setNotice("Zápas bol odohraný a uložený. Energia hráčov aj tímu bola odpočítaná.");
+      setWatching(watch ? fixtureId : null); setSelected(fixtureId); setNotice("Výsledok bol uložený.");
     } catch (cause) { setError(cause instanceof DOMException ? "Výsledok sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska. Energia ani história sa nezmenili." : cause instanceof Error ? cause.message : "Zápas sa nepodarilo uložiť. Výsledok ani energia sa nezmenili."); }
+    finally { setPending(false); }
+  }
+  async function repair() {
+    setPending(true); setError(""); setNotice("");
+    try {
+      await mutateCareer(career, current => repairMatchday(current, playerCatalog));
+      setNotice("Nominácia a rotácia boli zostavené zo spôsobilých hráčov.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Nomináciu sa nepodarilo upraviť."); }
     finally { setPending(false); }
   }
   return <>
@@ -58,8 +70,10 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
     <section className="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Pripravenosť tímu"><div style={{backgroundColor:"#131e2e",color:"#edf2fc"}} className="game-panel p-5"><EnergyBar value={ready.energy.team} label="Energia tímu" /><p className="mt-3 text-[11px] text-muted">Pod {MATCH_CONFIG.teamFatigueThreshold} tímová únava oslabí výkon.</p></div><div style={{backgroundColor:"#131e2e",color:"#edf2fc"}} className="game-panel p-5"><p className="text-xs text-muted">Energia plánovanej rotácie</p><p className="mt-3 text-2xl font-extrabold text-primary">{weightedEnergy === null ? "—" : `${weightedEnergy} / 99`}</p><p className="mt-3 text-[11px] text-muted">Priemer vážený minutážou. Nižšia energia oslabuje výkon jednotlivých hráčov.</p></div><div style={{backgroundColor:"#131e2e",color:"#edf2fc"}} className="game-panel p-5"><p className="text-xs text-muted">Herný deň</p><p className="mt-3 text-2xl font-extrabold text-primary">{gameDateLabel(career.calendar.day, { dateStyle: "medium" })}</p><p className="mt-3 text-[11px] text-muted">Kariéra sa posúva cez kalendár.</p></div></section>
     <section className="arena-hero arena-backdrop mt-6 p-5 sm:p-8"><p className="broadcast-label">NAJBLIŽŠÍ ZÁPAS</p><h2 className="mt-5 max-w-190 text-4xl leading-tight font-extrabold uppercase text-white sm:text-5xl">{ready.fixture ? `${clubName} proti ${findClub(ready.fixture.opponentClubId)?.name}` : post?.champion ? "Sezóna ukončená" : post ? "Dnes hrá iba AI" : league ? phaseLabel[seasonPhase(career)] : "Prípravná séria je dokončená"}</h2>{ready.fixture && findClub(ready.fixture.opponentClubId) && <div className="mt-5 flex items-center gap-4"><ClubLogo club={findClub(ready.fixture.opponentClubId)!} variant="list" decorative /><span className="eyebrow text-primary-light">PRIPRAV SA NA SÚPERA</span></div>}{ready.fixture && <p className="mt-3 text-xs text-muted">{post ? "Zápas série " : league ? "Kolo " : "Zápas "}{ready.fixture.round}{!post && ` / ${league ? 33 : 20}`} · {ready.fixture.home ? "Doma" : "Vonku"} · {gameDateLabel(ready.fixture.day)}</p>}<p className="mt-4 text-xs leading-6 text-muted">Výsledok ovplyvnia atribúty, uložený herný štýl a únava z minutáže. AI súper používa vlastnú súpisku a kondíciu v tejto kariére. Odmena aj náklady zápasu sa uložia spolu s výsledkom. Mzdy zostávajú rezervované podľa zmlúv.</p>
       {ready.fixture && <p className="mt-4 border-l-2 border-brand bg-surface p-4 text-xs leading-7 text-primary">Účasť +{formatBudget(CLUB_ECONOMY.appearanceEUR)} · výhra +{formatBudget(CLUB_ECONOMY.winEUR)} / prehra +{formatBudget(CLUB_ECONOMY.lossEUR)} · náklady −{formatBudget(ready.fixture.home?CLUB_ECONOMY.homeCostEUR:CLUB_ECONOMY.awayCostEUR)}. {!league && "Konečné umiestnenie sa zúčtuje po 20. zápase."} <Link href="/hra/financie" className="underline underline-offset-4">Finančné pravidlá →</Link></p>}
+      {injured.length > 0 && <p className="mt-3 text-sm text-accent-light"><Link className="underline" href="/hra/zdravie">Nedostupní hráči: {injured.length}</Link></p>}
+      {ready.injuryDefault && <p className="mt-3 text-sm text-accent-light">Klub nemá päť spôsobilých hráčov. Tento termín môžeš uzavrieť kontumáciou.</p>}
       {ready.errors.length > 0 && <ul className="mt-4 list-inside list-disc text-xs leading-7 text-accent-light" aria-label="Prečo zápas nie je pripravený">{ready.errors.map(message => <li key={message}>{message}</li>)}</ul>}
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" className="button-primary" onClick={() => play()} disabled={!ready.valid || pending}>{pending ? "SIMULUJEM A UKLADÁM…" : "ODOHRAŤ ZÁPAS"}</button><button type="button" className="button-secondary" onClick={() => play(true)} disabled={!ready.valid || pending}>SLEDOVAŤ ZÁPAS</button><Link className="button-secondary" href="/hra/taktika">UPRAVIŤ TAKTIKU</Link><Link className="button-secondary" href="/hra/supiska">SÚPISKA A NOMINÁCIA</Link></div>
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" className="button-primary" onClick={() => play()} disabled={!ready.valid || pending}>{pending ? "UKLADÁM…" : ready.injuryDefault ? "UZAVRIEŤ TERMÍN KONTUMÁCIOU" : "ODOHRAŤ ZÁPAS"}</button>{!ready.injuryDefault && <button type="button" className="button-secondary" onClick={() => play(true)} disabled={!ready.valid || pending}>SLEDOVAŤ ZÁPAS</button>}{brokenNomination && !ready.injuryDefault && <button type="button" className="button-secondary" disabled={pending} onClick={repair}>NOMINOVAŤ SPÔSOBILÝCH</button>}<Link className="button-secondary" href="/hra/taktika">UPRAVIŤ TAKTIKU</Link><Link className="button-secondary" href="/hra/supiska">SÚPISKA A NOMINÁCIA</Link></div>
       {error && <p role="alert" className="mt-4 text-sm leading-7 text-accent-light">{error}</p>}{notice && <p role="status" className="mt-4 text-sm leading-7 text-primary">{notice}</p>}
     </section>
     <LeagueEntry career={career} />

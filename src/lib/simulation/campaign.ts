@@ -13,7 +13,12 @@ import type { Player } from "../players/types";
 import { validateTactics } from "../tactics";
 import { energySnapshot } from "./energy";
 import { gameActionTime, gameDateLabel, nextScheduledMatch } from "../game-calendar";
-import { MATCH_ENGINE_VERSION, simulateMatch } from "./engine";
+import { afterMatch } from "../players/wellbeing";
+import { cannotField } from "../players/roster";
+import { unavailable } from "../players/wellbeing-state";
+import { WELLBEING } from "../../data/player-wellbeing";
+import { resolveFixture } from "./fixture-result";
+import { MATCH_ENGINE_VERSION } from "./engine";
 
 export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   const energy = energySnapshot(career);
@@ -22,9 +27,13 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   if (!next) errors.push(career.league ? "V tomto kole nemáš naplánovaný zápas." : "Prípravná séria je dokončená. Odohrané zápasy sa nedajú opakovať.");
   if (next && next.day !== career.calendar.day) errors.push(`Zápas je naplánovaný na ${gameDateLabel(next.day)}. Pokračuj v kalendári.`);
   const validation = career.tactics ? validateTactics(career.tactics, career, catalog) : null;
-  if (!validation) errors.push("Najprv ulož platnú taktiku a rotácie.");
-  else errors.push(...validation.errors);
-  return { valid: errors.length === 0, errors, energy, fixture: next, validation };
+  const injuryDefault = career.contracts.some(unavailable)
+    && cannotField(career.contracts, catalog) && !cannotField(career.contracts, catalog, true);
+  if (!injuryDefault) {
+    if (!validation) errors.push("Najprv ulož platnú taktiku a rotácie.");
+    else errors.push(...validation.errors);
+  }
+  return { valid: errors.length === 0, errors, energy, fixture: next, validation, injuryDefault };
 }
 /** Called only inside mutateCareer's existing write lock and revision guard. */
 export function playNextMatch(career: CampaignCareer, expectedFixtureId: string, catalog: Player[]): CampaignCareer {
@@ -32,26 +41,28 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   if (career.league) return playLeagueRound(career, expectedFixtureId, catalog);
   const ready = matchReadiness(career, catalog);
   if (!ready.fixture || ready.fixture.fixtureId !== expectedFixtureId) throw new Error("Zápas už bol odohraný alebo sa zmenil. Načítaj aktuálny program.");
-  if (!ready.valid || !career.tactics || !ready.validation) throw new Error(ready.errors.join(" "));
+  if (!ready.valid) throw new Error(ready.errors.join(" "));
   const { day, ...fixture } = ready.fixture;
   const now = gameActionTime(career);
-  const host = matchTeam({ ...career, tactics: career.tactics, teamEnergy: ready.energy.team }, catalog, fixture.home);
+  const host = ready.injuryDefault ? null : matchTeam({ ...career, tactics: career.tactics!, teamEnergy: ready.energy.team }, catalog, fixture.home);
   const rival = career.world?.clubs.find(club => club.clubId === fixture.opponentClubId);
   const opponent = rival && prepareAI(rival, day);
-  const guest = opponent && matchTeam(opponent, playerCatalog, !fixture.home);
-  const simulated = simulateMatch(host.participants, host.settings, `${career.careerId}:${fixture.fixtureId}:${MATCH_ENGINE_VERSION}`, host.bonuses, undefined, guest);
-  const teamEnergyAfter = host.teamAfter(simulated.duration);
-  const players = host.resultRows(simulated.players);
-  const opponentPlayers = guest?.resultRows(simulated.opponentPlayers!);
+  const guest = opponent ? opponent.confirmedMatchday.length ? matchTeam(opponent, playerCatalog, !fixture.home) : null : undefined;
+  const { administrative, events, opponentPlayers, opponentSettings, ...simulated } = resolveFixture(host, guest,
+    `${career.careerId}:${fixture.fixtureId}:${MATCH_ENGINE_VERSION}`);
+  const teamEnergyAfter = administrative ? ready.energy.team : host!.teamAfter(simulated.duration);
   const result = {
-    ...fixture, ...simulated, players, ...(guest ? { opponentPlayers, opponentSettings: guest.settings } : {}), settings: { ...career.tactics.settings },
+    ...fixture, ...simulated, ...(events ? { events } : {}), ...(opponentPlayers ? { opponentPlayers, opponentSettings: opponentSettings! } : {}),
+    ...(administrative ? { administrative } : {}), wellbeingVersion: WELLBEING.version,
     playedAt: now, availableAt: now + 1,
-    engineVersion: MATCH_ENGINE_VERSION, catalogVersion: host.participants[0].player.catalogVersion,
+    engineVersion: MATCH_ENGINE_VERSION, catalogVersion: host?.participants[0].player.catalogVersion ?? career.catalogVersion,
     teamEnergyBefore: ready.energy.team, teamEnergyAfter,
   };
+  const contracts = applyMatchDevelopment(career.contracts, result.players, day);
   let world = career.world;
-  if (world && opponent && guest && opponentPlayers) {
-    const played = settleAI(opponent, opponentPlayers, guest.teamAfter(simulated.duration), result.opponentScore > result.ownScore, !fixture.home, day);
+  if (world && opponent && opponentPlayers) {
+    const played = settleAI(opponent, opponentPlayers, administrative ? opponent.teamEnergy : guest!.teamAfter(simulated.duration),
+      result.opponentScore > result.ownScore, !fixture.home, day, fixture.fixtureId, !!administrative);
     world = playBackgroundGames(career, { ...world, clubs: world.clubs.map(club => club.clubId === played.clubId ? played : club) }, fixture.round);
     if (fixture.round === career.calendar.matchDays.length) {
       const standings = preseasonCompetition(career.clubId, career.season, [...(career.simulation?.results ?? []), result], world.games).standings;
@@ -62,7 +73,7 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   return {
     ...career, ...(world ? { world } : {}), calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch({ ...career, world }, result), revision: career.revision + 1,
     playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
-    contracts: applyMatchDevelopment(career.contracts, players, day),
+    contracts: afterMatch({ ...career, contracts }, result.players, day, fixture.fixtureId, result.ownScore > result.opponentScore, !!administrative),
     ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),
     simulation: { version: 1, energyUpdatedAt: now, nextMatchAt: result.availableAt, teamEnergy: teamEnergyAfter, results: [...(career.simulation?.results ?? []), result] },
   };

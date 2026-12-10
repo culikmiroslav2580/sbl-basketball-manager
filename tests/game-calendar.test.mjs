@@ -14,8 +14,8 @@ const { advanceGameTime, advanceTarget, processGameDay } = load("../src/lib/dail
 const { gameDate, monthGrid, shiftMonth, nextScheduledMatch, preseasonDays } = load("../src/lib/game-calendar.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { emptyTactics, automaticRotation, recommendStarters, saveTactics } = load("../src/lib/tactics.ts");
-const { signPlayer, confirmMatchday } = load("../src/lib/players/campaign-actions.ts");
-const { playNextMatch } = load("../src/lib/simulation/campaign.ts");
+const { signPlayer, confirmMatchday, repairMatchday } = load("../src/lib/players/campaign-actions.ts");
+const { matchReadiness, playNextMatch } = load("../src/lib/simulation/campaign.ts");
 const { purchaseUpgrade } = load("../src/lib/club-development.ts");
 
 function preparedCareer() {
@@ -86,6 +86,8 @@ test("month navigation and a completed career cross into the next year without g
   let career = preparedCareer();
   for (let round = 1; round <= 20; round++) {
     career = advanceGameTime(career, "event");
+    const readiness = matchReadiness(career, playerCatalog);
+    if (!readiness.valid) career = repairMatchday(career, playerCatalog);
     career = playNextMatch(career, nextScheduledMatch(career).fixtureId, playerCatalog);
   }
   assert.equal(gameDate(career.calendar.day), "2026-12-02");

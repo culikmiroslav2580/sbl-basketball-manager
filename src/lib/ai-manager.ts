@@ -6,7 +6,10 @@ import { ageOn, stableHash } from "./players/ratings";
 import { financialSummary, signingAssessment } from "./players/economy";
 import { signPlayer } from "./players/campaign-actions";
 import { currentProfile } from "./players/instances";
-import { gameForeignStatus, validateMatchday } from "./players/roster";
+import { WELLBEING } from "../data/player-wellbeing";
+import { performanceModifier } from "./players/wellbeing";
+import { playerWellbeing, returning } from "./players/wellbeing-state";
+import { availableMatchday, MATCHDAY_RULES, gameForeignStatus } from "./players/roster";
 import type { Player } from "./players/types";
 import { automaticRotation, emptyTactics, recommendStarters, validateTactics, type TacticsPlan } from "./tactics";
 
@@ -102,16 +105,20 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
       pool.add(chosen.id);
     }
   }
-  const eligible = team.contracts.filter(c => c.injuryStatus !== "injured" && catalogById.has(c.playerId));
+  const ids = availableMatchday(team.contracts, playerCatalog);
+  if (ids.length < MATCHDAY_RULES.minimumPlayers) return { ...team, confirmedMatchday: [], tactics: emptyTactics() };
+  const idSet = new Set(ids);
+  const eligible = team.contracts.filter(c => idSet.has(c.playerId));
   const catalog = eligible.map(c => currentProfile(catalogById.get(c.playerId)!, c.instance));
-  const ids = eligible.map(c => c.playerId);
-  if (!validateMatchday(ids, team.contracts, catalog).valid) throw new Error("AI nedokázala pripraviť platnú nomináciu.");
   const energy = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness]));
+  const readiness = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness
+    + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));
   const plan = emptyTactics();
-  plan.starters = recommendStarters(ids, catalog, energy);
+  plan.starters = recommendStarters(ids, catalog, readiness);
   const type = team.manager.archetype;
-  const tired = team.teamEnergy < 65 || Object.values(plan.starters).some(id => energy[id] < 60);
-  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : (opponent?.trailing || type === "star") ? "strong" : "balanced", energy);
+  const tired = team.teamEnergy < 65 || Object.values(plan.starters).some(id => energy[id] < 60)
+    || eligible.some(c => returning(c, day) || playerWellbeing(c)[3] >= WELLBEING.ai.restLoad);
+  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : (opponent?.trailing || type === "star") ? "strong" : "balanced", readiness);
   const starters = Object.values(plan.starters).map(id => catalog.find(p => p.id === id)!);
   const mean = (key: "twoPointShooting" | "threePointShooting") => starters.reduce((sum, p) => sum + p.attributes[key].value / 5, 0);
   const spacing = mean("threePointShooting") - mean("twoPointShooting");

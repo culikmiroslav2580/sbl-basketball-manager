@@ -5,6 +5,8 @@ import { upgradeLevel } from "../club-bonuses";
 import { GAME_START_DAY, MAX_ENERGY } from "../game-calendar";
 import type { MatchPlayer } from "../simulation/types";
 import { instanceAttribute, instanceOverall, type PlayerInstance } from "./instances";
+import { afterTraining, restPlayer } from "./wellbeing";
+import { returning, unavailable } from "./wellbeing-state";
 import { emptyTraining, validAssignment, type DevelopmentMilestone, type ProgressSource, type TrainingAssignment } from "./training-state";
 import { ATTRIBUTE_KEYS, type OwnedContract } from "./types";
 
@@ -92,22 +94,24 @@ export function trainContracts(
   const scheduled = !matchDay && config.weekdays.includes((day + 4) % 7);
   const { xpBonus, energyDiscount } = trainingFacilities(team.development);
   return team.contracts.map(contract => {
-    if (!contract.instance || contract.injuryStatus === "injured") return contract;
+    if (!contract.instance) return contract;
     const assignment = choose(contract);
     if (!assignment) return contract;
     if (assignment.plan === "recovery") {
+      if (unavailable(contract)) return restPlayer(contract);
       const fitness = Math.min(MAX_ENERGY, contract.fitness + config.recoveryFitness);
-      return fitness === contract.fitness ? contract : { ...contract, fitness };
+      return restPlayer(fitness === contract.fitness ? contract : { ...contract, fitness });
     }
-    if (!scheduled) return contract;
-    const effort = TRAINING_INTENSITIES[assignment.intensity];
+    if (!scheduled || unavailable(contract)) return contract;
+    const intensity = returning(contract, day) ? "low" : assignment.intensity;
+    const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount));
     if (fitness < config.minPostWorkoutFitness) return contract;
     const xp = effort.xp * (1 + xpBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;
     const awards: Award[] = [{ xp: xp * (1 - specialization), attributes: TRAINABLE_ATTRIBUTES }];
     if (specialization) awards.push({ xp: xp * specialization, attributes: TRAINING_PLANS[assignment.plan].attributes });
-    return { ...contract, fitness, instance: credit(contract.instance, day, "training", awards) };
+    return afterTraining({ ...contract, fitness, instance: credit(contract.instance, day, "training", awards) }, intensity, day, team.development);
   });
 }
 

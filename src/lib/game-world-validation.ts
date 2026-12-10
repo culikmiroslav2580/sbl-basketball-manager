@@ -9,6 +9,9 @@ import { preseasonCompetition, preseasonSchedule } from "./competition/preseason
 import { matchNet, type CompactLine, type GameWorld } from "./game-world";
 import { instanceId, validInstance } from "./players/instances";
 import { financialSummary } from "./players/economy";
+import { cannotField } from "./players/roster";
+import { validAdministrative } from "./simulation/fixture-result";
+import { WELLBEING } from "../data/player-wellbeing";
 import { isTacticsPlan, validateTactics } from "./tactics";
 import type { MatchResult } from "./simulation/types";
 
@@ -29,7 +32,10 @@ function validClub(team: AIClub, careerId: string, season: string) {
       && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length === 1)) return false;
   const finance = financialSummary(team);
   return finance.monthlyPayrollEUR <= finance.monthlyWageCapacityEUR && finance.uncommittedCashEUR >= 0
-    && isTacticsPlan(team.tactics) && validateTactics(team.tactics, team, playerCatalog).valid;
+    && isTacticsPlan(team.tactics) && (validateTactics(team.tactics, team, playerCatalog).valid
+      || !team.confirmedMatchday.length && !team.tactics.rotation.length
+        && Object.values(team.tactics.starters).every(id => !id)
+        && cannotField(team.contracts, playerCatalog));
 }
 
 function validLines(lines: CompactLine[], club: AIClub, points: number, duration: number) {
@@ -61,7 +67,11 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   for (const game of world.games) {
     const fixture = fixtures.get(game?.id);
     if (!fixture || !integer(game.homeScore, 0, 5000) || !integer(game.awayScore, 0, 5000) || game.homeScore === game.awayScore
-      || !integer(game.duration, 40, 80) || game.duration % 5 !== 0
+      || (game.wellbeingVersion !== undefined && game.wellbeingVersion !== WELLBEING.version)) return false;
+    if (game.administrative !== undefined) {
+      if (game.wellbeingVersion !== WELLBEING.version || !validAdministrative(game.administrative, game.homeScore, game.awayScore) || game.duration !== 0
+        || !Array.isArray(game.homePlayers) || game.homePlayers.length || !Array.isArray(game.awayPlayers) || game.awayPlayers.length) return false;
+    } else if (!integer(game.duration, 40, 80) || game.duration % 5 !== 0
       || !validLines(game.homePlayers, byId.get(fixture.homeId)!, game.homeScore, game.duration)
       || !validLines(game.awayPlayers, byId.get(fixture.awayId)!, game.awayScore, game.duration)) return false;
     add(fixture.homeId, matchNet(game.homeScore > game.awayScore, true));

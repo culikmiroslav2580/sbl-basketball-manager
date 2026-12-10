@@ -8,6 +8,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 - **Herný svet** obsahuje desať AI klubov so samostatnými tímami a manažérmi. Zápasy a tabuľka používajú herné súpisky oboch strán. [Architektúra sveta](GAME_WORLD_ARCHITECTURE.md).
 - **Financie a tabuľka** zobrazujú prípravný turnaj, jeho jednorazovú odmenu a samostatné ligové zúčtovanie.
 - **Individuálny tréning** na `/hra/trening` ukladá samostatné plány, XP a zmeny atribútov každej hráčskej inštancie. [Pravidlá](PLAYER_DEVELOPMENT.md) · [Audit](TRAINING_BALANCE_REPORT.md).
+- **Forma a zdravie** na `/hra/zdravie` sledujú pripravenosť hráčov, morálku, simulované zranenia a návrat do rotácie. [Pravidlá](PLAYER_WELLBEING.md) · [Audit](INJURY_BALANCE_REPORT.md).
 - **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
@@ -31,3 +32,8 @@ Sekcia Play-off zobrazuje samostatný play-in, pevný pavúk, odohrané zápasy 
 ## Fáza 5.0 · Individuálny rozvoj
 
 Virtuálny kalendár spracúva tréning používateľa aj AI. Odohraný zápas prideľuje samostatné XP za minutáž a výkony. OVR na profile vychádza z realizovaných rozdielov oproti podpisu a jeho vývoj zachytávajú posledné tréningové a zápasové míľniky. Staršie kariéry získavajú XP od nových udalostí.
+
+
+## Fáza 5.1 · Forma, morálka a zranenia
+
+Každá inštancia má vlastnú formu, morálku a limitovanú históriu zdravia. Hra pri posune dňa spracúva regeneráciu a návrat do záťaže. Pokiaľ zranenia rozbijú nomináciu, používateľ môže zostaviť novú rotáciu z dostupných hráčov. Pri nevyhnutnej kontumácii sa termín uzavrie aj bez odohraných minút.

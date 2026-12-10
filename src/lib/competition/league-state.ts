@@ -1,3 +1,4 @@
+import type { Administrative } from "../simulation/fixture-result";
 import { isGameDay } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import type { MatchEvent, MatchPlayer, MatchResult } from "../simulation/types";
@@ -10,6 +11,8 @@ export type LeagueGame = {
   homeScore: number;
   awayScore: number;
   duration: number;
+  administrative?: Administrative;
+  wellbeingVersion?: 1;
   home: LeagueLine[];
   away: LeagueLine[];
   replay?: {

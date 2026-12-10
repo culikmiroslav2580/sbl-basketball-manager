@@ -1,3 +1,4 @@
+import type { Administrative } from "./fixture-result";
 import type { TacticsSettings } from "../tactics";
 export type MatchPlayer = {
   instanceId?: string;
@@ -16,6 +17,8 @@ export type MatchResult = {
   fixtureId: string; round: number; opponentClubId: string; home: boolean;
   playedAt: number; availableAt: number; engineVersion: string; catalogVersion: string;
   ownScore: number; opponentScore: number; duration: number;
+  wellbeingVersion?: 1;
+  administrative?: Administrative;
   events?: MatchEvent[];
   opponentPlayers?: MatchPlayer[];
   opponentSettings?: TacticsSettings;

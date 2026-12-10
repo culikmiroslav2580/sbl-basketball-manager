@@ -1,3 +1,4 @@
+import { WELLBEING } from "./player-wellbeing";
 import { DEVELOPMENT_CONFIG } from "./player-development";
 
 export const CLUB_UPGRADES = [
@@ -22,7 +23,8 @@ export function upgradeEffects(id: UpgradeId, level: number): string[] {
     case "arena": return [`Šance za 2 a 3 body doma +${level} p. b.; stropy 70 % a 52 %. Trestné hody bez bonusu.`];
     case "coaches": return [`Prihrávky a basketbalové IQ v zápase +${level} bodov (maximum 99).`, `Tréningové XP +${Math.round(level * DEVELOPMENT_CONFIG.trainingXpPerCenterLevel * 100)} %.`];
     case "academy": return [`Vedenie lopty a tímová hra v zápase +${level} bodov (maximum 99).`];
-    case "recovery": return [`Bonus +${level * 2} bodov energie denne pre hráčov aj tím.`];
+    case "recovery": return [`Bonus +${level * 2} bodov energie denne pre hráčov aj tím.`,
+      `Herné riziko zranenia −${Math.round(level * WELLBEING.injury.facilityProtection * 100)} %. Trvanie absencie −${Math.round(level * WELLBEING.injury.facilityHealing * 100)} % pred zaokrúhlením.`];
     case "gym": return [`Spotreba energie hráčov po zápase −${level * 3} %; výsledok sa zaokrúhľuje nahor.`, `Spotreba kondície pri tréningu −${Math.round(level * DEVELOPMENT_CONFIG.trainingEnergyReductionPerGymLevel * 100)} % pred zaokrúhlením na celé body.`];
     case "nutrition": return [`Spotreba tímovej energie po zápase −${level} bodov (minimum 0).`];
   }

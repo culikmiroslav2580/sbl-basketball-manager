@@ -1,5 +1,8 @@
 "use client";
 
+import { playerRoles } from "../lib/players/wellbeing";
+import { unavailable } from "../lib/players/wellbeing-state";
+import { PlayerWellbeing } from "./player-wellbeing";
 import Link from "next/link";
 import { useState } from "react";
 import { marketCatalog } from "../lib/players/market-rounds";
@@ -51,7 +54,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
       <fieldset className="mt-5"><legend className="sr-only">Hráči pre zápasovú nomináciu</legend><div className="divide-y divide-line">{career.contracts.map((contract) => {
         const player = playerCatalog.find((p) => p.id === contract.playerId);
         const eligibility = gameForeignStatus(player);
-        return <label key={contract.playerId} className="flex cursor-pointer items-center gap-4 py-4 text-sm"><input type="checkbox" checked={ids.includes(contract.playerId)} onChange={(event) => { setIds(event.target.checked ? [...ids, contract.playerId] : ids.filter((id) => id !== contract.playerId)); setError(""); }} className="size-5 shrink-0 accent-primary" /><span className="font-bold text-primary">{contract.fullName}</span><span className="ml-auto text-right text-[10px] text-muted">{eligibility === "domestic" ? "Slovák · domáci hráč" : eligibility === "foreign" ? "Legionár" : "Status neoverený"}</span></label>;
+        return <label key={contract.playerId} className="flex cursor-pointer items-center gap-4 py-4 text-sm"><input type="checkbox" checked={ids.includes(contract.playerId)} onChange={(event) => { setIds(event.target.checked ? [...ids, contract.playerId] : ids.filter((id) => id !== contract.playerId)); setError(""); }} disabled={unavailable(contract) && !ids.includes(contract.playerId)} className="size-5 shrink-0 accent-primary" /><span className="font-bold text-primary">{contract.fullName}{unavailable(contract) && <span className="block text-xs text-accent-light">Nedostupný</span>}</span><span className="ml-auto text-right text-[10px] text-muted">{eligibility === "domestic" ? "Slovák · domáci hráč" : eligibility === "foreign" ? "Legionár" : "Status neoverený"}</span></label>;
       })}</div></fieldset>
       {!career.contracts.length && <p className="py-6 text-sm text-muted">Najprv podpíš hráčov na trhu.</p>}
       <div aria-live="polite" className="mt-5 text-xs leading-6 text-accent-light">{result.errors.map((message) => <p key={message}>{message}</p>)}</div>
@@ -67,6 +70,8 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
   const [notice, setNotice] = useState("");
+  const roles = playerRoles(career.contracts);
+  const injured = career.contracts.filter(unavailable).length;
   const ownedIds = career.contracts.map((c) => c.playerId);
   const players = searchPlayers(marketCatalog(career, playerCatalog), ownedIds, filters);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
@@ -100,7 +105,8 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
           <nav aria-label="Stránkovanie trhu" className="my-5 flex flex-wrap items-center gap-3"><button className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Predchádzajúca</button><span className="text-xs text-muted">Strana {currentPage + 1} / {pages}</span><button className="button-secondary" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}>Ďalšia</button></nav>
           {!players.length && <p className="border border-line bg-panel p-7 text-sm text-muted">Pre tieto filtre nie je dostupný žiadny hráč. Skús zmeniť filtre alebo otvor svoju súpisku.</p>}
         </>}
-        {view === "owned" && <section className="border border-line bg-panel p-5 sm:p-7"><h2 className="text-xl font-extrabold text-primary">Moja súpiska</h2>{!career.contracts.length ? <div className="py-8"><p className="text-sm leading-7 text-muted">Tvoj tím je zatiaľ prázdny. Žiadny klub nedostáva hráčov automaticky.</p><button type="button" onClick={() => setView("market")} className="button-primary mt-5">OTVORIŤ HRÁČSKY TRH</button></div> : <ul className="mt-5 divide-y divide-line">{career.contracts.map((c) => <li key={c.playerId} className="flex flex-wrap items-center justify-between gap-4 py-5"><div className="flex items-center gap-4"><PlayerJersey name={c.fullName} /><div>{playerCatalog.some((p) => p.id === c.playerId) ? <Link href={`/hra/hraci/${c.playerId}`} className="font-bold text-primary hover:underline">{c.fullName}</Link> : <strong className="text-primary">{c.fullName} · mimo aktuálneho katalógu</strong>}<p className="mt-2 text-xs text-muted">Energia {energy.players[c.playerId]} / 99 · Morálka {c.morale} / 99 · {c.contractMonths} mesiacov</p></div></div><div className="text-right text-xs"><p className="font-bold text-primary">{formatBudget(c.monthlyWageEUR)} / mes.</p><p className="mt-2 text-muted">Podpis: {formatBudget(c.signingFeeEUR)}</p></div></li>)}</ul>}</section>}
+        {injured > 0 && <p className="mb-3 text-sm text-accent-light"><Link className="underline" href="/hra/zdravie">Nedostupní hráči: {injured}</Link></p>}
+        {view === "owned" && <section className="border border-line bg-panel p-5 sm:p-7"><h2 className="text-xl font-extrabold text-primary">Moja súpiska</h2>{!career.contracts.length ? <div className="py-8"><p className="text-sm leading-7 text-muted">Tvoj tím je zatiaľ prázdny. Žiadny klub nedostáva hráčov automaticky.</p><button type="button" onClick={() => setView("market")} className="button-primary mt-5">OTVORIŤ HRÁČSKY TRH</button></div> : <ul className="mt-5 divide-y divide-line">{career.contracts.map((c) => <li key={c.playerId} className="grid min-w-0 gap-4 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto]"><div className="flex items-center gap-4"><PlayerJersey name={c.fullName} /><div>{playerCatalog.some((p) => p.id === c.playerId) ? <Link href={`/hra/hraci/${c.playerId}`} className="font-bold text-primary hover:underline">{c.fullName}</Link> : <strong className="text-primary">{c.fullName} · mimo aktuálneho katalógu</strong>}<p className="mt-2 text-xs text-muted">Energia {energy.players[c.playerId]} / 99 · {c.contractMonths} mesiacov</p></div></div><PlayerWellbeing compact contract={c} day={career.calendar.day} role={roles.get(c.playerId) ?? 4} /><div className="text-xs lg:text-right"><p className="font-bold text-primary">{formatBudget(c.monthlyWageEUR)} / mes.</p><p className="mt-2 text-muted">Podpis: {formatBudget(c.signingFeeEUR)}</p></div></li>)}</ul>}</section>}
         {view === "matchday" && <Matchday career={career} onNotice={setNotice} />}
       </div>
     </>

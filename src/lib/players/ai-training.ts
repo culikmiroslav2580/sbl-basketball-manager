@@ -1,7 +1,9 @@
+import { WELLBEING } from "../../data/player-wellbeing";
+import { playerWellbeing, returning, unavailable } from "./wellbeing-state";
 import { playerCatalog } from "../../data/players/catalog";
 import { DEFAULT_TRAINING, DEVELOPMENT_CONFIG, type TrainingPlan } from "../../data/player-development";
 import type { AIClub } from "../ai-manager";
-import { GAME_START_DATE } from "../game-calendar";
+import { GAME_START_DATE, GAME_START_DAY as gameStart } from "../game-calendar";
 import { instanceAttribute } from "./instances";
 import { ageOn } from "./ratings";
 import type { TrainingAssignment } from "./training-state";
@@ -17,11 +19,12 @@ export function isDocumentedYouth(playerId: string) {
   return age !== null && age >= 0 && age <= ai.documentedYouthMaxAge;
 }
 
-export function aiTrainingPlan(club: AIClub) {
+export function aiTrainingPlan(club: AIClub, day = gameStart) {
   const starters = new Set(Object.values(club.tactics.starters));
   return (contract: OwnedContract): TrainingAssignment => {
     const instance = contract.instance;
-    if (!instance || contract.fitness < ai.recoveryBelow) return { plan: "recovery", intensity: "low" };
+    if (!instance || unavailable(contract) || returning(contract, day) || contract.fitness < ai.recoveryBelow
+      || playerWellbeing(contract)[3] >= WELLBEING.ai.restLoad || playerWellbeing(contract)[2] < WELLBEING.ai.lowMorale) return { plan: "recovery", intensity: "low" };
     const starter = starters.has(contract.playerId);
     const attribute = (key: Parameters<typeof instanceAttribute>[1]) => instanceAttribute(instance, key);
     switch (club.manager.archetype) {

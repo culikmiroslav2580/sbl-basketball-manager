@@ -1,6 +1,7 @@
 import { ATTRIBUTE_KEYS, type AttributeKey, type OwnedContract, type Player } from "./types";
 import { DEVELOPMENT_CONFIG } from "../../data/player-development";
 import { validTraining, type TrainingState } from "./training-state";
+import { validWellbeing, type Wellbeing } from "./wellbeing-state";
 import type { MatchPlayer } from "../simulation/types";
 
 export type PlayerInstance = {
@@ -9,6 +10,7 @@ export type PlayerInstance = {
   sourceVersion: string;
   baseOVR: number;
   base: number[];
+  wellbeing?: Wellbeing;
   development?: {
     attributes?: Partial<Record<AttributeKey, number>>;
     training?: TrainingState;
@@ -55,7 +57,7 @@ const bounded = (value: unknown, min: number, max: number) => typeof value === "
 export function validInstance(value: unknown, expected: string): value is PlayerInstance {
   if (!record(value) || value.version !== 1 || value.id !== expected || typeof value.sourceVersion !== "string"
     || !bounded(value.baseOVR, 1, 99) || !Array.isArray(value.base) || value.base.length !== ATTRIBUTE_KEYS.length
-    || !value.base.every(n => bounded(n, 1, 99))) return false;
+    || !value.base.every(n => bounded(n, 1, 99)) || value.wellbeing !== undefined && !validWellbeing(value.wellbeing)) return false;
   const d = value.development;
   if (d === undefined) return true;
   return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { load, playLeague, preparedCareer, preseason } from "./audit-league-season.mjs";
+import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
 const { leagueClubIds } = load("../src/lib/competition/league-rules.ts");
 const { enterLeague } = load("../src/lib/competition/league-state.ts");
 const { enterPostseason, postseasonView, postseasonDayId, eliminated } = load("../src/lib/competition/postseason.ts");
@@ -23,7 +23,7 @@ export function playoffDay(career) {
   const fixtures = postseasonView(career).pending;
   const own = fixtures.find(f => [f.homeId,f.awayId].includes(career.clubId));
   if (career.calendar.day < fixtures[0].day) career = advanceGameTime(career,"event");
-  return playNextMatch(career,own?.id ?? postseasonDayId(fixtures[0]),playerCatalog);
+  return playNextMatch(repairInjuryLineup(career),own?.id ?? postseasonDayId(fixtures[0]),playerCatalog);
 }
 function audit(count) {
   const sizes = {}, series = {}, types = {}, outcomes = new Set();

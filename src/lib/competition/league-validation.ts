@@ -1,3 +1,5 @@
+import { validAdministrative } from "../simulation/fixture-result";
+import { WELLBEING } from "../../data/player-wellbeing";
 import type { CampaignCareer } from "../career-state";
 import { isGameDay } from "../game-calendar";
 import { matchNet } from "../game-world";
@@ -68,8 +70,13 @@ function validBoxScores(career: CampaignCareer, entries: readonly {fixture: {id:
   const rosters = new Map([career, ...career.world!.clubs].map(club => [club.clubId, new Set(club.contracts.map(c => c.playerId))]));
   for (const {fixture,game} of entries) {
     if (!game || game.id !== fixture.id || !int(game.homeScore, 0, 5000) || !int(game.awayScore, 0, 5000)
-      || game.homeScore === game.awayScore || !int(game.duration, 40, 80) || game.duration % 5
-      || !validLines(game.home, rosters.get(fixture.homeId)!, game.homeScore)
+      || game.homeScore === game.awayScore || (game.wellbeingVersion !== undefined && game.wellbeingVersion !== WELLBEING.version)) return false;
+    if (game.administrative !== undefined) {
+      if (game.wellbeingVersion !== WELLBEING.version || !validAdministrative(game.administrative, game.homeScore, game.awayScore) || game.duration !== 0
+        || !Array.isArray(game.home) || game.home.length || !Array.isArray(game.away) || game.away.length || game.replay !== undefined) return false;
+      continue;
+    }
+    if (!int(game.duration, 40, 80) || game.duration % 5 || !validLines(game.home, rosters.get(fixture.homeId)!, game.homeScore)
       || !validLines(game.away, rosters.get(fixture.awayId)!, game.awayScore)) return false;
     const userHome = fixture.homeId === career.clubId;
     const replay = game.replay;

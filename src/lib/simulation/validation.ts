@@ -1,3 +1,5 @@
+import { validAdministrative } from "./fixture-result";
+import { WELLBEING } from "../../data/player-wellbeing";
 import { instanceId } from "../players/instances";
 import { validMatchEvents } from "./events";
 import type { MatchResult } from "./types";
@@ -35,10 +37,19 @@ export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "
       || !time(result.playedAt) || !time(result.availableAt) || result.playedAt < previousAvailable || result.availableAt <= result.playedAt
       || !text(result.engineVersion) || !text(result.catalogVersion) || !integer(result.ownScore) || !integer(result.opponentScore) || result.ownScore === result.opponentScore
       || !integer(result.teamEnergyBefore, 0, 99) || !integer(result.teamEnergyAfter, 0, 99) || result.teamEnergyAfter > result.teamEnergyBefore
-      || !Array.isArray(result.periods) || result.periods.length < 4 || result.periods.length > 12 || result.duration !== 40 + (result.periods.length - 4) * 5
-      || !Array.isArray(result.players) || result.players.length < 5 || result.players.length > 12 || !object(result.settings)) return false;
+      || (result.wellbeingVersion !== undefined && result.wellbeingVersion !== WELLBEING.version)
+      || !Array.isArray(result.periods) || !Array.isArray(result.players) || !object(result.settings)) return false;
     const settings = result.settings;
     if (!Object.entries(TACTICS_OPTIONS).every(([key, options]) => options.some(option => option.value === settings[key]))) return false;
+    if (result.administrative !== undefined) {
+      if (result.wellbeingVersion !== WELLBEING.version || !validAdministrative(result.administrative, Number(result.ownScore), Number(result.opponentScore))
+        || result.duration !== 0 || result.players.length || result.periods.length || result.events !== undefined
+        || !Array.isArray(result.opponentPlayers) || result.opponentPlayers.length
+        || result.teamEnergyBefore !== result.teamEnergyAfter) return false;
+      previousAvailable = result.availableAt;
+      continue;
+    }
+    if (result.periods.length < 4 || result.periods.length > 12 || result.duration !== 40 + (result.periods.length - 4) * 5) return false;
     let own = 0, opponent = 0;
     for (const period of result.periods) {
       if (!object(period) || !text(period.label) || !integer(period.own) || !integer(period.opponent)) return false;

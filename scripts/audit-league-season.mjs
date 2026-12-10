@@ -10,10 +10,10 @@ load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModul
 
 const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
-const { signPlayer, confirmMatchday } = load("../src/lib/players/campaign-actions.ts");
+const { signPlayer, confirmMatchday, repairMatchday } = load("../src/lib/players/campaign-actions.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
 const { nextScheduledMatch } = load("../src/lib/game-calendar.ts");
-const { playNextMatch } = load("../src/lib/simulation/campaign.ts");
+const { matchReadiness, playNextMatch } = load("../src/lib/simulation/campaign.ts");
 const { byeId, leagueMatchReport } = load("../src/lib/competition/league-play.ts");
 const { enterLeague, leagueScores, seasonPhase } = load("../src/lib/competition/league-state.ts");
 const { leagueClubIds, leagueStandings, leagueFixtures, totalRounds } = load("../src/lib/competition/league-rules.ts");
@@ -31,10 +31,17 @@ export function preparedCareer(club, seed) {
   return { ...confirmMatchday(career, source.confirmedMatchday, playerCatalog), tactics: source.tactics };
 }
 
+export function repairInjuryLineup(career) {
+  const { fixture, validation, injuryDefault } = matchReadiness(career, playerCatalog);
+  if (!fixture || injuryDefault || validation?.valid) return career;
+  return career.confirmedMatchday.some(id => career.contracts.some(c => c.playerId === id && c.injuryStatus === "injured"))
+    ? repairMatchday(career, playerCatalog) : career;
+}
+
 export function preseason(career) {
   while (career.simulation?.results.length !== 20) {
     career = advanceGameTime(career, "event");
-    career = playNextMatch(career, nextScheduledMatch(career).fixtureId, playerCatalog);
+    career = playNextMatch(repairInjuryLineup(career), nextScheduledMatch(career).fixtureId, playerCatalog);
   }
   return career;
 }
@@ -42,7 +49,7 @@ export function preseason(career) {
 export function playLeague(career) {
   career = advanceGameTime(career, "event");
   const expected = nextScheduledMatch(career)?.fixtureId ?? byeId(career.league.competitionId, career.league.nextRound);
-  return playNextMatch(career, expected, playerCatalog);
+  return playNextMatch(repairInjuryLineup(career), expected, playerCatalog);
 }
 
 const mean = xs => xs.reduce((sum,n) => sum + n,0) / xs.length;

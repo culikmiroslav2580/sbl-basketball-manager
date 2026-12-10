@@ -1,8 +1,9 @@
 import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import { ECONOMY_MODEL_VERSION, signingAssessment } from "./economy";
-import { validateMatchday } from "./roster";
-import { createInstance } from "./instances";
+import { availableMatchday, validateMatchday } from "./roster";
+import { automaticRotation, emptyTactics, recommendStarters, saveTactics } from "../tactics";
+import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
 type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision">;
@@ -30,4 +31,19 @@ export function confirmMatchday(career: CampaignCareer, ids: string[], catalog: 
   const result = validateMatchday(ids, career.contracts, catalog);
   if (!result.valid) throw new Error(result.errors.join(" "));
   return { ...career, revision: career.revision + 1, confirmedMatchday: [...ids] };
+}
+
+export function repairMatchday(career: CampaignCareer, catalog: Player[]) {
+  const ids = availableMatchday(career.contracts, catalog);
+  const nomination = validateMatchday(ids, career.contracts, catalog);
+  if (!nomination.valid) throw new Error(nomination.errors.join(" "));
+  const selected = new Set(ids);
+  const roster = new Map(career.contracts.filter(contract => selected.has(contract.playerId)).map(c => [c.playerId, c]));
+  const profiles = catalog.filter(player => selected.has(player.id)).map(player => currentProfile(player, roster.get(player.id)!.instance));
+  const energy = Object.fromEntries([...roster].map(([id, contract]) => [id, contract.fitness]));
+  const plan = emptyTactics();
+  plan.starters = recommendStarters(ids, profiles, energy);
+  plan.rotation = automaticRotation(plan.starters, ids, "rest", energy);
+  plan.settings = career.tactics?.settings ?? plan.settings;
+  return saveTactics({ ...career, confirmedMatchday: ids }, plan, catalog);
 }
