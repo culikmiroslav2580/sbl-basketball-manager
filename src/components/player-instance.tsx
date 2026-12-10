@@ -3,6 +3,7 @@ import { playerCatalog } from "../data/players/catalog";
 import { ATTRIBUTE_KEYS, type OwnedContract, type Player } from "../lib/players/types";
 import { currentProfile, instanceHistory } from "../lib/players/instances";
 import { attributeLabels } from "../lib/players/labels";
+import { DevelopmentHistory } from "./development-history";
 import { leagueMatchReports } from "../lib/competition/league-play";
 
 export function PlayerInstancePanel({ player, contract, career }: { player: Player; contract: OwnedContract; career: CampaignCareer }) {
@@ -20,9 +21,21 @@ export function PlayerInstancePanel({ player, contract, career }: { player: Play
       {["Zápasy", "Minúty", "Body", "Asistencie", "Doskoky", "Zisky", "Bloky", "Straty"].map((label, index) =>
         <li key={label} className="border border-line bg-surface p-3">{label}<strong className="mt-2 block text-primary">{index === 0 ? history.length : Number(totals[index - 1].toFixed(2))}</strong></li>)}
     </ul>
-    <details className="mt-5"><summary className="cursor-pointer text-sm font-bold text-primary">Herné atribúty a história výkonov</summary>
-      <ul className="mt-3 grid gap-2 text-xs text-muted sm:grid-cols-2">{ATTRIBUTE_KEYS.filter(key => key !== "potential").map(key =>
-        <li key={key}>{attributeLabels[key]} · katalóg {source.attributes[key].value} · aktuálne {current.attributes[key].value}</li>)}</ul>
+    <details className="mt-5"><summary className="cursor-pointer text-sm font-bold text-primary">Rozvoj atribútov a vývoj OVR</summary>
+      <table className="mt-3 w-full table-fixed text-left text-xs text-muted">
+        <thead><tr className="border-b border-line text-primary"><th scope="col" className="w-2/5 py-2">Atribút</th><th scope="col">Pri podpise</th><th scope="col">Teraz</th><th scope="col">Rozdiel</th></tr></thead>
+        <tbody>{ATTRIBUTE_KEYS.map((key, index) => {
+          if (key === "potential") return null;
+          const base = contract.instance?.base[index] ?? source.attributes[key].value;
+          const value = current.attributes[key].value;
+          const delta = value - base;
+          return <tr key={key} className="border-b border-line"><th scope="row" className="py-2 font-medium">{attributeLabels[key]}</th>
+            <td>{base}</td><td>{value}</td><td className={delta > 0 ? "text-success" : undefined}>{delta > 0 ? "+" : ""}{delta}</td></tr>;
+        })}</tbody>
+      </table>
+      <DevelopmentHistory milestones={contract.instance?.development?.training?.milestones} />
+    </details>
+    <details className="mt-5"><summary className="cursor-pointer text-sm font-bold text-primary">História výkonov</summary>
       <ol className="mt-4 space-y-2 text-xs text-muted">{history.map(line => <li key={line.fixtureId}>{line.fixtureId.startsWith("league:") ? "Liga" : "Príprava"} · {rounds.get(line.fixtureId)}. kolo · {line.minutes} min · {line.points} bodov · {line.assists} asistencií · {line.rebounds} doskokov · {line.steals} ziskov · {line.blocks} blokov · {line.turnovers} strát</li>)}</ol>
     </details>
   </section>;

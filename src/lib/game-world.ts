@@ -7,7 +7,9 @@ import { preseasonSchedule } from "./competition/preseason";
 import { MAX_ENERGY } from "./game-calendar";
 import { recoveryRates } from "./simulation/energy";
 import { simulateMatch, MATCH_ENGINE_VERSION } from "./simulation/engine";
-import { applyMatchFitness, matchTeam } from "./simulation/team";
+import { aiTrainingPlan } from "./players/ai-training";
+import { applyMatchDevelopment, trainContracts } from "./players/training";
+import { matchTeam } from "./simulation/team";
 import type { MatchPlayer } from "./simulation/types";
 
 export type AILeagueResult = {
@@ -32,11 +34,12 @@ export function createWorld(career: Pick<CampaignCareer, "careerId" | "clubId" |
       createAI(career.careerId, club.id, career.season, index, career.calendar.day)) };
 }
 
-export function runWorldDay(world: GameWorld, day: number): GameWorld {
+export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<string>): GameWorld {
   return { ...world, clubs: world.clubs.map(club => {
     const recovery = recoveryRates(club);
-    return prepareAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team),
-      contracts: club.contracts.map(c => ({ ...c, fitness: Math.min(MAX_ENERGY, c.fitness + recovery.player) })) }, day);
+    const contracts = club.contracts.map(c => ({ ...c, fitness: Math.min(MAX_ENERGY, c.fitness + recovery.player) }));
+    const trained = trainContracts({ ...club, contracts }, day, playing.has(club.clubId), aiTrainingPlan(club));
+    return prepareAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team), contracts: trained }, day);
   }) };
 }
 
@@ -64,8 +67,9 @@ export function matchNet(won: boolean, home: boolean) {
     - (home ? CLUB_ECONOMY.homeCostEUR : CLUB_ECONOMY.awayCostEUR);
 }
 
-export function settleAI(club: AIClub, rows: MatchPlayer[], energy: number, won: boolean, home: boolean) {
-  return { ...applyMatchFitness(club, rows, energy), budgetEur: club.budgetEur + matchNet(won, home) };
+export function settleAI(club: AIClub, rows: MatchPlayer[], energy: number, won: boolean, home: boolean, day: number) {
+  return { ...club, contracts: applyMatchDevelopment(club.contracts, rows, day), teamEnergy: energy,
+    budgetEur: club.budgetEur + matchNet(won, home) };
 }
 
 export function playBackgroundGames(career: CampaignCareer, world: GameWorld, round: number) {
@@ -81,8 +85,8 @@ export function playBackgroundGames(career: CampaignCareer, world: GameWorld, ro
     const result = simulateMatch(host.participants, host.settings, `${career.careerId}:${fixture.id}:${MATCH_ENGINE_VERSION}`, host.bonuses, undefined, guest);
     const own = host.resultRows(result.players), opponent = guest.resultRows(result.opponentPlayers!);
     const won = result.ownScore > result.opponentScore;
-    teams.set(home.clubId, settleAI(home, own, host.teamAfter(result.duration), won, true));
-    teams.set(away.clubId, settleAI(away, opponent, guest.teamAfter(result.duration), !won, false));
+    teams.set(home.clubId, settleAI(home, own, host.teamAfter(result.duration), won, true, career.calendar.day));
+    teams.set(away.clubId, settleAI(away, opponent, guest.teamAfter(result.duration), !won, false, career.calendar.day));
     games.push({ id: fixture.id, homeScore: result.ownScore, awayScore: result.opponentScore,
       duration: result.duration, homePlayers: own.map(compactLine), awayPlayers: opponent.map(compactLine) });
   }

@@ -1,4 +1,6 @@
 import { ATTRIBUTE_KEYS, type AttributeKey, type OwnedContract, type Player } from "./types";
+import { DEVELOPMENT_CONFIG } from "../../data/player-development";
+import { validTraining, type TrainingState } from "./training-state";
 import type { MatchPlayer } from "../simulation/types";
 
 export type PlayerInstance = {
@@ -9,6 +11,7 @@ export type PlayerInstance = {
   base: number[];
   development?: {
     attributes?: Partial<Record<AttributeKey, number>>;
+    training?: TrainingState;
     xp?: number;
     form?: number;
     potential?: number;
@@ -27,17 +30,22 @@ export function createInstance(careerId: string, clubId: string, player: Player)
 }
 
 const weights = [3, 3, 1, 4, 1, 4, 5, 2, 1, 1, 1, 1, 1, 0];
+export function instanceAttribute(instance: PlayerInstance, key: AttributeKey) {
+  const base = instance.base[ATTRIBUTE_KEYS.indexOf(key)];
+  return Math.max(1, Math.min(DEVELOPMENT_CONFIG.attributeCap, base + (instance.development?.attributes?.[key] ?? 0)));
+}
+
+export function instanceOverall(instance: PlayerInstance) {
+  const contribution = ATTRIBUTE_KEYS.reduce((sum, key, index) =>
+    sum + (instanceAttribute(instance, key) - instance.base[index]) * weights[index], 0);
+  return Math.max(1, Math.min(DEVELOPMENT_CONFIG.attributeCap, instance.baseOVR + Math.round(contribution / 28)));
+}
+
 export function currentProfile(player: Player, instance?: PlayerInstance) {
   if (!instance) return player;
   const attributes = { ...player.attributes };
-  let contribution = 0;
-  ATTRIBUTE_KEYS.forEach((key, index) => {
-    const base = instance.base[index];
-    const value = Math.max(1, Math.min(99, base + (instance.development?.attributes?.[key] ?? 0)));
-    attributes[key] = { ...attributes[key], value };
-    contribution += (value - base) * weights[index];
-  });
-  const overallRating = Math.max(1, Math.min(99, instance.baseOVR + Math.round(contribution / 28)));
+  for (const key of ATTRIBUTE_KEYS) attributes[key] = { ...attributes[key], value: instanceAttribute(instance, key) };
+  const overallRating = instanceOverall(instance);
   return { ...player, attributes, overallRating, overall: overallRating };
 }
 
@@ -52,6 +60,7 @@ export function validInstance(value: unknown, expected: string): value is Player
   if (d === undefined) return true;
   return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)
     .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98)))
+    && (d.training === undefined || validTraining(d.training))
     && (d.xp === undefined || bounded(d.xp, 0, Number.MAX_SAFE_INTEGER))
     && (d.form === undefined || bounded(d.form, 1, 99))
     && (d.potential === undefined || bounded(d.potential, 1, 99))

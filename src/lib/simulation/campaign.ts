@@ -5,6 +5,7 @@ import { prepareAI } from "../ai-manager";
 import { playBackgroundGames, settleAI } from "../game-world";
 import { preseasonCompetition } from "../competition/preseason";
 import { CLUB_ECONOMY } from "../../data/club-economy";
+import { applyMatchDevelopment } from "../players/training";
 import { playLeagueRound, playPostseasonDay } from "../competition/league-play";
 import { matchTeam } from "./team";
 import type { CampaignCareer } from "../career-state";
@@ -50,7 +51,7 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   };
   let world = career.world;
   if (world && opponent && guest && opponentPlayers) {
-    const played = settleAI(opponent, opponentPlayers, guest.teamAfter(simulated.duration), result.opponentScore > result.ownScore, !fixture.home);
+    const played = settleAI(opponent, opponentPlayers, guest.teamAfter(simulated.duration), result.opponentScore > result.ownScore, !fixture.home, day);
     world = playBackgroundGames(career, { ...world, clubs: world.clubs.map(club => club.clubId === played.clubId ? played : club) }, fixture.round);
     if (fixture.round === career.calendar.matchDays.length) {
       const standings = preseasonCompetition(career.clubId, career.season, [...(career.simulation?.results ?? []), result], world.games).standings;
@@ -58,11 +59,10 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
         + CLUB_ECONOMY.placementEUR[standings.find(row => row.club.id === club.clubId)!.rank - 1] })) };
     }
   }
-  const after = new Map(result.players.map(p => [p.playerId, p.energyAfter]));
   return {
     ...career, ...(world ? { world } : {}), calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch({ ...career, world }, result), revision: career.revision + 1,
     playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
-    contracts: career.contracts.map(c => ({ ...c, fitness: after.get(c.playerId) ?? ready.energy.players[c.playerId] })),
+    contracts: applyMatchDevelopment(career.contracts, players, day),
     ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),
     simulation: { version: 1, energyUpdatedAt: now, nextMatchAt: result.availableAt, teamEnergy: teamEnergyAfter, results: [...(career.simulation?.results ?? []), result] },
   };

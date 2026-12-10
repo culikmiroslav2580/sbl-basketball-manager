@@ -5,9 +5,9 @@ import { useCareer } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import type { Club } from "../data/clubs";
 import { CareerHud } from "./career-hud";
-import { GameSidebar } from "./game-sidebar";
+import { GameSidebar, type GameSection } from "./game-sidebar";
 
-export function CareerScreen({ children, active = "squad" }: { active?: "overview" | "squad" | "tactics" | "matches" | "standings" | "finance" | "club" | "calendar" | "playoffs"; children: (career: CampaignCareer, club: Club) => React.ReactNode }) {
+export function CareerScreen({ children, active = "squad" }: { active?: GameSection; children: (career: CampaignCareer, club: Club) => React.ReactNode }) {
   const { ready, career, club } = useCareer();
   return (
     <div style={{ backgroundColor: "#080d16", colorScheme: "dark" }} className="game-shell min-h-screen text-foreground lg:flex">

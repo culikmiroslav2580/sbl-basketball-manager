@@ -2,6 +2,8 @@ import type { CampaignCareer } from "./career-state";
 import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
 import { postseasonView } from "./competition/postseason";
 import { nextLeagueRound } from "./competition/league-state";
+import { preseasonSchedule } from "./competition/preseason";
+import { trainContracts } from "./players/training";
 import { runWorldDay } from "./game-world";
 import { recoveryRates } from "./simulation/energy";
 
@@ -10,14 +12,24 @@ type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 const dailyEvents: readonly DailyEvent[] = [
   (career, day) => {
     const recovery = recoveryRates(career);
+    const playing = matchClubs(career, day);
+    const contracts = career.contracts.map(contract => ({ ...contract, fitness: Math.min(MAX_ENERGY, contract.fitness + recovery.player) }));
     return {
       ...career,
-      ...(career.world ? { world: runWorldDay(career.world, day) } : {}),
+      ...(career.world ? { world: runWorldDay(career.world, day, playing) } : {}),
       calendar: { ...career.calendar, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
-      contracts: career.contracts.map(contract => ({ ...contract, fitness: Math.min(MAX_ENERGY, contract.fitness + recovery.player) })),
+      contracts: trainContracts({ ...career, contracts }, day, playing.has(career.clubId)),
     };
   },
 ];
+
+function matchClubs(career: CampaignCareer, day: number) {
+  if (mandatoryFixture(career)?.day !== day) return new Set<string>();
+  const fixtures = career.postseason ? postseasonView(career)?.pending ?? []
+    : career.league ? nextLeagueRound(career)
+    : preseasonSchedule(career.clubId, career.season).filter(game => game.stage === (career.simulation?.results.length ?? 0) + 1);
+  return new Set(fixtures.flatMap(fixture => [fixture.homeId, fixture.awayId]));
+}
 
 export function processGameDay(career: CampaignCareer, day: number) {
   if (!Number.isInteger(day) || day > MAX_GAME_DAY) throw new Error("Neplatný herný dátum.");

@@ -13,7 +13,7 @@ Na začiatku každého ďalšieho virtuálneho dňa získa tím až **22** a ka�
 
 Ak tím pred povinným zápasom klesne pod 65 energie, účinná kondícia každého nasadeného hráča v engine sa zníži o jeden bod za každé začaté tri chýbajúce body tímovej energie. Vlastná nízka kondícia výkon ďalej oslabuje. Tento postup umožní odohrať povinný zápas aj po vyčerpaní energie investíciami a nepridáva náhradné body. Skutočná uložená kondícia hráčov sa zníži iba o zápasovú spotrebu podľa doterajšieho vzorca. Hra používa engine `sbl-match-0.3`.
 
-`processGameDay` v `src/lib/daily-events.ts` aplikuje usporiadané čisté denné udalosti. Doterajší herný deň je zároveň posledný spracovaný deň. Rovnaký alebo starší deň je bez účinku a nepriľahlý deň sa odmietne. Viacdňový posun uloží celý výsledok s jedinou novou revíziou. Budúce udalosti môžu používať rovnaký vstup kariéry a dátumu. Aktuálne sa spracúva regenerácia.
+`processGameDay` v `src/lib/daily-events.ts` aplikuje usporiadané čisté denné udalosti. Doterajší herný deň je zároveň posledný spracovaný deň. Rovnaký alebo starší deň je bez účinku a nepriľahlý deň sa odmietne. Viacdňový posun uloží celý výsledok s jedinou novou revíziou. Budúce udalosti môžu používať rovnaký vstup kariéry a dátumu. Po regenerácii sa spracuje [individuálny tréning](PLAYER_DEVELOPMENT.md) používateľa aj AI. Pri určovaní zápasových dní sa berie do úvahy konkrétny klub vrátane voľných kôl.
 
 ## Uloženia a migrácia
 

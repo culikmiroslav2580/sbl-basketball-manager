@@ -162,3 +162,14 @@ Po 20. prípravnom zápase môžeš vstúpiť do 33-kolovej základnej časti s 
 Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).
 
 [Play-off a zdroje pravidiel](docs/PLAYOFF_SYSTEM.md) · [Sezónna história](docs/SEASON_HISTORY.md) · [Simulačný audit play-off](docs/PLAYOFF_SIMULATION_REPORT.md).
+
+## Individuálny tréning a rozvoj
+
+V kariérnom menu otvor `/hra/trening`. Plány a intenzitu môžeš uložiť jednotlivo alebo naraz. Pri posune virtuálneho dňa sa naplánované tréningy prejavia na kondícii, XP a atribútoch hráčskej inštancie. Ďalšie XP prinesie odohraná minutáž a zápasový výkon. Profil hráča zobrazuje stav pri podpise, aktuálny rozvoj a posledné zmeny OVR.
+
+```sh
+node scripts/audit-training.mjs
+SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node scripts/check-training-ui.mjs
+```
+
+[Pravidlá tréningu](docs/PLAYER_DEVELOPMENT.md) · [Sezónny audit](docs/TRAINING_BALANCE_REPORT.md).

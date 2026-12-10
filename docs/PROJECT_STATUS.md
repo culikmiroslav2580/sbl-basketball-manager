@@ -7,6 +7,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 - **Herný kalendár** zobrazuje mesačný rozpis a sedem dní na dashboarde. Kariéra začína 24. septembra 2026, príprava sa hrá v stredu a sobotu a regenerácia beží pri manuálnom posune herného dňa. [Kalendár a migrácia](GAME_CALENDAR.md).
 - **Herný svet** obsahuje desať AI klubov so samostatnými tímami a manažérmi. Zápasy a tabuľka používajú herné súpisky oboch strán. [Architektúra sveta](GAME_WORLD_ARCHITECTURE.md).
 - **Financie a tabuľka** zobrazujú prípravný turnaj, jeho jednorazovú odmenu a samostatné ligové zúčtovanie.
+- **Individuálny tréning** na `/hra/trening` ukladá samostatné plány, XP a zmeny atribútov každej hráčskej inštancie. [Pravidlá](PLAYER_DEVELOPMENT.md) · [Audit](TRAINING_BALANCE_REPORT.md).
 - **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
@@ -26,3 +27,7 @@ Nové zápasy používajú atribúty odvodené zo zdrojovaných hráčskych záp
 ## Fáza 4.1 · Play-in, play-off a titul
 
 Sekcia Play-off zobrazuje samostatný play-in, pevný pavúk, odohrané zápasy a majstra. Vyradený používateľ môže dosimulovať zvyšok sezóny. Výsledky, účtovanie a hráčske štatistiky majú oddelené súťažné prehľady. Sezónny súhrn zahŕňa titul, umiestnenie a herné ocenenia. [Play-off](PLAYOFF_SYSTEM.md) · [História](SEASON_HISTORY.md) · [Audit](PLAYOFF_SIMULATION_REPORT.md).
+
+## Fáza 5.0 · Individuálny rozvoj
+
+Virtuálny kalendár spracúva tréning používateľa aj AI. Odohraný zápas prideľuje samostatné XP za minutáž a výkony. OVR na profile vychádza z realizovaných rozdielov oproti podpisu a jeho vývoj zachytávajú posledné tréningové a zápasové míľniky. Staršie kariéry získavajú XP od nových udalostí.

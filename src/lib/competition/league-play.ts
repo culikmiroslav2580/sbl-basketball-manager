@@ -3,6 +3,7 @@ import { prepareAI, type OpponentScout } from "../ai-manager";
 import type { CampaignCareer } from "../career-state";
 import { matchNet, settleAI } from "../game-world";
 import { currentProfile, instanceId } from "../players/instances";
+import { applyMatchDevelopment } from "../players/training";
 import type { Player } from "../players/types";
 import { matchTeam, type TeamInput } from "../simulation/team";
 import { MATCH_ENGINE_VERSION, simulateMatch } from "../simulation/engine";
@@ -87,11 +88,10 @@ function playBatch(career: CampaignCareer, fixtures: Fixture[], catalog: Player[
           eventKinds.indexOf(event.kind), event.points, (event.side === "own" ? ownRows : otherRows).findIndex(p => p.playerId === event.playerId)] as ReplayEvent),
         ownSettings: first.settings, opponentSettings: second.settings, teamEnergyBefore: teamEnergy, teamEnergyAfter: first.teamAfter(result.duration),
       } } : {}) });
-    if (preparedHome) teams.set(preparedHome.clubId, settleAI(preparedHome, homeRows, host.teamAfter(result.duration), homeWin, true));
-    if (preparedAway) teams.set(preparedAway.clubId, settleAI(preparedAway, awayRows, guest.teamAfter(result.duration), !homeWin, false));
+    if (preparedHome) teams.set(preparedHome.clubId, settleAI(preparedHome, homeRows, host.teamAfter(result.duration), homeWin, true, fixture.day));
+    if (preparedAway) teams.set(preparedAway.clubId, settleAI(preparedAway, awayRows, guest.teamAfter(result.duration), !homeWin, false, fixture.day));
     if (isUser) {
-      const byId = new Map(ownRows.map(row => [row.playerId, row.energyAfter]));
-      contracts = contracts.map(contract => ({ ...contract, fitness: byId.get(contract.playerId) ?? contract.fitness }));
+      contracts = applyMatchDevelopment(contracts, ownRows, fixture.day);
       teamEnergy = first.teamAfter(result.duration);
       income = matchNet(userHome ? homeWin : !homeWin, userHome);
     }

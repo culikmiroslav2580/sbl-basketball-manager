@@ -30,8 +30,3 @@ export function matchTeam(team: TeamInput, catalog: Player[], home: boolean) {
   const teamAfter = (duration: number) => Math.max(0, team.teamEnergy - teamEnergyCost(settings, duration, bonuses.teamEnergyReduction));
   return { participants, settings, bonuses, resultRows, teamAfter };
 }
-
-export function applyMatchFitness<T extends TeamInput>(team: T, players: MatchPlayer[], teamEnergy: number): T {
-  const fitness = new Map(players.map(p => [p.playerId, p.energyAfter]));
-  return { ...team, teamEnergy, contracts: team.contracts.map(c => ({ ...c, fitness: fitness.get(c.playerId) ?? c.fitness })) };
-}
