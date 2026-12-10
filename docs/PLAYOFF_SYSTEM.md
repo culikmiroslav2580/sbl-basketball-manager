@@ -1,0 +1,13 @@
+# Play-in a play-off 2026/27
+
+Po 33. kole otvor vyraďovaciu časť v sekcii Play-off. Hra použije konečnú tabuľku, pôvodné kluby, súpisky, kontrakty, hotovosť, energiu a virtuálny deň. Do play-in idú 7.–10. tím. Výhra 7. proti 8. dá siedme nasadenie. Prehra 9. proti 10. vyradí klub. Porazený z hornej dvojice a víťaz dolnej dvojice sa stretnú o ôsme nasadenie. [Vyhlásenie SBA pre SBL 2026/27](https://slovakbasket.sk/userfiles/file/Vyhla%CC%81senie%20su%CC%81t%CC%8Caz%CC%8Ce%20SBL%2026_27.pdf)
+
+Štvrťfinále sa hrá na tri výhry v dvojiciach 1–8, 4–5, 2–7, 3–6. Víťazi prvých dvoch dvojíc tvoria prvé semifinále, víťazi ďalších dvoch druhé. Semifinále a finále sú na štyri výhry. Prvý a ďalšie nepárne zápasy hostí klub s lepším umiestnením v základnej časti. Tretie miesto berie lepšie umiestnený porazený semifinalista. [Vyhlásenie SBA pre SBL 2026/27](https://slovakbasket.sk/userfiles/file/Vyhla%CC%81senie%20su%CC%81t%CC%8Caz%CC%8Ce%20SBL%2026_27.pdf)
+
+SBA uvádza aprílové termíny play-in a minimálne dva dni voľna medzi sériami. Virtuálny rozpis má tri dni odstupu medzi všetkými hracími dňami a drží spoločný termín pre aktívne série rovnakej fázy. Ďalšia fáza začne až po uzavretí všetkých týchto sérií. Hra v play-in pridelí domácu palubovku lepšiemu klubu z tabuľky, keďže vyhlásenie ju výslovne neurčuje. Virtuálne termíny a hostiteľ play-in sú herné adaptácie. [Vyhlásenie SBA pre SBL 2026/27](https://slovakbasket.sk/userfiles/file/Vyhla%CC%81senie%20su%CC%81t%CC%8Caz%CC%8Ce%20SBL%2026_27.pdf)
+
+`POSTSEASON_RULES` verzie 1 určuje počet výhier a odstup termínov. Výsledky sa prehrávajú z uložených zápisov, z ktorých sa zároveň odvodí pavúk. Každý termín sa zúčtuje v jednom zápise súčasne za všetky hrajúce kluby. Po vyradení možno pokračovať po jednotlivých dátumoch alebo dosimulovať všetky zápasy AI. Používateľský duel sa musí odohrať cez zápasové centrum.
+
+AI používa existujúce finančné pravidlá, nominácie a únavu. Ak v sérii prehráva, podľa kondície uprednostní silnejšiu rotáciu a môže zvýšiť tempo. Sila a profil súpera ostávajú vstupom rozhodovania. Pri všetkých zápasoch hra používa engine `sbl-match-0.3`. Zápasové príjmy a náklady majú oddelené prehľady pre základnú časť, play-in a play-off. Titul neposkytuje novú finančnú odmenu.
+
+Pri prvom vstupe do play-in vznikne presná záloha pôvodnej kariéry v kľúči `sbl-manager:backup:postseason-v1:<careerId>`. Stav `postseason` je voliteľný a verzovaný. Neobsahuje odvodené dvojice, poradie ani stav série. Prehliadač overí pôvod každej dvojice, termín, boxscore, prehrávanie a bilanciu hotovosti. Web Locks a revízia bránia opakovanému pripísaniu príjmov. Pri chybe úložiska ostáva posledný uložený stav.

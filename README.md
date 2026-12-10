@@ -157,6 +157,8 @@ Tabuľka prípravného turnaja na `/hra/tabulka` spája výsledky hráča a desi
 
 ## Ligová sezóna 2026/27
 
-Po 20. prípravnom zápase môžeš vstúpiť do 33-kolovej základnej časti s existujúcim mužstvom a AI súpermi. Na vlastný klub pripadá 30 zápasov a tri voľné kolá. Liga má samostatné zúčtovanie a štatistiky. Konečné poradie určí kvalifikáciu do play-in alebo play-off, ktoré pribudnú v ďalšej fáze. [Ligová sezóna](docs/LEAGUE_SEASON.md) · [Pravidlá súťaže](docs/COMPETITION_RULES.md) · [Simulačný audit](docs/LEAGUE_SIMULATION_REPORT.md).
+Po 20. prípravnom zápase môžeš vstúpiť do 33-kolovej základnej časti s existujúcim mužstvom a AI súpermi. Na vlastný klub pripadá 30 zápasov a tri voľné kolá. Liga má samostatné zúčtovanie a štatistiky. Konečné poradie určí kvalifikáciu do play-in alebo play-off. Sekcia `/hra/playoff` zobrazuje pavúka, výsledky sérií, majstra a herné ocenenia. [Ligová sezóna](docs/LEAGUE_SEASON.md) · [Pravidlá súťaže](docs/COMPETITION_RULES.md) · [Simulačný audit](docs/LEAGUE_SIMULATION_REPORT.md).
 
 Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).
+
+[Play-off a zdroje pravidiel](docs/PLAYOFF_SYSTEM.md) · [Sezónna história](docs/SEASON_HISTORY.md) · [Simulačný audit play-off](docs/PLAYOFF_SIMULATION_REPORT.md).

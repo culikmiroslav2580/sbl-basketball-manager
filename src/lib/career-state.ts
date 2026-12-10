@@ -13,7 +13,8 @@ import { createCalendar, validCalendar, type GameCalendar } from "./game-calenda
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
 import { validInstance, instanceId, createInstance } from "./players/instances";
-import { leagueIncome, validLeague } from "./competition/league-validation";
+import { competitionIncome, leagueIncome, validLeague, validPostseason } from "./competition/league-validation";
+import { postseasonView, type Postseason } from "./competition/postseason";
 import type { LeagueState } from "./competition/league-state";
 import type { OwnedContract, SigningTransaction } from "./players/types";
 
@@ -44,6 +45,7 @@ export type CampaignCareer = {
   calendar: GameCalendar;
   world?: GameWorld;
   league?: LeagueState;
+  postseason?: Postseason;
 };
 
 const legacyBalances: Record<string, number> = {
@@ -127,6 +129,12 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     if (league !== undefined && (!validCalendar(data.calendar, simulationResults.length)
       || !data.world || !validLeague(data as unknown as CampaignCareer, league))) return null;
     const leagueNet = leagueIncome({ season: data.season, league });
+    if (data.postseason !== undefined) {
+      const current = data as unknown as CampaignCareer;
+      if (!league || !validPostseason(current)) return null;
+      const games = postseasonView(current)!.played.map(({fixture,game}) => ({...fixture,...game}));
+      for (const [id,net] of competitionIncome(games)) leagueNet.set(id,(leagueNet.get(id) ?? 0)+net);
+    }
     if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet)) return null;
     if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0)) return null;
     if (data.condition !== undefined) {

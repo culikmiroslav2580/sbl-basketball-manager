@@ -1,4 +1,5 @@
 import { fixtureFor } from "./simulation/fixtures";
+import { postseasonView } from "./competition/postseason";
 import { nextLeagueRound } from "./competition/league-state";
 import { leagueFixtures } from "./competition/league-rules";
 import type { CampaignCareer } from "./career-state";
@@ -17,7 +18,7 @@ export const DAILY_PLAYER_RECOVERY = 12;
 const MIN_MATCH_GAP = 3;
 
 export type GameCalendar = { version: 1; day: number; teamEnergy: number; matchDays: number[] };
-export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation" | "league" | "careerId">;
+export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation" | "league" | "careerId" | "postseason">;
 
 export function gameDate(day: number) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -60,7 +61,7 @@ export function validCalendar(value: unknown, played: number): value is GameCale
 
 export function nextScheduledMatch(career: CalendarState) {
   if (career.league) {
-    const fixture = nextLeagueRound(career).find(f => f.homeId === career.clubId || f.awayId === career.clubId);
+    const fixture = (career.postseason ? postseasonView(career)?.pending ?? [] : nextLeagueRound(career)).find(f => f.homeId === career.clubId || f.awayId === career.clubId);
     return fixture ? { fixtureId: fixture.id, round: fixture.round, day: fixture.day,
       opponentClubId: fixture.homeId === career.clubId ? fixture.awayId : fixture.homeId, home: fixture.homeId === career.clubId } : null;
   }
@@ -70,6 +71,17 @@ export function nextScheduledMatch(career: CalendarState) {
 }
 
 export function calendarDay(career: CalendarState, day: number) {
+  if (career.postseason && day >= career.postseason.startDay) {
+    const view = postseasonView(career)!;
+    const played = view.played.filter(row => row.fixture.day === day);
+    const round = played.length ? played.map(row => row.fixture) : view.pending.filter(f => f.day === day);
+    const row = round.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
+    if (!row) return { day, fixture: null, result: undefined, aiDay: round.length > 0 };
+    const game = played.find(p => p.fixture.id === row.id)?.game;
+    const home = row.homeId === career.clubId;
+    return { day, fixture: { fixtureId: row.id, round: row.round, home, opponentClubId: home ? row.awayId : row.homeId },
+      result: game && { ownScore: home ? game.homeScore : game.awayScore, opponentScore: home ? game.awayScore : game.homeScore } };
+  }
   if (career.league && day >= career.league.startDay) {
     const round = leagueFixtures(career.season, career.league.startDay, career.league.finalSeeds).filter(f => f.day === day);
     const row = round.find(f => f.homeId === career.clubId || f.awayId === career.clubId);

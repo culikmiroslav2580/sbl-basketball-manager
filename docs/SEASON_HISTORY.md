@@ -1,0 +1,7 @@
+# Klubová a sezónna história
+
+Projekcia `seasonHistory` sa vytvorí po rozhodujúcom finálovom zápase. Obsahuje identitu sezóny a klubu, majstra, finalistu, bronz, bilanciu vrátane prípravy, fázu vyradenia, všetky série a rekordy skóre a rozdielu vo vyraďovacej časti. Uložené zápisy sú autoritatívnym záznamom. Obnovenie hry zobrazí rovnaký výsledok aj rovnaké ID ocenení.
+
+Ocenenia sú herné. Lídri základnej časti potrebujú aspoň tri zápasy a účasť aspoň v polovici zápasov vlastného klubu. MVP play-off má rovnaké pravidlo z účastí v play-off po štvrťfinále. Index na zápas používa body, doskoky, asistencie, zisky a bloky mínus straty a nepremenené strely z hry. Pri rovnosti indexu rozhodne účasť a stabilné ID hráčskej inštancie. Ocenenia a štatistiky používajú identitu kariéry, klubu a hráča. Každý druh ocenenia má jedno stabilné ID odvodené od ID súťaže.
+
+Budúci archív môže mať v IndexedDB samostatné kolekcie `seasons`, `games`, `awards` a `careerPointers`. Primárne kľúče majú zahŕňať identitu kariéry a stabilné ID sezóny, zápasu alebo ocenenia. Jedna transakcia má overiť revíziu, zapísať výsledok a príslušné súhrny a až potom prepnúť aktívny stav. Pred migráciou treba zabezpečiť presný export, overiť počty a kontrolné súčty, otestovať obnovu po prerušení transakcie a zachovať pôvodný save až do úspešnej validácie. V aktuálnej fáze história používa existujúce lokálne uloženie a pokrýva jeden ročník.

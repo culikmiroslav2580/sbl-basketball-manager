@@ -15,10 +15,14 @@ Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizác
 
 ## Fáza 4.0 · Základná časť
 
-Kariéra po príprave pokračuje do základnej časti 2026/27 so 165 zápasmi v 33 virtuálnych kolách. Po 22. kole sa tretia séria nasadí podľa tabuľky. Hra archivuje výsledky, ligové účtovanie a štatistiky klubových inštancií. Po sezóne vypočíta kvalifikáciu. Vyraďovacie zápasy sú plánované na fázu 4.1.
+Kariéra po príprave pokračuje do základnej časti 2026/27 so 165 zápasmi v 33 virtuálnych kolách. Po 22. kole sa tretia séria nasadí podľa tabuľky. Hra archivuje výsledky, ligové účtovanie a štatistiky klubových inštancií. Po sezóne vypočíta kvalifikáciu. Kvalifikované kluby pokračujú do vyraďovacej časti.
 
 Prechod zachováva virtuálny deň, kontrakty, energiu, klubové vylepšenia aj predchádzajúce výsledky. Spustenie ligy vytvorí samostatnú zálohu. [Ligová sezóna a ukladanie](LEAGUE_SEASON.md) · [Pravidlá a zdroje](COMPETITION_RULES.md) · [Výsledky 110 simulovaných sezón](LEAGUE_SIMULATION_REPORT.md).
 
 ## Zápasový engine 0.3
 
 Nové zápasy používajú atribúty odvodené zo zdrojovaných hráčskych zápisov a odhady označené podľa dostupnosti dát. Simulátor zohľadňuje konkrétneho strelca, rotáciu, kondíciu, taktiku a pokračovanie držania po útočnom doskoku. Staré zápasy zostávajú čitateľné v pôvodnej verzii a podpísané zmluvy zachovávajú dohodnuté ceny. Výsledky párových simulácií, porovnanie so SBA a otvorené odchýlky sú v [správe o kalibrácii](MATCH_ENGINE_CALIBRATION.md).
+
+## Fáza 4.1 · Play-in, play-off a titul
+
+Sekcia Play-off zobrazuje samostatný play-in, pevný pavúk, odohrané zápasy a majstra. Vyradený používateľ môže dosimulovať zvyšok sezóny. Výsledky, účtovanie a hráčske štatistiky majú oddelené súťažné prehľady. Sezónny súhrn zahŕňa titul, umiestnenie a herné ocenenia. [Play-off](PLAYOFF_SYSTEM.md) · [História](SEASON_HISTORY.md) · [Audit](PLAYOFF_SIMULATION_REPORT.md).

@@ -1,10 +1,11 @@
 import type { CampaignCareer } from "../career-state";
 import { instanceId } from "../players/instances";
 import { preseasonSchedule } from "./preseason";
+import { postseasonView } from "./postseason";
 import { leagueFixtures } from "./league-rules";
 import { line, type LeagueLine } from "./league-state";
 
-export type CompetitionFilter = "all" | "preseason" | "league";
+export type CompetitionFilter = "all" | "preseason" | "league" | "play-in" | "playoffs";
 export function playerStatistics(career: CampaignCareer, filter: CompetitionFilter) {
   function blank(clubId: string, playerId: string) {
     return { clubId, playerId, games: 0, points: 0, minutes: 0, assists: 0, rebounds: 0, steals: 0, blocks: 0, turnovers: 0,
@@ -23,7 +24,7 @@ export function playerStatistics(career: CampaignCareer, filter: CompetitionFilt
       byInstance.set(key, row);
     }
   }
-  if (filter !== "league") {
+  if (filter === "all" || filter === "preseason") {
     for (const game of career.simulation?.results ?? []) {
       add(career.clubId, game.players.map(line), game.duration);
       if (game.opponentPlayers) add(game.opponentClubId, game.opponentPlayers.map(line), game.duration);
@@ -36,12 +37,19 @@ export function playerStatistics(career: CampaignCareer, filter: CompetitionFilt
       add(fixture.awayId, compact(game.awayPlayers), game.duration, false);
     }
   }
-  if (filter !== "preseason" && career.league) {
+  if ((filter === "all" || filter === "league") && career.league) {
     const fixtures = leagueFixtures(career.season, career.league.startDay, career.league.finalSeeds);
     career.league.games.forEach((game, i) => {
       add(fixtures[i].homeId, game.home, game.duration);
       add(fixtures[i].awayId, game.away, game.duration);
     });
+  }
+  if (filter === "all" || filter === "play-in" || filter === "playoffs") {
+    for (const {fixture,game} of postseasonView(career)?.played ?? []) {
+      if (filter !== "all" && (fixture.stage === "play-in") !== (filter === "play-in")) continue;
+      add(fixture.homeId,game.home,game.duration);
+      add(fixture.awayId,game.away,game.duration);
+    }
   }
   return [...byInstance.entries()].map(([id, row]) => ({ id, ...row, fg: row.attempts ? row.made / row.attempts * 100 : null }));
 }

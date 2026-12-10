@@ -68,7 +68,7 @@ function score(player: Player, club: AIClub, count: number) {
   return rating + noise + (player.positions.length ? preference / 100 : 0);
 }
 
-export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number };
+export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number; trailing?: boolean };
 
 export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): AIClub {
   let team = club;
@@ -111,7 +111,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
   plan.starters = recommendStarters(ids, catalog, energy);
   const type = team.manager.archetype;
   const tired = team.teamEnergy < 65 || Object.values(plan.starters).some(id => energy[id] < 60);
-  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : type === "star" ? "strong" : "balanced", energy);
+  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : (opponent?.trailing || type === "star") ? "strong" : "balanced", energy);
   const starters = Object.values(plan.starters).map(id => catalog.find(p => p.id === id)!);
   const mean = (key: "twoPointShooting" | "threePointShooting") => starters.reduce((sum, p) => sum + p.attributes[key].value / 5, 0);
   const spacing = mean("threePointShooting") - mean("twoPointShooting");
@@ -127,7 +127,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
     plan.settings = {
       defense: opponent.shootingGap > 4 ? "man" : opponent.shootingGap < -4 ? "zone" : current.defense,
       offense: opponent.defense > 67 && spacing < 2 ? "inside" : current.offense,
-      tempo: opponent.overall > ownOVR + 4 ? "slow" : current.tempo,
+      tempo: opponent.overall > ownOVR + 4 ? "slow" : opponent.trailing && !tired ? "fast" : current.tempo,
       intensity: !tired && opponent.attack < 56 && team.manager.risk >= 65 ? "high" : current.intensity,
     };
   }

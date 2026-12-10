@@ -7,6 +7,7 @@ import { mutateCareer } from "../lib/career";
 import { advanceGameTime, advanceTarget, type AdvanceMode } from "../lib/daily-events";
 import { gameDate, gameDateLabel, nextScheduledMatch } from "../lib/game-calendar";
 import { nextLeagueRound } from "../lib/competition/league-state";
+import { postseasonDayId, postseasonView } from "../lib/competition/postseason";
 import { byeId } from "../lib/competition/league-play";
 import { playNextMatch } from "../lib/simulation/campaign";
 import { playerCatalog } from "../data/players/catalog";
@@ -19,7 +20,8 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
   const tomorrow = advanceTarget(career, "day");
   const next = nextScheduledMatch(career);
   const recovery = recoveryRates(career);
-  const bye = career.league && !next && nextLeagueRound(career)[0]?.day === career.calendar.day;
+  const post = postseasonView(career)?.pending[0];
+  const bye = career.league && !next && (post ?? nextLeagueRound(career)[0])?.day === career.calendar.day;
   async function advance(mode: AdvanceMode) {
     setPending(true);
     setMessage("");
@@ -49,10 +51,10 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
     {bye && <button className="button-secondary mt-3" type="button" disabled={pending || disabled} onClick={async () => {
       setPending(true); setMessage("");
       try {
-        await mutateCareer(career, current => playNextMatch(current, byeId(career.league!.competitionId, career.league!.nextRound), playerCatalog));
+        await mutateCareer(career, current => playNextMatch(current, post ? postseasonDayId(post) : byeId(career.league!.competitionId, career.league!.nextRound), playerCatalog));
       } catch (error) { setMessage(error instanceof Error ? error.message : "Kolo sa nepodarilo uložiť."); }
       finally { setPending(false); }
-    }}>Spracovať voľné kolo</button>}
+    }}>{post ? "Odohrať zápasy AI" : "Spracovať voľné kolo"}</button>}
     {message && <p role="alert" className="mt-3 text-sm text-accent-light">{message}</p>}
   </section>;
 }

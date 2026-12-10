@@ -10,6 +10,7 @@ import { enterLeague, leagueScores, nextLeagueRound, seasonPhase } from "../lib/
 import { leagueFixtures, leagueStandings, phaseLabel, totalRounds } from "../lib/competition/league-rules";
 import { preseasonCompetition } from "../lib/competition/preseason";
 import { leaderboard, leaderMetrics, leaderValue, playerStatistics, type CompetitionFilter, type LeaderMetric } from "../lib/competition/statistics";
+import { playoffLabels, postseasonView } from "../lib/competition/postseason";
 import { leagueIncome } from "../lib/competition/league-validation";
 
 const name = (id: string) => findClub(id)?.name ?? id;
@@ -44,9 +45,10 @@ export function LeagueOverview({ career }: { career: CampaignCareer }) {
   const fixture = leagueFixtures(career.season, career.league.startDay, career.league.finalSeeds)
     .find(f => f.round >= career.league!.nextRound && involvesClub(f));
   const recent = scores.filter(involvesClub).slice(-5).reverse();
+  const post = postseasonView(career);
   const players = playerStatistics(career, "league"), played = new Map(standings.map(r => [r.clubId,r.played]));
   return <section className="game-panel mt-6 p-5 sm:p-7" aria-label="Ligový prehľad">
-    <h2 className="text-2xl font-extrabold text-white">{phaseLabel[seasonPhase(career)]}</h2>
+    <h2 className="text-2xl font-extrabold text-white">{post?.champion ? "Sezóna ukončená" : post ? playoffLabels[post.pending[0].stage] : phaseLabel[seasonPhase(career)]}</h2>
     <p className="mt-3 text-sm text-primary">{own.played ? own.rank + ". miesto" : "Pred prvým kolom"} · {own.played} / 30 zápasov · {own.wins} V / {own.losses} P</p>
     {round && <p className="mt-2 text-sm text-muted">{round}. kolo / {totalRounds} · {gameDateLabel(next[0].day)}{fixture?.round !== round && " · Voľné kolo"}</p>}
     {fixture && <p className="mt-2 text-sm text-primary">Najbližší súper · {name(fixture.homeId === career.clubId ? fixture.awayId : fixture.homeId)} · {gameDateLabel(fixture.day)}</p>}
@@ -59,7 +61,7 @@ export function LeagueOverview({ career }: { career: CampaignCareer }) {
       const leader = leaderboard(players,metric,played)[0];
       return <li key={metric} className="border border-line p-3 text-xs text-muted">{leaderMetrics[metric]}<strong className="mt-2 block text-primary">{leader ? `${playerName(leader.playerId)} · ${name(leader.clubId)} · ${number(leaderValue(leader, metric))}` : "Čaká na kvalifikovanú vzorku"}</strong></li>;
     })}</ul>
-    <Link className="button-secondary mt-4" href="/hra/tabulka">Tabuľka a ligové štatistiky</Link>
+    <div className="mt-4 flex flex-wrap gap-2"><Link className="button-secondary" href="/hra/tabulka">Tabuľka a ligové štatistiky</Link>{!round && <Link className="button-primary" href="/hra/playoff">Vyraďovacia časť</Link>}</div>
   </section>;
 }
 
@@ -76,11 +78,15 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
   const played = new Map(standings.map(row => [row.clubId,row.played]));
   const leaders = playerStatistics(career,scope).filter(row => !club || row.clubId === club);
   const ranked = scope === "league" ? leaderboard(leaders,metric,played) : [...leaders].sort((a,b) => leaderValue(b,metric)-leaderValue(a,metric));
-  const results = [...(scope !== "league" ? preseason.games.map(game => ({ ...game, label: `Príprava · ${game.stage}. kolo`, day: career.calendar.matchDays[game.stage - 1] })) : []),
-    ...(scope !== "preseason" ? scores.map(game => ({ ...game, label: `Liga · ${game.round}. kolo` })) : [])];
-  const program = [...results, ...(scope === "preseason" ? [] : leagueGames.filter(f => f.round >= league.nextRound)
-    .map(f => ({ ...f,label: `Liga · ${f.round}. kolo`, homeScore:null, awayScore:null })))];
-  const preScore = (id: string) => preseason.standings.find(row => row.club.id === id)!;
+  const post = postseasonView(career);
+  const postScope = (f: {stage:string}) => scope === "all" || (f.stage === "play-in" ? scope === "play-in" : scope === "playoffs");
+  const postResults = post?.played.filter(({fixture}) => postScope(fixture))
+    .map(({fixture,game}) => ({...fixture,...game,label: `${playoffLabels[fixture.stage]} · ${fixture.round}. zápas`})) ?? [];
+  const results = [...(scope === "all" || scope === "preseason" ? preseason.games.map(game => ({ ...game, label: `Príprava · ${game.stage}. kolo`, day: career.calendar.matchDays[game.stage - 1] })) : []),
+    ...(scope === "all" || scope === "league" ? scores.map(game => ({ ...game, label: `Liga · ${game.round}. kolo` })) : []), ...postResults];
+  const program = [...results, ...(scope !== "all" && scope !== "league" ? [] : leagueGames.filter(f => f.round >= league.nextRound)
+    .map(f => ({ ...f,label: `Liga · ${f.round}. kolo`, homeScore:null, awayScore:null }))),
+    ...post?.pending.filter(postScope).map(f => ({...f,label:playoffLabels[f.stage],homeScore:null,awayScore:null})) ?? []];
   const net = leagueIncome(career);
   return <div>
     <p className="eyebrow text-accent-light">TIPOS SBL · {career.season}</p>
@@ -89,7 +95,7 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
     <nav aria-label="Ligové prehľady" className="mt-5 flex flex-wrap gap-2">{tabs.map(item => <button key={item} type="button" aria-pressed={tab === item}
       className={tab === item ? "button-primary" : "button-secondary"} onClick={() => setTab(item)}>{item}</button>)}</nav>
     <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted">
-      {tab !== "Tabuľka" && <div><label htmlFor="competition-filter">Súťaž</label><select id="competition-filter" className="ml-2 border border-line bg-panel p-2 text-primary" value={scope} onChange={event => setScope(event.target.value as CompetitionFilter)}><option value="league">Základná časť</option><option value="preseason">Príprava</option><option value="all">Celá kariéra</option></select></div>}
+      {tab !== "Tabuľka" && <div><label htmlFor="competition-filter">Súťaž</label><select id="competition-filter" className="ml-2 border border-line bg-panel p-2 text-primary" value={scope} onChange={event => setScope(event.target.value as CompetitionFilter)}><option value="league">Základná časť</option><option value="preseason">Príprava</option><option value="play-in">Play-in</option><option value="playoffs">Play-off</option><option value="all">Celá sezóna</option></select></div>}
       <div className="flex min-w-0 items-center"><label htmlFor="league-club-filter">Klub</label><select id="league-club-filter" className="ml-2 min-w-0 border border-line bg-panel p-2 text-primary" value={club} onChange={event => setClub(event.target.value)}><option value="">Všetky kluby</option>{clubs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
     </div>
     {tab === "Tabuľka" && <div className="game-panel mt-5 overflow-x-auto"><table className="w-full min-w-235 text-left text-xs">
@@ -104,7 +110,7 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
         {(tab === "Výsledky" ? [...results].reverse() : program).filter(row => ids(row.homeId,row.awayId)).map(row =>
           <li key={row.id} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr_auto]"><span className="text-muted">{gameDateLabel(row.day,{dateStyle:"medium"})} · {row.label}</span><strong className="text-primary">{name(row.homeId)} – {name(row.awayId)}</strong><span className="text-primary">{row.homeScore === null ? "Naplánované" : `${row.homeScore} : ${row.awayScore}`}</span></li>)}
       </ul>
-      {tab === "Program" && !league.finalSeeds.length && scope !== "preseason" && <p className="mt-3 text-xs text-muted">Záverečná fáza sa vygeneruje po 22. kole.</p>}
+      {tab === "Program" && !league.finalSeeds.length && (scope === "all" || scope === "league") && <p className="mt-3 text-xs text-muted">Záverečná fáza sa vygeneruje po 22. kole.</p>}
     </section>}
     {tab === "Hráčske štatistiky" && <section className="game-panel mt-5 p-4 sm:p-6">
       <label htmlFor="leaderboard-metric" className="text-xs text-muted">Metrika</label><select id="leaderboard-metric" className="ml-2 border border-line bg-panel p-2 text-xs text-primary" value={metric} onChange={event => setMetric(event.target.value as LeaderMetric)}>
@@ -115,11 +121,11 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
     </section>}
     {tab === "Tímové štatistiky" && <section className="game-panel mt-5 divide-y divide-line p-4 sm:p-6">
       {standings.filter(row => !club || row.clubId === club).map(row => {
-        const pre = preScore(row.clubId);
-        const games = (scope === "league" ? 0 : pre.played) + (scope === "preseason" ? 0 : row.played);
-        const wins = (scope === "league" ? 0 : pre.wins) + (scope === "preseason" ? 0 : row.wins);
-        const points = (scope === "league" ? 0 : pre.scored) + (scope === "preseason" ? 0 : row.scored);
-        const conceded = (scope === "league" ? 0 : pre.conceded) + (scope === "preseason" ? 0 : row.conceded);
+        const selected = results.filter(g => [g.homeId,g.awayId].includes(row.clubId));
+        const games = selected.length;
+        const points = selected.reduce((sum,g) => sum+(g.homeId === row.clubId ? g.homeScore : g.awayScore),0);
+        const conceded = selected.reduce((sum,g) => sum+(g.homeId === row.clubId ? g.awayScore : g.homeScore),0);
+        const wins = selected.filter(g => g.homeId === row.clubId ? g.homeScore > g.awayScore : g.awayScore > g.homeScore).length;
         return <article key={row.clubId} className="grid gap-2 py-4 text-sm sm:grid-cols-[1fr_auto]"><h2 className="font-bold text-white">{name(row.clubId)}</h2>
           <p className="text-muted">{games} záp. · {wins} V / {games-wins} P · {points} : {conceded}{scope === "league" && ` · čisté ligové príjmy ${formatBudget(net.get(row.clubId) ?? 0)}`}</p></article>;
       })}

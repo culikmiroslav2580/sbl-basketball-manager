@@ -1,5 +1,6 @@
 import type { CampaignCareer } from "./career-state";
 import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
+import { postseasonView } from "./competition/postseason";
 import { nextLeagueRound } from "./competition/league-state";
 import { runWorldDay } from "./game-world";
 import { recoveryRates } from "./simulation/energy";
@@ -22,16 +23,20 @@ export function processGameDay(career: CampaignCareer, day: number) {
   if (!Number.isInteger(day) || day > MAX_GAME_DAY) throw new Error("Neplatný herný dátum.");
   if (day <= career.calendar.day) return career;
   if (day !== career.calendar.day + 1) throw new Error("Herné dni musíš spracovať postupne.");
-  const fixture = career.league ? nextLeagueRound(career)[0] : nextScheduledMatch(career);
+  const fixture = mandatoryFixture(career);
   if (fixture && fixture.day < day) throw new Error("Najprv spracuj povinný zápas alebo voľné ligové kolo.");
   const processed = dailyEvents.reduce((state, event) => event(state, day), career);
   return { ...processed, calendar: { ...processed.calendar, day } };
 }
 
+function mandatoryFixture(career: CampaignCareer) {
+  return career.postseason ? postseasonView(career)?.pending[0] : career.league ? nextLeagueRound(career)[0] : nextScheduledMatch(career);
+}
+
 export type AdvanceMode = "day" | "event";
 
 export function advanceGameTime(career: CampaignCareer, mode: AdvanceMode) {
-  const fixture = career.league ? nextLeagueRound(career)[0] : nextScheduledMatch(career);
+  const fixture = mandatoryFixture(career);
   const end = advanceTarget(career, mode);
   if (end === null) throw new Error(fixture?.day === career.calendar.day ? "Najprv spracuj povinný zápas alebo voľné ligové kolo." : "Ďalší herný termín nie je dostupný.");
   let next = career;
@@ -40,8 +45,9 @@ export function advanceGameTime(career: CampaignCareer, mode: AdvanceMode) {
 }
 
 export function advanceTarget(career: CampaignCareer, mode: AdvanceMode) {
-  const fixture = career.league ? nextLeagueRound(career)[0] : nextScheduledMatch(career);
+  const fixture = mandatoryFixture(career);
   const today = career.calendar.day;
+  if (career.postseason && !fixture) return null;
   if (fixture?.day === today || today === MAX_GAME_DAY) return null;
   return mode === "day" ? today + 1 : fixture?.day ?? null;
 }

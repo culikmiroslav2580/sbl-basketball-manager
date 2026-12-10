@@ -102,6 +102,9 @@ export async function mutateCareer(
     if (next.league && !current.league) {
       saveBackup(`sbl-manager:backup:league-v1:${current.careerId}`, raw ?? JSON.stringify(current));
     }
+    if (next.postseason && !current.postseason) {
+      saveBackup(`sbl-manager:backup:postseason-v1:${current.careerId}`, raw ?? JSON.stringify(current));
+    }
     try {
       window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
     } catch {

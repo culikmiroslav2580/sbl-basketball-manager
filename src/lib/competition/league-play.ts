@@ -6,6 +6,7 @@ import { currentProfile, instanceId } from "../players/instances";
 import type { Player } from "../players/types";
 import { matchTeam, type TeamInput } from "../simulation/team";
 import { MATCH_ENGINE_VERSION, simulateMatch } from "../simulation/engine";
+import { type PlayoffFixture, postseasonDayId, postseasonView } from "./postseason";
 import { matchReadiness } from "../simulation/campaign";
 import { firstRounds, leagueFixtures, leagueStandings, type LeagueFixture } from "./league-rules";
 import { eventKinds, leagueScores, line, nextLeagueRound, type LeagueGame, type ReplayEvent } from "./league-state";
@@ -26,9 +27,35 @@ export function playLeagueRound(career: CampaignCareer, expected: string, catalo
   const fixtures = nextLeagueRound(career);
   if (!league || !world || !fixtures.length || fixtures[0].day !== career.calendar.day)
     throw new Error("Ligové kolo sa dnes nehrá.");
-  if (league.engineVersion !== MATCH_ENGINE_VERSION) throw new Error("Verzia ligového zápasového enginu nie je dostupná.");
   const userFixture = fixtures.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
   if ((userFixture?.id ?? byeId(league.competitionId, league.nextRound)) !== expected) throw new Error("Ligové kolo sa už zmenilo.");
+  const { state, rows } = playBatch(career, fixtures, catalog);
+  const updated = { ...league, nextRound: league.nextRound + 1, games: [...league.games, ...rows] };
+  if (league.nextRound === firstRounds) {
+    updated.finalSeeds = leagueStandings(leagueScores(career, updated), career.careerId).map(row => row.clubId);
+  }
+  return { ...state, league: updated };
+}
+
+export function playPostseasonDay(career: CampaignCareer, expected: string, catalog: Player[]) {
+  const view = postseasonView(career);
+  const fixtures = view?.pending ?? [];
+  if (!career.postseason || !fixtures.length || fixtures[0].day !== career.calendar.day)
+    throw new Error("Dnes nie je termín vyraďovacích zápasov.");
+  const own = fixtures.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
+  if ((own?.id ?? postseasonDayId(fixtures[0])) !== expected) throw new Error("Termín sa už zmenil.");
+  const { state, rows } = playBatch(career, fixtures, catalog, fixture => {
+    const series = view!.series.find(row => row.id === (fixture as PlayoffFixture).seriesId)!;
+    return series.wins[0] === series.wins[1] ? undefined : series.teams[series.wins[0] < series.wins[1] ? 0 : 1];
+  });
+  return { ...state, postseason: { ...career.postseason, games: [...career.postseason.games, ...rows] } };
+}
+
+type Fixture = Pick<LeagueFixture,"id"|"day"|"round"|"homeId"|"awayId">;
+function playBatch(career: CampaignCareer, fixtures: Fixture[], catalog: Player[], trailing?: (fixture: Fixture) => string | undefined) {
+  const league = career.league!, world = career.world!;
+  if (league.engineVersion !== MATCH_ENGINE_VERSION) throw new Error("Verzia ligového zápasového enginu nie je dostupná.");
+  const userFixture = fixtures.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
   if (userFixture) {
     const ready = matchReadiness(career, catalog);
     if (!ready.valid) throw new Error(ready.errors.join(" "));
@@ -40,8 +67,8 @@ export function playLeagueRound(career: CampaignCareer, expected: string, catalo
   for (const fixture of fixtures) {
     const home = teams.get(fixture.homeId), away = teams.get(fixture.awayId);
     const homeTeam = home ?? user!, awayTeam = away ?? user!;
-    const preparedHome = home && prepareAI(home, fixture.day, scout(awayTeam, away ? playerCatalog : catalog));
-    const preparedAway = away && prepareAI(away, fixture.day, scout(homeTeam, home ? playerCatalog : catalog));
+    const preparedHome = home && prepareAI(home, fixture.day, { ...scout(awayTeam, away ? playerCatalog : catalog), trailing: trailing?.(fixture) === home.clubId });
+    const preparedAway = away && prepareAI(away, fixture.day, { ...scout(homeTeam, home ? playerCatalog : catalog), trailing: trailing?.(fixture) === away.clubId });
     const host = matchTeam(preparedHome ?? homeTeam, home ? playerCatalog : catalog, true);
     const guest = matchTeam(preparedAway ?? awayTeam, away ? playerCatalog : catalog, false);
     const isUser = fixture === userFixture, userHome = fixture.homeId === career.clubId;
@@ -69,25 +96,23 @@ export function playLeagueRound(career: CampaignCareer, expected: string, catalo
       income = matchNet(userHome ? homeWin : !homeWin, userHome);
     }
   }
-  const updated = { ...league, nextRound: league.nextRound + 1, games: [...league.games, ...rows] };
-  if (league.nextRound === firstRounds) {
-    updated.finalSeeds = leagueStandings(leagueScores(career, updated), career.careerId).map(row => row.clubId);
-  }
-  return { ...career, league: updated, revision: career.revision + 1, contracts, budgetEur: career.budgetEur + income,
-    calendar: { ...career.calendar, teamEnergy }, world: { ...world, clubs: [...teams.values()] } };
+  return { rows, state: { ...career, revision: career.revision + 1, contracts, budgetEur: career.budgetEur + income,
+    calendar: { ...career.calendar, teamEnergy }, world: { ...world, clubs: [...teams.values()] } } };
 }
 export function byeId(competition: string, round: number) { return `${competition}:bye:${round}`; }
 
 export function leagueMatchReports(career: CampaignCareer) {
   const league = career.league;
   if (!league) return [];
-  return leagueFixtures(career.season, league.startDay, league.finalSeeds).slice(0, league.games.length).flatMap((fixture, index) => {
-    const report = leagueMatchReport(career, fixture, league.games[index]);
+  const regular = leagueFixtures(career.season, league.startDay, league.finalSeeds).slice(0, league.games.length)
+    .map((fixture,index) => ({ fixture, game: league.games[index] }));
+  return [...regular, ...(postseasonView(career)?.played ?? [])].flatMap(({fixture,game}) => {
+    const report = leagueMatchReport(career, fixture, game);
     return report ? [{ ...report, day: fixture.day }] : [];
   });
 }
 
-export function leagueMatchReport(career: CampaignCareer, fixture: LeagueFixture, game: LeagueGame) {
+export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game: LeagueGame) {
   const replay = game.replay;
   if (!replay) return null;
   const home = fixture.homeId === career.clubId;

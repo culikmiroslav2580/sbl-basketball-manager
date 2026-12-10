@@ -3,7 +3,8 @@ import { isGameDay } from "../game-calendar";
 import { matchNet } from "../game-world";
 import { TACTICS_OPTIONS } from "../tactics";
 import { competitionId, firstRounds, gamesPerRound, leagueClubIds, leagueFixtures, LEAGUE_RULES, leagueStandings, totalRounds } from "./league-rules";
-import { eventKinds, leagueScores, type LeagueLine, type LeagueState } from "./league-state";
+import { POSTSEASON_RULES, postseasonView, validPostseasonStart } from "./postseason";
+import { eventKinds, leagueScores, type LeagueGame, type LeagueLine, type LeagueState } from "./league-state";
 
 const int = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const rules = (settings: Record<string, unknown> | undefined) => !!settings &&
@@ -22,8 +23,12 @@ function validLines(lines: LeagueLine[], ids: Set<string>, score: number) {
 }
 
 export function leagueIncome(career: Pick<CampaignCareer, "season" | "league">) {
+  return competitionIncome(leagueScores(career));
+}
+
+export function competitionIncome(games: readonly {homeId: string; awayId: string; homeScore: number; awayScore: number}[]) {
   const net = new Map<string, number>();
-  for (const game of leagueScores(career)) {
+  for (const game of games) {
     const homeWon = game.homeScore > game.awayScore;
     net.set(game.homeId, (net.get(game.homeId) ?? 0) + matchNet(homeWon, true));
     net.set(game.awayId, (net.get(game.awayId) ?? 0) + matchNet(!homeWon, false));
@@ -43,9 +48,25 @@ export function validLeague(career: CampaignCareer, league: LeagueState) {
   const fixtures = leagueFixtures(career.season, league.startDay, league.finalSeeds);
   if (!isGameDay(fixtures.at(-1)!.day) || career.calendar.day < (fixtures[league.games.length - 1]?.day ?? 0)
     || career.calendar.day > (fixtures[league.games.length]?.day ?? Infinity)) return false;
-  const rosters = new Map([career, ...career.world.clubs].map(club => [club.clubId, new Set(club.contracts.map(c => c.playerId))]));
-  for (const [index, game] of league.games.entries()) {
-    const fixture = fixtures[index];
+  if (!validBoxScores(career,league.games.map((game,i) => ({game,fixture:fixtures[i]})))) return false;
+  if (final) {
+    const first = leagueScores(career, league).slice(0, firstRounds * gamesPerRound);
+    if (leagueStandings(first, career.careerId).some((row, index) => row.clubId !== league.finalSeeds[index])) return false;
+  }
+  return true;
+}
+
+export function validPostseason(career: CampaignCareer) {
+  if (!validPostseasonStart(career) || !isGameDay(career.postseason!.startDay + 20 * POSTSEASON_RULES.interval)) return false;
+  const view = postseasonView(career)!;
+  return view.valid && career.calendar.day >= (view.played.at(-1)?.fixture.day ?? career.postseason!.startDay - POSTSEASON_RULES.interval)
+    && career.calendar.day <= (view.pending[0]?.day ?? view.played.at(-1)!.fixture.day)
+    && validBoxScores(career,view.played);
+}
+
+function validBoxScores(career: CampaignCareer, entries: readonly {fixture: {id:string;homeId:string;awayId:string}; game: LeagueGame}[]) {
+  const rosters = new Map([career, ...career.world!.clubs].map(club => [club.clubId, new Set(club.contracts.map(c => c.playerId))]));
+  for (const {fixture,game} of entries) {
     if (!game || game.id !== fixture.id || !int(game.homeScore, 0, 5000) || !int(game.awayScore, 0, 5000)
       || game.homeScore === game.awayScore || !int(game.duration, 40, 80) || game.duration % 5
       || !validLines(game.home, rosters.get(fixture.homeId)!, game.homeScore)
@@ -73,10 +94,6 @@ export function validLeague(career: CampaignCareer, league: LeagueState) {
     }
     if (lastPeriod !== last || lastSecond !== (last < 4 ? 600 : 300)) return false;
     if (rows.some((side, i) => side.some((row, j) => row[2] !== totals[i][j]))) return false;
-  }
-  if (final) {
-    const first = leagueScores(career, league).slice(0, firstRounds * gamesPerRound);
-    if (leagueStandings(first, career.careerId).some((row, index) => row.clubId !== league.finalSeeds[index])) return false;
   }
   return true;
 }

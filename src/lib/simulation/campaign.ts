@@ -5,7 +5,7 @@ import { prepareAI } from "../ai-manager";
 import { playBackgroundGames, settleAI } from "../game-world";
 import { preseasonCompetition } from "../competition/preseason";
 import { CLUB_ECONOMY } from "../../data/club-economy";
-import { playLeagueRound } from "../competition/league-play";
+import { playLeagueRound, playPostseasonDay } from "../competition/league-play";
 import { matchTeam } from "./team";
 import type { CampaignCareer } from "../career-state";
 import type { Player } from "../players/types";
@@ -27,6 +27,7 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
 }
 /** Called only inside mutateCareer's existing write lock and revision guard. */
 export function playNextMatch(career: CampaignCareer, expectedFixtureId: string, catalog: Player[]): CampaignCareer {
+  if (career.postseason) return playPostseasonDay(career, expectedFixtureId, catalog);
   if (career.league) return playLeagueRound(career, expectedFixtureId, catalog);
   const ready = matchReadiness(career, catalog);
   if (!ready.fixture || ready.fixture.fixtureId !== expectedFixtureId) throw new Error("Zápas už bol odohraný alebo sa zmenil. Načítaj aktuálny program.");

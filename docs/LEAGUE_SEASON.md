@@ -2,7 +2,7 @@
 
 Po dvadsiatom zápase sa príprava vyhodnotí existujúcim pravidlom odmeny. V prehľade kariéry, tabuľke a zápasovom centre sa zobrazí výsledok prípravy a ovládanie vstupu do ligy. Pri staršom uloženom turnaji bez odmeny ju možno jednorazovo pripísať vo financiách.
 
-Vstup uloží samostatný ligový stav vo verzii 1, ponechá dovtedajší deň, súpisky, hráčske inštancie, ceny zmlúv, financie, energiu, vylepšenia, trh a AI kluby. Prvý termín nastane o tri herné dni. Stav postupuje cez prípravu, prvú fázu a záverečnú fázu k výsledku základnej časti. Prvých šesť klubov má stav pripravenosti na play-off, 7.–10. klub na play-in a tím na 11. mieste končí sezónu. Samotné vyraďovacie zápasy patria do fázy 4.1.
+Vstup uloží samostatný ligový stav vo verzii 1, ponechá dovtedajší deň, súpisky, hráčske inštancie, ceny zmlúv, financie, energiu, vylepšenia, trh a AI kluby. Prvý termín nastane o tri herné dni. Stav postupuje cez prípravu, prvú fázu a záverečnú fázu k výsledku základnej časti. Prvých šesť klubov má stav pripravenosti na play-off, 7.–10. klub na play-in a tím na 11. mieste končí sezónu. Na základnú časť nadväzuje [play-in a play-off](PLAYOFF_SYSTEM.md).
 
 ## Kalendár, AI a financie
 
