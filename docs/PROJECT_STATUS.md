@@ -6,12 +6,18 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 - **Taktika a zápasy** zahŕňajú päťku na palubovke, lavičku, rotácie, tímovú a hráčsku energiu, simuláciu a prehrávanie uložených zápasových udalostí.
 - **Herný kalendár** zobrazuje mesačný rozpis a sedem dní na dashboarde. Kariéra začína 24. septembra 2026, príprava sa hrá v stredu a sobotu a regenerácia beží pri manuálnom posune herného dňa. [Kalendár a migrácia](GAME_CALENDAR.md).
 - **Herný svet** obsahuje desať AI klubov so samostatnými tímami a manažérmi. Zápasy a tabuľka používajú herné súpisky oboch strán. [Architektúra sveta](GAME_WORLD_ARCHITECTURE.md).
-- **Financie a tabuľka** zobrazujú zúčtovanie zápasov a odmenu za konečné umiestnenie po dokončení 20-zápasového herného turnaja.
+- **Financie a tabuľka** zobrazujú prípravný turnaj, jeho jednorazovú odmenu a samostatné ligové zúčtovanie.
 - **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
 
 Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizácii vznikne záloha pôvodného uloženia. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a perzistentných AI súperov.
+
+## Fáza 4.0 · Základná časť
+
+Kariéra po príprave pokračuje do základnej časti 2026/27 so 165 zápasmi v 33 virtuálnych kolách. Po 22. kole sa tretia séria nasadí podľa tabuľky. Hra archivuje výsledky, ligové účtovanie a štatistiky klubových inštancií. Po sezóne vypočíta kvalifikáciu. Vyraďovacie zápasy sú plánované na fázu 4.1.
+
+Prechod zachováva virtuálny deň, kontrakty, energiu, klubové vylepšenia aj predchádzajúce výsledky. Spustenie ligy vytvorí samostatnú zálohu. [Ligová sezóna a ukladanie](LEAGUE_SEASON.md) · [Pravidlá a zdroje](COMPETITION_RULES.md) · [Výsledky 110 simulovaných sezón](LEAGUE_SIMULATION_REPORT.md).
 
 ## Zápasový engine 0.3
 

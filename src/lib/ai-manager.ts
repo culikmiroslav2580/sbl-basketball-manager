@@ -68,7 +68,9 @@ function score(player: Player, club: AIClub, count: number) {
   return rating + noise + (player.positions.length ? preference / 100 : 0);
 }
 
-export function prepareAI(club: AIClub, day: number): AIClub {
+export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number };
+
+export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): AIClub {
   let team = club;
   if (team.contracts.length < ROSTER_SIZE) {
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
@@ -119,6 +121,16 @@ export function prepareAI(club: AIClub, day: number): AIClub {
     defense: type === "defensive" && starters.reduce((s,p)=>s+p.attributes.interiorDefense.value-p.attributes.perimeterDefense.value,0) > 0 ? "zone" : "man",
     intensity: tired ? "conserve" : type === "defensive" && team.manager.risk >= 65 ? "high" : "standard",
   };
+  if (opponent) {
+    const ownOVR = starters.reduce((sum, player) => sum + player.overallRating / 5, 0);
+    const current = plan.settings;
+    plan.settings = {
+      defense: opponent.shootingGap > 4 ? "man" : opponent.shootingGap < -4 ? "zone" : current.defense,
+      offense: opponent.defense > 67 && spacing < 2 ? "inside" : current.offense,
+      tempo: opponent.overall > ownOVR + 4 ? "slow" : current.tempo,
+      intensity: !tired && opponent.attack < 56 && team.manager.risk >= 65 ? "high" : current.intensity,
+    };
+  }
   if (!validateTactics(plan, { ...team, confirmedMatchday: ids }, catalog).valid)
     throw new Error("AI nedokázala pripraviť platnú rotáciu.");
   return { ...team, confirmedMatchday: ids, tactics: plan };

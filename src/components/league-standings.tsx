@@ -3,10 +3,12 @@ import Link from "next/link";
 import { preseasonCompetition } from "../lib/competition/preseason";
 import { ClubEconomyPanel } from "./club-economy-panel";
 import { CareerScreen } from "./career-screen";
+import { LeagueCenter, LeagueEntry } from "./league-season";
 import { ClubLogo } from "./club-logo";
 
 export function LeagueStandings() {
   return <CareerScreen active="standings">{(career, club) => {
+    if (career.league) return <LeagueCenter career={career} />;
     const tournament = preseasonCompetition(club.id,career.season,career.simulation?.results??[],career.world?.games);
     const standings = tournament.standings;
     const own = standings.find(row => row.club.id === club.id)!;
@@ -20,6 +22,7 @@ export function LeagueStandings() {
           return <tr key={row.club.id} data-standings-club={row.club.id} aria-current={selected ? "true" : undefined} className={`border-t border-line ${selected ? "bg-brand/20" : "hover:bg-white/[.025]"}`}><td className={`px-1 py-4 text-center font-extrabold ${selected ? "border-l-2 border-accent text-white" : "text-muted"}`}>{row.played ? row.rank : "—"}</td><th scope="row" className="px-2 py-4 text-left"><div className="flex min-w-0 items-center gap-2 sm:gap-3"><ClubLogo club={row.club} variant="list" decorative /><span className="min-w-0 break-words font-sans text-[10px] leading-5 font-extrabold text-primary sm:text-xs">{row.club.name}{selected && <span className="block text-[8px] font-extrabold tracking-wider text-accent-light">TVOJ KLUB</span>}</span></div></th><td className="hidden p-2 text-center text-muted sm:table-cell">{row.played}</td><td className="p-1 text-center font-extrabold text-white">{row.wins}</td><td className="p-1 text-center text-muted">{row.losses}</td><td className="hidden p-2 text-right tabular-nums text-muted md:table-cell">{row.percentage.toFixed(0)} %</td><td className="hidden p-2 text-right tabular-nums text-muted lg:table-cell">{row.scored} : {row.conceded}</td><td className={`hidden p-2 text-right font-bold tabular-nums sm:table-cell ${row.difference >= 0 ? "text-success" : "text-accent-light"}`}>{row.difference > 0 ? "+" : ""}{row.difference}</td><td className="hidden px-3 xl:table-cell"><div className="flex justify-center gap-1" aria-label={`Posledných päť zápasov: ${row.form.map(value => value === "V" ? "výhra" : "prehra").join(", ")}`}>{row.form.map((value,index) => <span key={index} className={`flex size-4 items-center justify-center text-[8px] font-extrabold ${value === "V" ? "bg-success/10 text-success" : "bg-accent/10 text-accent-light"}`}>{value}</span>)}</div></td></tr>;
         })}</tbody></table><p className="border-t border-line p-5 text-[10px] leading-6 text-muted">Poradie: výhry, rozdiel skóre, strelené body, názov klubu. Z = zápasy, V = výhry, P = prehry. Obnovenie stránky výsledky neprelosuje. Počas turnaja nemusia mať všetky tímy rovnaký počet zápasov; voľné termíny sú dopočítané na konci každej polovice.</p>
       </section>
+      <LeagueEntry career={career} />
       <ClubEconomyPanel career={career}/>
       <div className="mt-6 flex flex-wrap gap-3"><Link href="/hra" className="button-secondary">← SPÄŤ DO KARIÉRY</Link><Link href="/hra/zapasy" className="button-primary">PRÍPRAVNÉ ZÁPASY →</Link></div>
     </>;

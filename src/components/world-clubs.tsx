@@ -6,10 +6,11 @@ import { CLUB_UPGRADES } from "../data/club-upgrades";
 import type { CampaignCareer } from "../lib/career-state";
 import { MANAGERS } from "../lib/ai-manager";
 import { upgradeLevel } from "../lib/club-bonuses";
-import { aiPlayerHistory } from "../lib/game-world";
 import { financialSummary } from "../lib/players/economy";
 import { currentProfile } from "../lib/players/instances";
 import { preseasonCompetition } from "../lib/competition/preseason";
+import { leagueScores } from "../lib/competition/league-state";
+import { playerStatistics } from "../lib/competition/statistics";
 import { TACTICS_OPTIONS, type TacticsPlan } from "../lib/tactics";
 
 export function WorldClubs({ career }: { career: CampaignCareer }) {
@@ -24,8 +25,10 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
     return source ? [{ contract, player: currentProfile(source, contract.instance) }] : [];
   });
   const average = roster.length ? Math.round(roster.reduce((sum, row) => sum + row.player.overallRating, 0) / roster.length) : null;
-  const teamGames = preseasonCompetition(career.clubId, career.season, career.simulation?.results ?? [], career.world?.games).games
+  const preparation = preseasonCompetition(career.clubId, career.season, career.simulation?.results ?? [], career.world?.games).games;
+  const teamGames = [...preparation, ...leagueScores(career).map(game => ({ ...game, source: "league" as const }))]
     .filter(game => game.homeId === selected || game.awayId === selected);
+  const statistics = new Map(playerStatistics(career, "all").filter(row => row.clubId === selected).map(row => [row.playerId, row]));
   const roles = Object.entries(team.tactics?.starters ?? {});
   const settings = team.tactics?.settings;
   const labels = (key: keyof TacticsPlan["settings"]) => TACTICS_OPTIONS[key].find(option => option.value === settings?.[key])?.label;
@@ -49,10 +52,10 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
     <ul className="mt-4 divide-y divide-line">
       {roster.map(({ contract, player }) => {
         const role = roles.find(([, id]) => id === player.id)?.[0];
-        const appearances = ai ? aiPlayerHistory(career, ai.clubId, player.id) : null;
+        const totals = statistics.get(player.id);
         return <li key={player.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs">
           <span className="font-bold text-primary">{player.fullName}</span>
-          <span className="text-muted">{role ? `Základ · ${role}` : team.confirmedMatchday.includes(player.id) ? "Lavička" : "Mimo nominácie"} · OVR {player.overallRating} · energia {contract.fitness}{appearances && ` · ${appearances.length} záp. · ${appearances.reduce((points, game) => points + game.line[2], 0)} bodov`}</span>
+          <span className="text-muted">{role ? `Základ · ${role}` : team.confirmedMatchday.includes(player.id) ? "Lavička" : "Mimo nominácie"} · OVR {player.overallRating} · energia {contract.fitness}{totals && ` · ${totals.games} záp. · ${totals.points} bodov`}</span>
         </li>;
       })}
     </ul>
@@ -62,7 +65,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
       </details>
       <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-bold text-primary">Infraštruktúra a výsledky</summary>
         <ul className="mt-3 space-y-1 text-xs text-muted">{CLUB_UPGRADES.map(u => <li key={u.id}>{u.name} · stupeň {upgradeLevel(team.development, u.id)}</li>)}</ul>
-        <ul className="mt-3 space-y-1 text-xs text-muted">{teamGames.slice(-5).reverse().map(game => <li key={game.id}>{findClub(game.homeId)?.name} {game.homeScore} : {game.awayScore} {findClub(game.awayId)?.name}{game.source === "model" ? " · starší model" : ""}</li>)}</ul>
+        <ul className="mt-3 space-y-1 text-xs text-muted">{teamGames.slice(-5).reverse().map(game => <li key={game.id}>{game.source === "league" ? "Liga · " : "Príprava · "}{findClub(game.homeId)?.name} {game.homeScore} : {game.awayScore} {findClub(game.awayId)?.name}{game.source === "model" ? " · starší model" : ""}</li>)}</ul>
       </details>
     </div>
   </section>;

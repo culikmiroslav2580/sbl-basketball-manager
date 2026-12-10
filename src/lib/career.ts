@@ -99,7 +99,14 @@ export async function mutateCareer(
       saveBackup(`sbl-manager:backup:game-calendar-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
     }
     saveBackup(`sbl-manager:backup:player-system-v1:${current.careerId}`, raw ?? JSON.stringify(current));
-    window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
+    if (next.league && !current.league) {
+      saveBackup(`sbl-manager:backup:league-v1:${current.careerId}`, raw ?? JSON.stringify(current));
+    }
+    try {
+      window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
+    } catch {
+      throw new Error("Zmenu sa nepodarilo uložiť. Skontroluj voľné miesto úložiska. Pôvodná kariéra zostala zachovaná.");
+    }
     window.dispatchEvent(new Event(CHANGE_EVENT));
   };
   await withCampaignWrite(update); // Revision guard also works without Web Locks.

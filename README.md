@@ -25,6 +25,7 @@ je potrebné stiahnutie fontu. Prehliadač dostáva fonty z aplikácie.
 - `/kampan`: geografická mapa, klávesnicou ovládateľné markery a zoznam 11 klubov.
 - `/hra`: prehľad kariéry s odkazmi na súpisku, taktiku, zápasy, kalendár, tabuľku, financie a klub.
 - `/hra/kalendar`: mesačný rozpis, výsledky, regenerácia a posun herného dňa.
+- `/hra/tabulka`: prípravné poradie a po vstupe do ligy tabuľka, program, výsledky, hráčske a tímové štatistiky.
 - `src/app/globals.css`: centrálne farebné tokeny a zdieľané triedy.
 - `src/components/ui.tsx`: textový wordmark, hlavička, päta a vlastné SVG ikony.
 - `src/components/court-art.tsx`: pôvodná SVG kompozícia, žiadne cudzie fotografie.
@@ -153,5 +154,9 @@ Jednoduchý režim taktiky a správne domáce/legionárske zaradenie: [aktualizo
 Nový herný vizuál kariéry, pôvodná grafika arény a jej prompt: [dizajn hry](docs/game-design.md).
 
 Tabuľka prípravného turnaja na `/hra/tabulka` spája výsledky hráča a desiatich AI klubov zo spoločného herného sveta. Archívne kolá si zachovávajú pôvodný model. [AI manažéri](docs/AI_MANAGERS.md) · [Herný svet a migrácia](docs/GAME_WORLD_ARCHITECTURE.md) · [Hráčske inštancie](docs/PLAYER_INSTANCE_ARCHITECTURE.md).
+
+## Ligová sezóna 2026/27
+
+Po 20. prípravnom zápase môžeš vstúpiť do 33-kolovej základnej časti s existujúcim mužstvom a AI súpermi. Na vlastný klub pripadá 30 zápasov a tri voľné kolá. Liga má samostatné zúčtovanie a štatistiky. Konečné poradie určí kvalifikáciu do play-in alebo play-off, ktoré pribudnú v ďalšej fáze. [Ligová sezóna](docs/LEAGUE_SEASON.md) · [Pravidlá súťaže](docs/COMPETITION_RULES.md) · [Simulačný audit](docs/LEAGUE_SIMULATION_REPORT.md).
 
 Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).

@@ -11,7 +11,7 @@ import { clubBonuses, upgradeLevel } from "../lib/club-bonuses";
 import { developmentProfiles } from "../lib/club-insights";
 import { attributeLabels } from "../lib/players/labels";
 import { energySnapshot, recoveryRates, playerEnergyCost, teamEnergyCost } from "../lib/simulation/energy";
-import { fixtureFor } from "../lib/simulation/fixtures";
+import { nextScheduledMatch } from "../lib/game-calendar";
 import { emptyTactics, TACTICS_OPTIONS } from "../lib/tactics";
 import { CareerScreen } from "./career-screen";
 import { ClubUpgrades } from "./club-upgrades";
@@ -48,7 +48,7 @@ function Facility({ career, club, area }: { career: CampaignCareer; club: Club; 
   const content=CLUB_CONTENT[area],definition=CLUB_UPGRADES.find(item=>item.id===area)!;
   const level=upgradeLevel(career.development,area);
   const receipts=(career.development?.purchases ?? []).filter(purchase=>purchase.upgradeId===area);
-  const nextFixture=fixtureFor(career,(career.simulation?.results.length??0)+1);
+  const nextFixture=nextScheduledMatch(career);
   return <><Link href="/hra/klub" className="mb-4 inline-flex min-h-11 items-center gap-2 text-xs font-bold text-primary-light"><Icon name="back"/> SPÄŤ DO KLUBU</Link><header className="arena-hero arena-backdrop p-6 sm:p-9"><span className="broadcast-label">{club.name} · KLUBOVÉ ZÁZEMIE</span><div className="mt-6 flex items-center gap-4"><Icon name={definition.icon} className="hidden size-16 shrink-0 text-primary-light sm:block"/><div><p className="eyebrow text-accent-light">{content.subtitle}</p><h1 className="section-title mt-3 text-white">{definition.name}</h1></div></div><p className="mt-5 max-w-2xl text-sm leading-7 text-subtle">{content.introduction}</p></header><ClubDepartments active={area}/>
     <section aria-label="Stav oblasti" className="grid gap-3 sm:grid-cols-3"><div className="game-panel p-5"><p className="text-[10px] font-bold text-muted">ÚROVEŇ ZÁZEMIA</p><p className="score-number mt-3 text-4xl text-white">{level} / 5</p><p className="mt-2 text-xs text-subtle">{level ? content.levels[level-1] : "Bez zakúpeného rozšírenia"}</p></div><div className="game-panel p-5"><p className="text-[10px] font-bold text-muted">CELKOVÁ INVESTÍCIA</p><p className="mt-3 text-2xl font-extrabold text-white">{formatBudget(receipts.reduce((sum,item)=>sum+item.costEUR,0))}</p><p className="mt-2 text-xs text-subtle">Zaplatené v tejto kariére</p></div><div className="game-panel p-5"><p className="text-[10px] font-bold text-muted">AKTÍVNY ÚČINOK</p><p className="mt-3 text-sm font-bold leading-7 text-primary">{upgradeEffects(area,level).join(" ")}</p></div></section>
     <section aria-label="Program centra" className="mt-6 grid gap-4 xl:grid-cols-3">{content.activities.map((activity,index)=><article key={activity.name} className="game-panel p-5 sm:p-6"><p className="display-font text-4xl font-bold text-primary-light">0{index+1}</p><h2 className="mt-3 text-2xl font-bold uppercase text-white">{activity.name}</h2><p className="mt-3 text-xs leading-7 text-muted">{activity.description}</p></article>)}</section>

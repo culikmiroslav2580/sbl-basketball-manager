@@ -43,7 +43,7 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[]): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>()): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
@@ -78,6 +78,6 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   }
   return world.clubs.every(team => {
     const finance = financialSummary(team);
-    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)!;
+    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0);
   });
 }

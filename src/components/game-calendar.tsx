@@ -8,11 +8,11 @@ import { calendarDay, gameDate, gameDateLabel, GAME_START_DAY, MAX_GAME_DAY, mon
 import { CalendarControls } from "./calendar-controls";
 
 function dayDetails(career: CampaignCareer, day: number) {
-  const { fixture, result } = calendarDay(career, day);
-  const title = fixture ? findClub(fixture.opponentClubId)?.name ?? "Prípravný zápas" : "Regenerácia";
+  const { fixture, result, bye } = calendarDay(career, day);
+  const title = fixture ? findClub(fixture.opponentClubId)?.name ?? "Zápas" : bye ? "Voľné ligové kolo" : "Regenerácia";
   const detail = result ? `${result.ownScore} : ${result.opponentScore} · Odohrané`
-    : fixture ? `${fixture.home ? "Doma" : "Vonku"} · Naplánované` : "";
-  return { fixture, result, title, detail };
+    : fixture ? `${fixture.home ? "Doma" : "Vonku"} · Naplánované` : bye ? `${bye}. kolo` : "";
+  return { fixture, result, bye, title, detail };
 }
 
 export function UpcomingWeek({ career }: { career: CampaignCareer }) {
@@ -45,7 +45,7 @@ export function GameCalendarView({ career }: { career: CampaignCareer }) {
   const label = gameDateLabel(month, { month: "long", year: "numeric" });
   return <>
     <header>
-      <p className="eyebrow text-accent-light">Prípravná séria · {career.season}</p>
+      <p className="eyebrow text-accent-light">{career.league ? "TIPOS SBL" : "Prípravná séria"} · {career.season}</p>
       <h1 className="section-title mt-3">Herný kalendár</h1>
     </header>
     <CalendarControls career={career} />
@@ -77,8 +77,8 @@ export function GameCalendarView({ career }: { career: CampaignCareer }) {
       <p className="mt-3 text-xs leading-6 text-muted">Bodky v kalendári · <span className="text-accent-light">Naplánované</span> · <span className="text-success">Odohrané</span> · Regenerácia</p>
       <ul className="mt-4 divide-y divide-line sm:hidden">{cells.flatMap(day => {
         if (day === null) return [];
-        const { fixture, title, detail } = dayDetails(career, day);
-        return fixture ? [<li key={day} className="flex justify-between gap-2 py-2 text-xs"><span className="min-w-0 text-primary">{gameDateLabel(day, { day: "numeric", month: "numeric" })} · {title}</span><span className="text-right text-muted">{detail}</span></li>] : [];
+        const { fixture, bye, title, detail } = dayDetails(career, day);
+        return fixture || bye ? [<li key={day} className="flex justify-between gap-2 py-2 text-xs"><span className="min-w-0 text-primary">{gameDateLabel(day, { day: "numeric", month: "numeric" })} · {title}</span><span className="text-right text-muted">{detail}</span></li>] : [];
       })}</ul>
     </section>
   </>;

@@ -13,6 +13,8 @@ import { createCalendar, validCalendar, type GameCalendar } from "./game-calenda
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
 import { validInstance, instanceId, createInstance } from "./players/instances";
+import { leagueIncome, validLeague } from "./competition/league-validation";
+import type { LeagueState } from "./competition/league-state";
 import type { OwnedContract, SigningTransaction } from "./players/types";
 
 // Keep the existing key; the envelope version handles the non-destructive migration.
@@ -41,6 +43,7 @@ export type CampaignCareer = {
   condition?: CareerCondition;
   calendar: GameCalendar;
   world?: GameWorld;
+  league?: LeagueState;
 };
 
 const legacyBalances: Record<string, number> = {
@@ -115,12 +118,17 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     if (data.simulation !== undefined && !isSimulationState(data.simulation, { clubId: data.clubId as string, season: data.season, careerId: data.careerId })) return null;
     const simulationResults = (data.simulation as SimulationState | undefined)?.results ?? [];
     if (data.playerMarket !== undefined && !validPlayerMarket(data.playerMarket, simulationResults)) return null;
-    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults)) return null;
+
     const aiGames = (data.world as GameWorld | undefined)?.games;
     if (data.economy !== undefined && !isClubEconomy(data.economy, { clubId: data.clubId as string, season: data.season }, simulationResults, aiGames)) return null;
     const economy = data.economy as ClubEconomy | undefined;
     const matchIncome = economy?.settlements.reduce((sum, receipt) => sum + receipt.netEUR, 0) ?? 0;
-    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0)) return null;
+    const league = data.league as LeagueState | undefined;
+    if (league !== undefined && (!validCalendar(data.calendar, simulationResults.length)
+      || !data.world || !validLeague(data as unknown as CampaignCareer, league))) return null;
+    const leagueNet = leagueIncome({ season: data.season, league });
+    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet)) return null;
+    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0)) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;
       const lastPurchase = development?.purchases.at(-1);

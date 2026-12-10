@@ -5,6 +5,7 @@ import { prepareAI } from "../ai-manager";
 import { playBackgroundGames, settleAI } from "../game-world";
 import { preseasonCompetition } from "../competition/preseason";
 import { CLUB_ECONOMY } from "../../data/club-economy";
+import { playLeagueRound } from "../competition/league-play";
 import { matchTeam } from "./team";
 import type { CampaignCareer } from "../career-state";
 import type { Player } from "../players/types";
@@ -17,7 +18,7 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   const energy = energySnapshot(career);
   const next = nextScheduledMatch(career);
   const errors: string[] = [];
-  if (!next) errors.push("Prípravná séria je dokončená. Odohrané zápasy sa nedajú opakovať.");
+  if (!next) errors.push(career.league ? "V tomto kole nemáš naplánovaný zápas." : "Prípravná séria je dokončená. Odohrané zápasy sa nedajú opakovať.");
   if (next && next.day !== career.calendar.day) errors.push(`Zápas je naplánovaný na ${gameDateLabel(next.day)}. Pokračuj v kalendári.`);
   const validation = career.tactics ? validateTactics(career.tactics, career, catalog) : null;
   if (!validation) errors.push("Najprv ulož platnú taktiku a rotácie.");
@@ -26,6 +27,7 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
 }
 /** Called only inside mutateCareer's existing write lock and revision guard. */
 export function playNextMatch(career: CampaignCareer, expectedFixtureId: string, catalog: Player[]): CampaignCareer {
+  if (career.league) return playLeagueRound(career, expectedFixtureId, catalog);
   const ready = matchReadiness(career, catalog);
   if (!ready.fixture || ready.fixture.fixtureId !== expectedFixtureId) throw new Error("Zápas už bol odohraný alebo sa zmenil. Načítaj aktuálny program.");
   if (!ready.valid || !career.tactics || !ready.validation) throw new Error(ready.errors.join(" "));

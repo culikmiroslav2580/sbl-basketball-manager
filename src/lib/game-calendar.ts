@@ -1,4 +1,6 @@
 import { fixtureFor } from "./simulation/fixtures";
+import { nextLeagueRound } from "./competition/league-state";
+import { leagueFixtures } from "./competition/league-rules";
 import type { CampaignCareer } from "./career-state";
 
 const DAY_MS = 86400000;
@@ -15,7 +17,7 @@ export const DAILY_PLAYER_RECOVERY = 12;
 const MIN_MATCH_GAP = 3;
 
 export type GameCalendar = { version: 1; day: number; teamEnergy: number; matchDays: number[] };
-export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation">;
+export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation" | "league" | "careerId">;
 
 export function gameDate(day: number) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -57,12 +59,26 @@ export function validCalendar(value: unknown, played: number): value is GameCale
 }
 
 export function nextScheduledMatch(career: CalendarState) {
+  if (career.league) {
+    const fixture = nextLeagueRound(career).find(f => f.homeId === career.clubId || f.awayId === career.clubId);
+    return fixture ? { fixtureId: fixture.id, round: fixture.round, day: fixture.day,
+      opponentClubId: fixture.homeId === career.clubId ? fixture.awayId : fixture.homeId, home: fixture.homeId === career.clubId } : null;
+  }
   const round = (career.simulation?.results.length ?? 0) + 1;
   const fixture = fixtureFor(career, round);
   return fixture && { ...fixture, day: career.calendar.matchDays[round - 1] };
 }
 
 export function calendarDay(career: CalendarState, day: number) {
+  if (career.league && day >= career.league.startDay) {
+    const round = leagueFixtures(career.season, career.league.startDay, career.league.finalSeeds).filter(f => f.day === day);
+    const row = round.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
+    if (!row) return { day, fixture: null, result: undefined, bye: round[0]?.round };
+    const home = row.homeId === career.clubId;
+    const game = career.league.games.find(g => g.id === row.id);
+    return { day, fixture: { fixtureId: row.id, round: row.round, home, opponentClubId: home ? row.awayId : row.homeId },
+      result: game && { ownScore: home ? game.homeScore : game.awayScore, opponentScore: home ? game.awayScore : game.homeScore } };
+  }
   const round = career.calendar.matchDays.indexOf(day) + 1;
   const fixture = round ? fixtureFor(career, round) : null;
   const result = fixture ? career.simulation?.results[round - 1] : undefined;
