@@ -1,0 +1,595 @@
+[
+  {
+    "playerId": "sbl26-01-01",
+    "name": "OHAMS, Chuba U C",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032080/ohams-chuba-u-c"
+  },
+  {
+    "playerId": "sbl26-01-02",
+    "name": "CHAVEZ, Tahlik Jahaud",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032076/chavez-tahlik-jahaud"
+  },
+  {
+    "playerId": "sbl26-01-03",
+    "name": "HICKS, Tony Hollis",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032074/hicks-tony-hollis"
+  },
+  {
+    "playerId": "sbl26-01-04",
+    "name": "PAŽICKÝ, Patrik",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032073/pazicky-patrik",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021205/pazicky-patrik"
+  },
+  {
+    "playerId": "sbl26-01-05",
+    "name": "BROOKS, Jalen Taquan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032077/brooks-jalen-taquan"
+  },
+  {
+    "playerId": "sbl26-01-06",
+    "name": "DORSEY, Gabriel Jerome",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032075/dorsey-gabriel-jerome",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021400/dorsey-gabriel-jerome"
+  },
+  {
+    "playerId": "sbl26-01-07",
+    "name": "WATSON-GAYLE, Jelani Omolara Kwakou",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032234/watson-gayle-jelani-omolara-kwakou"
+  },
+  {
+    "playerId": "sbl26-01-08",
+    "name": "VOLÁRIK, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032072/volarik-samuel",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1025996/volarik-samuel"
+  },
+  {
+    "playerId": "sbl26-01-09",
+    "name": "TOMAŠEVIĆ, Bojan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032079/tomasevic-bojan"
+  },
+  {
+    "playerId": "sbl26-01-10",
+    "name": "BOJANOVSKÝ, Boris",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032069/bojanovsky-boris",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021201/bojanovsky-boris"
+  },
+  {
+    "playerId": "sbl26-01-11",
+    "name": "GERGELY, Ladislav",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032071/gergely-ladislav",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1030378/gergely-ladislav"
+  },
+  {
+    "playerId": "sbl26-01-12",
+    "name": "SOLČÁNSKY, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032070/solcansky-samuel",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021204/solcansky-samuel"
+  },
+  {
+    "playerId": "sbl26-02-01",
+    "name": "BUCHANAN, Traveon Amaru",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032906/buchanan-traveon-amaru"
+  },
+  {
+    "playerId": "sbl26-02-02",
+    "name": "BUIE, Desure Tyrone",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032901/buie-desure-tyrone"
+  },
+  {
+    "playerId": "sbl26-02-03",
+    "name": "DREŽNJAK, Mateo",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033762/dreznjak-mateo"
+  },
+  {
+    "playerId": "sbl26-02-05",
+    "name": "ROŽÁNEK, Róbert",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032943/rozanek-robert",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023336/rozanek-robert"
+  },
+  {
+    "playerId": "sbl26-02-06",
+    "name": "FORD, Quincy G",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032903/ford-quincy-g"
+  },
+  {
+    "playerId": "sbl26-02-07",
+    "name": "SKEENS, Brady William",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032904/skeens-brady-william"
+  },
+  {
+    "playerId": "sbl26-02-08",
+    "name": "BLUIETT, Trevon Nykee",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033763/bluiett-trevon-nykee"
+  },
+  {
+    "playerId": "sbl26-02-09",
+    "name": "BAČVIĆ, Niko",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033734/bacvic-niko"
+  },
+  {
+    "playerId": "sbl26-02-10",
+    "name": "ABRHÁM, David",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032898/abrham-david",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023278/abrham-david"
+  },
+  {
+    "playerId": "sbl26-02-11",
+    "name": "KOVÁČ, Ben",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032902/kovac-ben"
+  },
+  {
+    "playerId": "sbl26-02-12",
+    "name": "NIKOLIĆ, Zoran",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032905/nikolic-zoran"
+  },
+  {
+    "playerId": "sbl26-02-13",
+    "name": "PAVELKA, Tomáš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032900/pavelka-tomas",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023284/pavelka-tomas"
+  },
+  {
+    "playerId": "sbl26-02-14",
+    "name": "SZABÓ, Milan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032899/szabo-milan",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023279/szabo-milan"
+  },
+  {
+    "playerId": "sbl26-02-15",
+    "name": "ŽIDZIK, Ivan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033733/zidzik-ivan"
+  },
+  {
+    "playerId": "sbl26-03-01",
+    "name": "HLIVÁK, Dalibor",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032083/hlivak-dalibor",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024481/hlivak-dalibor"
+  },
+  {
+    "playerId": "sbl26-03-02",
+    "name": "SMITH, Jalen Antonio",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032089/smith-jalen-antonio"
+  },
+  {
+    "playerId": "sbl26-03-04",
+    "name": "EUGENE, Christyon V'Chon",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032092/eugene-christyon-vchon"
+  },
+  {
+    "playerId": "sbl26-03-05",
+    "name": "NOVÁK, Dávid",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032081/novak-david",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024480/novak-david"
+  },
+  {
+    "playerId": "sbl26-03-06",
+    "name": "HRIČO, Patrik",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032088/hrico-patrik",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024485/hrico-patrik"
+  },
+  {
+    "playerId": "sbl26-03-08",
+    "name": "JAŠŠ, Marek",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032087/jass-marek",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024484/jass-marek"
+  },
+  {
+    "playerId": "sbl26-03-09",
+    "name": "HRONSKÝ, Matúš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032082/hronsky-matus"
+  },
+  {
+    "playerId": "sbl26-03-10",
+    "name": "MUHAMMAD, Aamer Jordan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032091/muhammad-aamer-jordan"
+  },
+  {
+    "playerId": "sbl26-03-11",
+    "name": "COLEMAN-JONES, Jared Listren",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032094/coleman-jones-jared-listren"
+  },
+  {
+    "playerId": "sbl26-03-13",
+    "name": "MOKRÁŇ, Jakub",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032084/mokran-jakub"
+  },
+  {
+    "playerId": "sbl26-03-14",
+    "name": "ZELIZŇÁK, Maroš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032085/zeliznak-maros",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029129/zeliznak-maros"
+  },
+  {
+    "playerId": "sbl26-04-01",
+    "name": "IKPE, Tristan Ekong",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035827/ikpe-tristan-ekong",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024724/ikpe-tristan-ekong"
+  },
+  {
+    "playerId": "sbl26-04-02",
+    "name": "HALENÁR, Alex",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035825/halenar-alex"
+  },
+  {
+    "playerId": "sbl26-04-03",
+    "name": "BONNER, Dale Lexington",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1036759/bonner-dale-lexington"
+  },
+  {
+    "playerId": "sbl26-04-04",
+    "name": "ADLEY, Tamario Meleak",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035829/adley-tamario-meleak"
+  },
+  {
+    "playerId": "sbl26-04-06",
+    "name": "KOVÁČIK, Peter",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035826/kovacik-peter",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023307/kovacik-peter"
+  },
+  {
+    "playerId": "sbl26-04-07",
+    "name": "SAFFORD, Morgan Boyce",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1036960/safford-morgan-boyce"
+  },
+  {
+    "playerId": "sbl26-04-08",
+    "name": "ŠIMKO, Maroš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035823/simko-maros",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029341/simko-maros"
+  },
+  {
+    "playerId": "sbl26-04-09",
+    "name": "FUSEK, Michael",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035824/fusek-michael",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1022989/fusek-michael"
+  },
+  {
+    "playerId": "sbl26-04-11",
+    "name": "INGRAHAM, Tariq Ishmael",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035828/ingraham-tariq-ishmael"
+  },
+  {
+    "playerId": "sbl26-04-12",
+    "name": "ASMAN, Grant Thomas",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035830/asman-grant-thomas"
+  },
+  {
+    "playerId": "sbl26-04-13",
+    "name": "BOLEK, Lukáš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035822/bolek-lukas",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1022986/bolek-lukas"
+  },
+  {
+    "playerId": "sbl26-05-03",
+    "name": "CAMPBELL, Jaden Nathaniel Marcus",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035731/campbell-jaden-nathaniel-marcus"
+  },
+  {
+    "playerId": "sbl26-05-05",
+    "name": "SILÁDI, Matej",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035726/siladi-matej",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023827/siladi-matej"
+  },
+  {
+    "playerId": "sbl26-05-07",
+    "name": "THOMAS, Kalil Hasaan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035733/thomas-kalil-hasaan"
+  },
+  {
+    "playerId": "sbl26-05-09",
+    "name": "GARCIA, Jared Edil",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035734/garcia-jared-edil"
+  },
+  {
+    "playerId": "sbl26-05-12",
+    "name": "LÁŠTIC, Juraj",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035728/lastic-juraj",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021270/lastic-juraj"
+  },
+  {
+    "playerId": "sbl26-05-13",
+    "name": "MULVEY, Riley Adam",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035736/mulvey-riley-adam"
+  },
+  {
+    "playerId": "sbl26-06-02",
+    "name": "NÁHLIK, Andrej",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035806/nahlik-andrej"
+  },
+  {
+    "playerId": "sbl26-06-03",
+    "name": "RICHARDSON, Jaylyn Maurice",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035816/richardson-jaylyn-maurice"
+  },
+  {
+    "playerId": "sbl26-06-04",
+    "name": "CHATMAN, Auston Lamar",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035814/chatman-auston-lamar"
+  },
+  {
+    "playerId": "sbl26-06-05",
+    "name": "SEJUT, Adrián",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035811/sejut-adrian"
+  },
+  {
+    "playerId": "sbl26-06-06",
+    "name": "CATO, Elias Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035815/cato-elias-samuel"
+  },
+  {
+    "playerId": "sbl26-06-07",
+    "name": "KENNEY, Caleb Jamerson",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035813/kenney-caleb-jamerson",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024791/kenney-caleb-jamerson"
+  },
+  {
+    "playerId": "sbl26-06-08",
+    "name": "ZUŠČÁK, Matej",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035808/zuscak-matej",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024959/zuscak-matej"
+  },
+  {
+    "playerId": "sbl26-06-09",
+    "name": "CHABAN, Daniel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035805/chaban-daniel",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021202/chaban-daniel"
+  },
+  {
+    "playerId": "sbl26-06-10",
+    "name": "BRADLEY, Michael Benjamin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035817/bradley-michael-benjamin"
+  },
+  {
+    "playerId": "sbl26-06-11",
+    "name": "KINCEL, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035810/kincel-samuel",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024788/kincel-samuel"
+  },
+  {
+    "playerId": "sbl26-06-12",
+    "name": "MRVIŠ, Tomáš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035812/mrvis-tomas",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024790/mrvis-tomas"
+  },
+  {
+    "playerId": "sbl26-07-01",
+    "name": "COLLUM, Antavion Tre´rell",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033796/collum-antavion-tre-rell"
+  },
+  {
+    "playerId": "sbl26-07-02",
+    "name": "MORRIS, Jaquel Gregory",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033798/morris-jaquel-gregory"
+  },
+  {
+    "playerId": "sbl26-07-03",
+    "name": "KEYES, Arlandus Amiri",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033797/keyes-arlandus-amiri"
+  },
+  {
+    "playerId": "sbl26-07-04",
+    "name": "GYURICSEK, Ádám",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033789/gyuricsek-adam"
+  },
+  {
+    "playerId": "sbl26-07-05",
+    "name": "FOLTÍN, Marek",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033792/foltin-marek",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1029456/foltin-marek"
+  },
+  {
+    "playerId": "sbl26-07-07",
+    "name": "BALOGH, Gergely",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033795/balogh-gergely"
+  },
+  {
+    "playerId": "sbl26-07-08",
+    "name": "GREGOR, Tobiáš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033790/gregor-tobias"
+  },
+  {
+    "playerId": "sbl26-07-09",
+    "name": "LAFAYETTE, Kristian Alexander",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033800/lafayette-kristian-alexander"
+  },
+  {
+    "playerId": "sbl26-07-10",
+    "name": "DUBINSKI, Jackson Ryan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033801/dubinski-jackson-ryan"
+  },
+  {
+    "playerId": "sbl26-07-11",
+    "name": "POSPIŠIL, Martin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033791/pospisil-martin",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024349/pospisil-martin"
+  },
+  {
+    "playerId": "sbl26-07-12",
+    "name": "NEWMAN, Brandon",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033799/newman-brandon"
+  },
+  {
+    "playerId": "sbl26-08-01",
+    "name": "PETRÁŠ, Jakub",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032908/petras-jakub",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1021271/petras-jakub"
+  },
+  {
+    "playerId": "sbl26-08-02",
+    "name": "ĎUREČKO, Viliam",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032909/durecko-viliam"
+  },
+  {
+    "playerId": "sbl26-08-03",
+    "name": "CRAIG, Sean Stacks",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032913/craig-sean-stacks"
+  },
+  {
+    "playerId": "sbl26-08-05",
+    "name": "ROBINSON, Wesley James Thomas",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032910/robinson-wesley-james-thomas"
+  },
+  {
+    "playerId": "sbl26-08-06",
+    "name": "HOFERICA, Šimon",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1036968/hoferica-simon"
+  },
+  {
+    "playerId": "sbl26-08-07",
+    "name": "NAPPER, Walyn Malik",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032914/napper-walyn-malik"
+  },
+  {
+    "playerId": "sbl26-08-08",
+    "name": "BOLF, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032907/bolf-samuel"
+  },
+  {
+    "playerId": "sbl26-08-10",
+    "name": "HORVÁTH, Samuel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035001/horvath-samuel"
+  },
+  {
+    "playerId": "sbl26-08-11",
+    "name": "DÓ, Teotónio José Pires",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035513/do-teotonio-jose-pires"
+  },
+  {
+    "playerId": "sbl26-09-01",
+    "name": "NAGY, Alex",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034034/nagy-alex",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024471/nagy-alex"
+  },
+  {
+    "playerId": "sbl26-09-02",
+    "name": "HALADA, Filip",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034029/halada-filip",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1024466/halada-filip"
+  },
+  {
+    "playerId": "sbl26-09-03",
+    "name": "SEMAN, Róbert",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034036/seman-robert"
+  },
+  {
+    "playerId": "sbl26-09-05",
+    "name": "BROWN, Tyson Chase",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034040/brown-tyson-chase"
+  },
+  {
+    "playerId": "sbl26-09-09",
+    "name": "HUGHES III, Johnny Vante",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034039/hughes-iii-johnny-vante"
+  },
+  {
+    "playerId": "sbl26-09-10",
+    "name": "BUJDOŠ, Dávid",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034030/bujdos-david"
+  },
+  {
+    "playerId": "sbl26-09-12",
+    "name": "HUDEC, Róbert",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034035/hudec-robert",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023285/hudec-robert"
+  },
+  {
+    "playerId": "sbl26-09-13",
+    "name": "KOLLER, Martin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1034033/koller-martin",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023341/koller-martin"
+  },
+  {
+    "playerId": "sbl26-10-02",
+    "name": "BLAŠKO, Daniel",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033802/blasko-daniel",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023842/blasko-daniel"
+  },
+  {
+    "playerId": "sbl26-10-03",
+    "name": "HARABIN, Dávid",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033803/harabin-david",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023334/harabin-david"
+  },
+  {
+    "playerId": "sbl26-10-05",
+    "name": "YESUFU, Joseph Olalekan",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033808/yesufu-joseph-olalekan"
+  },
+  {
+    "playerId": "sbl26-10-06",
+    "name": "BARNES, Isaiah",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033811/barnes-isaiah"
+  },
+  {
+    "playerId": "sbl26-10-08",
+    "name": "SCHWARTZ, Cody Joshua",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033809/schwartz-cody-joshua"
+  },
+  {
+    "playerId": "sbl26-10-09",
+    "name": "OKWOROGWO, Kelechi Reginald",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1033812/okworogwo-kelechi-reginald"
+  },
+  {
+    "playerId": "sbl26-11-01",
+    "name": "GOLIAN, Maroš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032951/golian-maros",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1023286/golian-maros"
+  },
+  {
+    "playerId": "sbl26-11-02",
+    "name": "RANDUŠKA, Bruno",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032945/randuska-bruno"
+  },
+  {
+    "playerId": "sbl26-11-03",
+    "name": "PUKANČÍK, Adam",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032947/pukancik-adam"
+  },
+  {
+    "playerId": "sbl26-11-04",
+    "name": "ÁZACIS, Kárlis",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032949/azacis-karlis"
+  },
+  {
+    "playerId": "sbl26-11-05",
+    "name": "VALOCSAY, Alex",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032946/valocsay-alex"
+  },
+  {
+    "playerId": "sbl26-11-06",
+    "name": "LUKJANEC, Martin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032948/lukjanec-martin"
+  },
+  {
+    "playerId": "sbl26-11-07",
+    "name": "GREGOR, Matúš",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032950/gregor-matus"
+  },
+  {
+    "playerId": "sbl26-11-09",
+    "name": "PULLIAM, Kyle Cannaday",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032953/pulliam-kyle-cannaday"
+  },
+  {
+    "playerId": "sbl26-11-10",
+    "name": "CHLUPIS, Martin",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1035002/chlupis-martin",
+    "previousUrl": "https://slovakbasket.sk/sk/stats/players/11613/tipos-slovenska-basketbalova-liga/player/1022991/chlupis-martin"
+  },
+  {
+    "playerId": "sbl26-11-11",
+    "name": "SIMONIDES, Marek",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032944/simonides-marek"
+  },
+  {
+    "playerId": "sbl26-11-12",
+    "name": "BENSON, Nehemiah Gregory",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032954/benson-nehemiah-gregory"
+  },
+  {
+    "playerId": "sbl26-11-13",
+    "name": "DOBRAŠINOVIĆ, Vuk",
+    "url": "https://slovakbasket.sk/sk/stats/players/11641/tipos-slovenska-basketbalova-liga/player/1032952/dobrasinovic-vuk"
+  }
+]

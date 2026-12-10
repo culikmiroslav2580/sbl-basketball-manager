@@ -1,0 +1,12 @@
+# Stav projektu
+
+SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a výberom z 11 klubov. Nová kampaň začína s 750 000 € a prázdnou súpiskou.
+
+- **Súpiska a trh** zahŕňajú 146 hráčov, 11 kapitánov, podpisy zmlúv, nomináciu, percentilový rating a históriu cien po kolách.
+- **Taktika a zápasy** zahŕňajú päťku na palubovke, lavičku, rotácie, tímovú a hráčsku energiu, simuláciu a prehrávanie uložených zápasových udalostí.
+- **Financie a tabuľka** zobrazujú zúčtovanie zápasov a odmenu za konečné umiestnenie po dokončení 20-zápasového herného turnaja.
+- **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
+
+Oficiálne zápisy SBA sú priradené k 111 aktuálnym a 38 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
+
+Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizácii vznikne záloha pôvodného uloženia. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a modelových súperov.

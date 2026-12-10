@@ -1,3 +1,6 @@
+import { processMarketRound, recalculateMarketCatalog } from "../players/market-rounds";
+import { settleNewMatch } from "../club-economy";
+import { clubBonuses } from "../club-bonuses";
 import type { CampaignCareer } from "../career-state";
 import type { Player } from "../players/types";
 import { validateTactics } from "../tactics";
@@ -29,8 +32,9 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   if (!ready.fixture || ready.fixture.fixtureId !== expectedFixtureId) throw new Error("Zápas už bol odohraný alebo sa zmenil. Načítaj aktuálny program.");
   if (!ready.valid || !career.tactics || !ready.validation) throw new Error(ready.errors.join(" "));
   const participants = Object.entries(ready.validation.playerMinutes).filter(([, minutes]) => minutes > 0).map(([id, minutes]) => ({ player: catalog.find(p => p.id === id)!, minutes, energy: ready.energy.players[id] }));
-  const simulated = simulateMatch(participants, career.tactics.settings, `${career.careerId}:${ready.fixture.fixtureId}:${MATCH_ENGINE_VERSION}`);
-  const teamEnergyAfter = Math.max(0, ready.energy.team - teamEnergyCost(career.tactics.settings, simulated.duration));
+  const bonuses = clubBonuses(career);
+  const simulated = simulateMatch(participants, career.tactics.settings, `${career.careerId}:${ready.fixture.fixtureId}:${MATCH_ENGINE_VERSION}`, { ...bonuses, home: ready.fixture.home });
+  const teamEnergyAfter = Math.max(0, ready.energy.team - teamEnergyCost(career.tactics.settings, simulated.duration, bonuses.teamEnergyReduction));
   const result = {
     ...ready.fixture, ...simulated, settings: { ...career.tactics.settings },
     playedAt: now, availableAt: now + MATCH_CONFIG.cooldownMs,
@@ -39,8 +43,10 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   };
   const after = new Map(result.players.map(p => [p.playerId, p.energyAfter]));
   return {
-    ...career, revision: career.revision + 1,
+    ...career, ...settleNewMatch(career, result), revision: career.revision + 1,
+    playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
     contracts: career.contracts.map(c => ({ ...c, fitness: after.get(c.playerId) ?? ready.energy.players[c.playerId] })),
+    ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),
     simulation: { version: 1, energyUpdatedAt: now, nextMatchAt: result.availableAt, teamEnergy: teamEnergyAfter, results: [...(career.simulation?.results ?? []), result] },
   };
 }

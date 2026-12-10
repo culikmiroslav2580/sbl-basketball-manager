@@ -39,6 +39,7 @@ export function SigningControl({ player, career, onSigned }: { player: Player; c
         <dl className="mt-6 space-y-3 border-y border-line py-5 text-sm">
           {[
             ["Podpisový poplatok – ihneď", assessment.feeEUR],
+            ["Týždenná požiadavka", player.weeklyWage??Math.round(player.monthlyWageEUR*12/52)],
             ["Mesačná mzda", player.monthlyWageEUR],
             ["Mesačné mzdy po podpise", assessment.payrollAfterEUR],
             ["Udržateľný mesačný mzdový strop", financialSummary(career).monthlyWageCapacityEUR],
@@ -50,7 +51,7 @@ export function SigningControl({ player, career, onSigned }: { player: Player; c
             ["Voľné prostriedky po rezervách", assessment.freeAfterEUR],
           ].map(([label, value]) => <div key={label} className="flex items-start justify-between gap-5"><dt className="text-muted">{label}</dt><dd className="shrink-0 font-bold text-primary">{formatBudget(Number(value))}</dd></div>)}
         </dl>
-        <p className="mt-3 text-xs leading-6 text-muted">Dĺžka zmluvy: {player.contractMonths} mesiacov. Mzdy sa rezervujú, zatiaľ sa nevyplácajú. Podpisový poplatok sa odpočíta iba raz.</p>
+        <p className="mt-3 text-xs leading-6 text-muted">Dĺžka zmluvy: {player.contractMonths} mesiacov. Mesačný prepočet novej ponuky: týždenná mzda × 52 / 12, zaokrúhlená na euro. Mzdy sa rezervujú, zatiaľ sa nevyplácajú. Podpisový poplatok sa odpočíta iba raz.</p>
         {!assessment.allowed && <ul className="mt-4 space-y-2 text-xs leading-6 text-accent-light">{assessment.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
         {stale && <p role="alert" className="mt-4 text-xs text-accent-light">Kariéra sa zmenila. Zavri potvrdenie a skontroluj novú ponuku.</p>}
         {error && <p role="alert" className="mt-4 text-xs leading-6 text-accent-light">{error}</p>}

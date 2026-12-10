@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { marketCatalog } from "../lib/players/market-rounds";
 import { playerCatalog } from "../data/players/catalog";
 import { clubs, formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
@@ -69,7 +70,7 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
   const [page, setPage] = useState(0);
   const [notice, setNotice] = useState("");
   const ownedIds = career.contracts.map((c) => c.playerId);
-  const players = searchPlayers(playerCatalog, ownedIds, filters);
+  const players = searchPlayers(marketCatalog(career, playerCatalog), ownedIds, filters);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
 
   const pages = Math.max(1, Math.ceil(players.length / 20));
@@ -94,7 +95,7 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
             {[{ key: "minOverall" as const, label: "OVR od", max: 99 }, { key: "maxValue" as const, label: "Hodnota do (€)", max: 10000000 }, { key: "maxWage" as const, label: "Mzda do (€ / mes.)", max: 1000000 }].map(({ key, label, max }) => <label key={key} className="text-xs font-bold text-primary">{label}<input type="number" min="0" max={max} value={filters[key]} onChange={(e) => field(key, e.target.value)} className={control} placeholder="Bez obmedzenia" /></label>)}
             <label className="text-xs font-bold text-primary">Klub<select aria-label="Klub" value={filters.club} onChange={(e) => field("club", e.target.value)} className={control}><option value="">Všetky kluby</option>{clubs.map(club => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label>
             <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPage(0); }} className="button-secondary self-end">VYMAZAŤ FILTRE</button>
-            <label className="col-span-2 text-xs font-bold text-primary">Zoradenie<select aria-label="Zoradenie" value={filters.sort} onChange={(e) => field("sort", e.target.value)} className={control}><option value="overallRating:desc">OVR – od najvyššieho</option><option value="marketValueEUR:asc">Hodnota – od najnižšej</option><option value="monthlyWageEUR:asc">Mzda – od najnižšej</option><option value="marketValueEUR:desc">Hodnota – od najvyššej</option><option value="monthlyWageEUR:desc">Mzda – od najvyššej</option><option value="overallRating:asc">OVR – od najnižšieho</option><option value="club:asc">Klub – abecedne</option>{ATTRIBUTE_KEYS.map((key) => <option key={key} value={`${key}:desc`}>{attributeLabels[key]} – od najvyššieho</option>)}</select></label>
+            <label className="col-span-2 text-xs font-bold text-primary">Zoradenie<select aria-label="Zoradenie" value={filters.sort} onChange={(e) => field("sort", e.target.value)} className={control}><option value="overallRating:desc">OVR – od najvyššieho</option><option value="marketValueEUR:asc">Hodnota – od najnižšej</option><option value="monthlyWageEUR:asc">Mzda – od najnižšej</option><option value="marketValueEUR:desc">Hodnota – od najvyššej</option><option value="monthlyWageEUR:desc">Mzda – od najvyššej</option><option value="overallRating:asc">OVR – od najnižšieho</option><option value="weeklyWage:asc">Týždenná výplata – od najnižšej</option><option value="weeklyWage:desc">Týždenná výplata – od najvyššej</option><option value="potential:asc">Potenciál – od najnižšieho</option><option value="club:asc">Klub – abecedne</option>{ATTRIBUTE_KEYS.map((key) => <option key={key} value={`${key}:desc`}>{attributeLabels[key]} – od najvyššieho</option>)}</select></label>
           </form>
           <p className="mt-4 text-xs text-muted" aria-live="polite">Nájdení hráči: {players.length}. Hodnotenia sú predbežné herné odhady alebo modelové výpočty z doložených štatistík.</p>
           <ul className="mt-4 grid gap-4 xl:grid-cols-2">{players.slice(currentPage * 20, currentPage * 20 + 20).map(player => <PlayerMarketCard key={player.id} player={player} career={career} onSigned={name=>setNotice(`${name} bol pridaný na tvoju súpisku.`)} />)}</ul>

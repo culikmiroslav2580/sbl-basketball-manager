@@ -17,8 +17,8 @@ const { searchPlayers, EMPTY_FILTERS } = load("../src/lib/players/search.ts");
 test("146 original identities and eleven captain choices are preserved exactly", () => {
   assert.equal(playerCatalog.length,146);
   assert.equal(new Set(playerCatalog.map(p => p.id)).size,146);
-  assert.equal(new Set(playerCatalog.map(p => p.marketValueEUR)).size,146);
-  assert.equal(new Set(playerCatalog.map(p => p.monthlyWageEUR)).size,146);
+  assert.ok(playerCatalog.every(p=>p.marketValueEUR%100===0));
+  assert.ok(playerCatalog.every(p=>p.weeklyWage%10===0));
   for(const candidate of workingRoster.candidates) {
     const p = playerCatalog.find(p => p.sourceRosterId === candidate.sourceId);
     assert.equal(p.id,candidate.linkedPlayerId ?? candidate.sourceId);
@@ -28,7 +28,8 @@ test("146 original identities and eleven captain choices are preserved exactly",
     assert.equal(p.captain.origin,candidate.captainMetadata.origin);
     const sourced = verifiedSeed.players.find(raw => raw.id === p.id);
     assert.equal(p.nationality,sourced ? sourced.nationality : candidate.reported.nationality);
-    assert.deepEqual(p.stats,sourced?.stats ?? candidate.stats);
+    if (!p.sourceReferences.some(ref=>ref.id==="sba-current")) assert.deepEqual(p.stats,sourced?.stats ?? candidate.stats);
+    else assert.ok(p.statsSeason.gameLogs.length>0);
     if(!sourced) { assert.deepEqual(p.positions,[]); assert.equal(p.birthDate,null); }
   }
   assert.equal(playerCatalog.filter(p => p.captain.selected).length,11);
@@ -45,13 +46,9 @@ test("all fourteen attributes are stable bounded game values, independent of nam
     if(!p.statsContext) assert.ok(Object.values(p.attributes).every(a => a.basis === "estimate"));
   }
 });
-test("captain premium applies once to base wage exactly 30 percent and value 15 percent", () => {
-  for(const p of playerCatalog) {
-    const base = quotePlayer({...p,captain:{selected:false}});
-    assert.equal(p.monthlyWageEUR,p.captain.selected ? base.monthlyWageEUR * 130 / 100 : base.monthlyWageEUR);
-    assert.equal(p.marketValueEUR,Math.round(base.marketValueEUR*(p.captain.selected?1.15:1)));
-    assert.deepEqual(quotePlayer(p),{baseMarketValueEUR:p.baseMarketValueEUR,baseMonthlyWageEUR:p.baseMonthlyWageEUR,marketValueEUR:p.marketValueEUR,monthlyWageEUR:p.monthlyWageEUR,valuationProvisional:p.valuationProvisional,contractMonths:p.contractMonths});
-  }
+test("captain premiums follow rounded OVR bands exactly once and monthly conversion is explicit", () => {
+ const {bandQuote,monthlyFromWeekly}=load("../src/lib/players/pricing.ts");
+ for(const p of playerCatalog){const quote=bandQuote(p.overallRating,p.captain.selected);assert.equal(p.marketValueEUR,quote.transferValue);assert.equal(p.weeklyWage,quote.weeklyWage);assert.equal(p.monthlyWageEUR,monthlyFromWeekly(quote.weeklyWage));assert.deepEqual(quotePlayer(p),quotePlayer({...p,marketValueEUR:999999,weeklyWage:999999}));}
 });
 test("unknown verified age gives neutral potential price factor; imported positions can replace estimates", () => {
   const p = playerCatalog.find(p => !p.birthDate);
@@ -59,7 +56,7 @@ test("unknown verified age gives neutral potential price factor; imported positi
   const upgraded = {...p,positions:["PG"],stats:{...p.stats,minutes:1000,assists:200}};
   assert.equal(upgraded.id,p.id);
   assert.equal(ratePlayer(upgraded).attributes.passing.basis,"statistical");
-  assert.equal(p.attributes.passing.basis,"estimate");
+  assert.ok(["estimate","statistical"].includes(p.attributes.passing.basis));
 });
 test("a twelve-player squad retains operating funds and keeps saved legacy contract prices", () => {
   let career = createCampaign("levice");

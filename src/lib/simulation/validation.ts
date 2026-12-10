@@ -1,3 +1,5 @@
+import { validMatchEvents } from "./events";
+import type { MatchResult } from "./types";
 import { TACTICS_OPTIONS } from "../tactics";
 import type { CampaignCareer } from "../career-state";
 import { fixtureFor } from "./fixtures";
@@ -38,6 +40,7 @@ export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "
       ids.add(row.playerId); points += Number(row.points); plannedMinutes += row.plannedMinutes;
     }
     if (points !== own || plannedMinutes !== 200) return false;
+    if (!validMatchEvents(result as unknown as MatchResult)) return false;
     previousAvailable = result.availableAt;
   }
   const last = value.results[value.results.length - 1];

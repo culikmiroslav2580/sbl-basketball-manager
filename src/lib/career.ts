@@ -77,6 +77,16 @@ export async function mutateCareer(
     if (next.careerId !== current.careerId || next.clubId !== current.clubId || next.initialBudgetEur !== current.initialBudgetEur || next.revision !== current.revision + 1) throw new Error("Neplatná zmena identity alebo verzie kariéry.");
     const serialized = JSON.stringify(next);
     if (!parseCampaign(serialized)) throw new Error("Zmenu kariéry sa nepodarilo overiť.");
+    const backupKey = `sbl-manager:backup:player-system-v1:${current.careerId}`;
+    try {
+      if (window.localStorage.getItem(backupKey) === null) {
+        const backup = raw ?? JSON.stringify(current);
+        window.localStorage.setItem(backupKey, backup);
+        if (window.localStorage.getItem(backupKey) !== backup) throw new Error("Zálohu kariéry sa nepodarilo overiť. Zmena sa neuložila.");
+      }
+    } catch {
+      throw new Error("Zálohu kariéry sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska; pôvodná kariéra zostala zachovaná.");
+    }
     window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
     window.dispatchEvent(new Event(CHANGE_EVENT));
   };

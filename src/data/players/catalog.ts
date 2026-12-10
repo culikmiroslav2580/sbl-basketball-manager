@@ -1,14 +1,18 @@
+import officialStats from "./imports/official-stats.json";
+import type { SeasonStats } from "../../lib/players/performance-types";
+import { ratePerformance, PERFORMANCE_VERSION, PERFORMANCE_AS_OF } from "../../lib/players/performance";
+import { seasonFromRaw, rawFromSeason } from "../../lib/players/season-data";
 import gameEligibility from "./game-eligibility.json";
 import { verifiedSeed } from "./verified-seed";
 import { workingRoster } from "./working-roster";
-import { RATING_AS_OF, RATING_MODEL_VERSION, ratePlayer } from "../../lib/players/ratings";
+import { ratePlayer } from "../../lib/players/ratings";
 import { quotePlayer } from "../../lib/players/economy";
 import type { Player, RawPlayer } from "../../lib/players/types";
 
-export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-2.1";
+export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.0";
 // User-confirmed roster facts are separate from publicly sourced statistics.
 // Existing profile/contract IDs win; original CSV IDs remain available as sourceRosterId.
-const ratedPlayers: Player[] = workingRoster.candidates.map((candidate) => {
+const identities = workingRoster.candidates.map((candidate) => {
   const sourced = verifiedSeed.players.find(player => player.id === candidate.linkedPlayerId);
   const raw: RawPlayer = sourced ?? {
     id: candidate.sourceId, fullName: candidate.reported.fullName,
@@ -25,27 +29,28 @@ const ratedPlayers: Player[] = workingRoster.candidates.map((candidate) => {
     // Preserve publicly sourced nationality on existing profiles; retain CSV spelling in the source artifact.
     captain: { selected: candidate.captainMetadata.selected, origin: candidate.captainMetadata.origin },
   };
-  const ratings = ratePlayer(identity);
-  return { ...identity, ...ratings, ...quotePlayer({ ...identity, ...ratings }),
-    modelVersion: RATING_MODEL_VERSION, catalogVersion: PLAYER_CATALOG_VERSION,
-    ratingAsOf: RATING_AS_OF, morale: 70, fitness: 90, injuryStatus: "unknown" };
+  const official = officialStats.players.find(row => row.sourceRosterId === candidate.sourceId);
+  const current = (official?.current as SeasonStats | null | undefined) ?? seasonFromRaw(identity);
+  const previous = (official?.previous as SeasonStats | null | undefined) ?? null;
+  return { ...identity, stats: current ? rawFromSeason(current) : identity.stats,
+    statsContext: current ? { competition: `TIPOS SBL ${current.season}`,throughDate:current.throughDate,sample:`Oficiálna vzorka: ${current.gamesPlayed} zápasov; súčty, nie priemery.`,minutesPrecision:current.minutesPrecision } : identity.statsContext,
+    notes: official?.current ? identity.notes.filter(note=>!note.includes("Verejn\u00e9 zdroje")) : identity.notes,
+    sourceReferences: official?.current ? [...identity.sourceReferences,{id:"sba-current",title:`SBA – oficiálne zápisy ${current!.season}`,url:current!.source,accessedAt:current!.sourceDate,fields:["stats"]},...(previous?[{id:"sba-previous",title:`SBA – zápisy ${previous.season}`,url:previous.source,accessedAt:previous.sourceDate,fields:["statsPreviousSeason"]}]:[])] : identity.sourceReferences,
+    statsSeason:current,statsPreviousSeason:previous };
 });
-
-// Resolve equal negotiating demands in stable ID order, independent of rendered sort or career.
-// Adjust only unrounded BASES. Captain premiums are still applied exactly once by quotePlayer.
-const usedValues = new Set<number>();
-const usedWages = new Set<number>();
-export const playerCatalog: Player[] = [...ratedPlayers].sort((a, b) => a.id.localeCompare(b.id, "en")).map(player => {
-  const pricingAdjustment = { valueEUR: 0, wageEUR: 0 };
-  let quote = quotePlayer({ ...player, pricingAdjustment });
-  while (usedValues.has(quote.marketValueEUR)) {
-    pricingAdjustment.valueEUR += 1;
-    quote = quotePlayer({ ...player, pricingAdjustment });
-  }
-  while (usedWages.has(quote.monthlyWageEUR)) {
-    pricingAdjustment.wageEUR += 10;
-    quote = quotePlayer({ ...player, pricingAdjustment });
-  }
-  usedValues.add(quote.marketValueEUR); usedWages.add(quote.monthlyWageEUR);
-  return { ...player, pricingAdjustment, ...quote };
-});
+const pool=identities.map(player=>({id:player.id,positions:player.positions,birthDate:player.birthDate,current:player.statsSeason,previous:player.statsPreviousSeason}));
+export const playerCatalog:Player[]=identities.map((identity,index)=>{
+ const attributes=ratePlayer(identity).attributes;
+ const performance=ratePerformance(pool[index],pool);
+ const ratings={attributes,overallRating:performance.overall,potential:performance.potential};
+ return {...identity,...ratings,...quotePlayer({...identity,...ratings}),performance,
+  statsUnits:"totals" as const,position:identity.positions[0]??null,
+  gamesPlayed:identity.statsSeason?.gamesPlayed??null,gamesAvailable:identity.statsSeason?.gamesAvailable??null,minutesPerGame:identity.statsSeason?.gamesPlayed&&identity.statsSeason.minutes!==null?identity.statsSeason.minutes/identity.statsSeason.gamesPlayed:null,
+  ...Object.fromEntries((["points","assists","rebounds","steals","blocks","turnovers","FGA","FTA","FGM","threePM","FTM"] as const).map(key=>[key,identity.statsSeason?.[key]??null])),gameLogs:identity.statsSeason?.gameLogs??null,
+  overall:performance.overall,isActive:true,"3PM":identity.statsSeason?.threePM??null,
+  playerId:identity.id,clubId:identity.realWorldClubId,isCaptain:identity.captain.selected,
+  source:identity.statsSeason?.source??null,sourceDate:identity.statsSeason?.sourceDate??null,
+  confidence:performance.confidence,ratingUpdatedAt:PERFORMANCE_AS_OF,
+  modelVersion:PERFORMANCE_VERSION,catalogVersion:PLAYER_CATALOG_VERSION,ratingAsOf:PERFORMANCE_AS_OF,
+  morale:70,fitness:90,injuryStatus:"unknown" as const};
+}).sort((a,b)=>a.id.localeCompare(b.id,"en"));

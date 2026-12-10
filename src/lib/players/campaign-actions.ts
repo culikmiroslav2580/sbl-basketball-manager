@@ -9,6 +9,7 @@ export function signPlayer(career: CampaignCareer, player: Player, signedAt = ne
   const contract: OwnedContract = {
     playerId: player.id, fullName: player.fullName, signedAt,
     signingFeeEUR: assessment.feeEUR, monthlyWageEUR: player.monthlyWageEUR,
+    ...(player.weeklyWage !== undefined ? {weeklyWageEUR:player.weeklyWage} : {}),
     contractMonths: player.contractMonths, ratingModelVersion: player.modelVersion,
     economyModelVersion: ECONOMY_MODEL_VERSION, catalogVersion: player.catalogVersion,
     morale: player.morale, fitness: player.fitness, injuryStatus: player.injuryStatus === "injured" ? "injured" : "healthy",

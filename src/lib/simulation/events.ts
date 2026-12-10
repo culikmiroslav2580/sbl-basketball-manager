@@ -1,0 +1,28 @@
+import type { MatchEvent, MatchResult } from "./types";
+/** Validate additive replay data without requiring it on pre-existing saved matches. */
+export function validMatchEvents(result: Pick<MatchResult, "events" | "players" | "periods" | "ownScore" | "opponentScore">) {
+  if (result.events === undefined) return true;
+  if (!Array.isArray(result.events) || !result.events.length || result.events.length > 1000) return false;
+  let own = 0, opponent = 0, previousPeriod = 0, previousSeconds = 0;
+  const totals = result.periods.map(() => ({own:0,opponent:0}));
+  const playerPoints = new Map(result.players.map(player=>[player.playerId,0]));
+  for (const event of result.events) {
+    if (!event || typeof event !== "object" || !Number.isInteger(event.period) || event.period < 0 || event.period >= totals.length || event.period < previousPeriod || event.period > previousPeriod+1 || !Number.isInteger(event.elapsedSeconds) || event.elapsedSeconds < 0 || event.elapsedSeconds > (event.period < 4 ? 600 : 300) || (event.period === previousPeriod && event.elapsedSeconds < previousSeconds) || !["own","opponent"].includes(event.side)) return false;
+    if (event.period > previousPeriod && previousSeconds !== (previousPeriod < 4 ? 600 : 300)) return false;
+    const allowed: Record<MatchEvent["kind"], readonly number[]> = { turnover:[0], freeThrows:[0,1,2], two:[2], three:[3], putback:[2], miss:[0], decider:[1] };
+    if (!Object.hasOwn(allowed,event.kind) || !allowed[event.kind].includes(event.points)) return false;
+    if (event.side === "own") {
+      if (typeof event.playerId !== "string" || !playerPoints.has(event.playerId)) return false;
+      playerPoints.set(event.playerId,playerPoints.get(event.playerId)!+event.points);
+      own+=event.points;totals[event.period].own+=event.points;
+    } else { if (event.playerId !== undefined) return false; opponent+=event.points;totals[event.period].opponent+=event.points; }
+    if (event.ownScore !== own || event.opponentScore !== opponent) return false;
+    previousPeriod=event.period;previousSeconds=event.elapsedSeconds;
+  }
+  return previousPeriod === result.periods.length-1 && previousSeconds === (previousPeriod < 4 ? 600 : 300) && own===result.ownScore && opponent===result.opponentScore && totals.every((total,index)=>total.own===result.periods[index].own&&total.opponent===result.periods[index].opponent) && result.players.every(player=>playerPoints.get(player.playerId)===player.points);
+}
+export function eventDescription(event: MatchEvent, result: Pick<MatchResult,"players">, ownName: string, opponentName: string) {
+  const actor=event.side === "own" ? result.players.find(player=>player.playerId===event.playerId)?.fullName ?? ownName : opponentName;
+  const action:Record<MatchEvent["kind"],string>={turnover:"strata lopty",freeThrows:`trestné hody, ${event.points} z 2`,two:"úspešná streľba za dva body",three:"úspešná trojka",putback:"úspešné zakončenie po útočnom doskoku",miss:"útok bez bodov",decider:"rozhodujúci trestný hod po limite predĺžení"};
+  return `${actor}: ${action[event.kind]}.`;
+}

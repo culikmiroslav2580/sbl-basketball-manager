@@ -40,14 +40,14 @@ try {
  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).simulation?.results.length===1,key);
  await page.getByRole("region",{name:"Zápis posledného zápasu",exact:true}).waitFor();
  const saved=await read(page);assert.equal(saved.simulation.results.length,1);assert.equal(saved.revision,fixture.revision+1);
- assert.equal(saved.budgetEur,fixture.budgetEur);assert.deepEqual(saved.transactions,fixture.transactions);
+ assert.equal(saved.budgetEur,fixture.budgetEur+saved.economy.settlements[0].netEUR);assert.equal(saved.economy.settlements.length,1);assert.deepEqual(saved.transactions,fixture.transactions);
  assert.ok(saved.simulation.teamEnergy<90);assert.ok(saved.contracts[0].fitness<fixture.contracts[0].fitness);
  assert.equal(saved.contracts[6].fitness,fixture.contracts[6].fitness);
  assert.equal(await play(page).isDisabled(),true);assert.equal(await play(tab).isDisabled(),true);
  await page.reload();await page.getByRole("region",{name:"Zápis posledného zápasu",exact:true}).waitFor();
  assert.deepEqual(await read(page),saved);assert.equal(await play(page).isDisabled(),true);
  assert.equal(await page.getByRole("button",{name:"Zobraziť zápis 1. zápasu",exact:true}).count(),1);
- console.log("PASS one atomic match across two tabs, persisted score/energy, unchanged finances, no replay after reload.");
+ console.log("PASS one atomic match across two tabs, persisted score/energy, one financial settlement, no replay after reload.");
  await page.clock.fastForward(MATCH_CONFIG.cooldownMs);
  // Exceptional overtime can require more energy recovery than the minimum interval.
  for(let i=0;await play(page).isDisabled()&&i<30;i++)await page.clock.fastForward(MATCH_CONFIG.recoveryPointMs);
@@ -69,7 +69,7 @@ try {
  await page.goto(`${base}/hra/taktika`);await page.getByRole("heading",{name:"Taktika a rotácie",exact:true}).waitFor();await page.getByText(/Energia .*99/).first().waitFor();
  const blocked=await newPage();await mount(blocked,fixture);const before=await read(blocked);
  await blocked.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException("Blocked","QuotaExceededError");};});
- await play(blocked).click();await blocked.getByRole("alert").filter({hasText:"Výsledok sa nepodarilo uložiť"}).waitFor();assert.deepEqual(await read(blocked),before);
+ await play(blocked).click();await blocked.getByRole("alert").filter({hasText:/Výsledok sa nepodarilo uložiť|Zálohu kariéry sa nepodarilo uložiť/}).waitFor();assert.deepEqual(await read(blocked),before);
  assert.equal(await blocked.getByRole("region",{name:"Zápis posledného zápasu",exact:true}).count(),0);
  assert.deepEqual(errors,[]);
  console.log("PASS responsive 375/768/1440px reports, dashboard integration, tactical energy and failed storage without a result or energy debit.");

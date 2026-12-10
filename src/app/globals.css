@@ -81,3 +81,25 @@ dialog::backdrop { background: #02050dd9; backdrop-filter: blur(7px); }
 [data-game-screen] fieldset { min-width: 0; background-color: transparent; color: inherit; }
 [data-game-screen="tactics"] :is(select, option, input[type="number"]),
 [data-game-screen="matches"] :is(select, option, input[type="number"]) { background-color: var(--color-panel); color: var(--foreground); color-scheme: dark; }
+
+/* Explicit game surfaces also cover browsers overriding native field colors. */
+[data-game-screen="tactics"], [data-game-screen="matches"] { background-color: #080d16 !important; color: #edf2fc; }
+[data-game-screen="tactics"] .game-panel, [data-game-screen="matches"] .game-panel { background-color: #131e2e !important; }
+[data-game-screen="tactics"] :is(select, option, input[type="number"]) { background-color: #131e2e !important; color: #edf2fc !important; color-scheme: dark; }
+.upgrade-tile { background-image: radial-gradient(ellipse at 100% 0, #3159df25, transparent 60%), linear-gradient(135deg,#172337,#0e1725); }
+.upgrade-icon { transform: rotate(-4deg); }
+.upgrade-icon svg { transform: rotate(4deg); }
+
+/* A tactical half-court; no official jersey or player imagery. */
+.manager-court { position:relative; min-height:560px; overflow:hidden; isolation:isolate; border:1px solid #435777; background:radial-gradient(ellipse at 50% 5%,#3159df30,transparent 60%),repeating-linear-gradient(90deg,#172638 0,#172638 52px,#203045 53px,#203045 54px); }
+.manager-court>svg { position:absolute; inset:0; width:100%; height:100%; color:#a9bbdb; opacity:.3; z-index:-1; }
+.court-wordmark { position:absolute; bottom:9px; left:0; width:100%; text-align:center; font-size:9px; font-weight:800; letter-spacing:.2em; color:#92a5c7; }
+.court-player { position:absolute; transform:translate(-50%,-50%); width:34%; max-width:180px; padding:9px; border:1px solid #435777; background:#0b1425ed; text-align:center; overflow-wrap:anywhere; }
+.court-player-selected { border-color:#7194ff; box-shadow:0 0 0 2px #3159df70,0 8px 24px #0005; background:#182b50f5; }
+.court-player .jersey-art { width:43px; height:48px; margin:7px auto; font-size:19px; }
+.court-c { left:50%; top:19%; } .court-pf { left:20%; top:46%; } .court-sf { left:80%; top:46%; } .court-pg { left:23%; top:78%; } .court-sg { left:77%; top:78%; }
+.bench-player { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px; border:1px solid #2b3b53; background:#101c2d; }
+.bench-player .jersey-art { width:30px; height:36px; flex-shrink:0; font-size:13px; }
+@media(min-width:640px) { .manager-court { min-height:620px; } .court-player { padding:12px; } .court-player .jersey-art { width:54px; height:62px; font-size:25px; } }
+.match-scoreboard { background:radial-gradient(ellipse at 50% 20%,#3159df25,transparent 70%),linear-gradient(180deg,#0a1220,#111d30); border-top:3px solid #df233b; }
+@media(max-width:400px) { .match-scoreboard .club-logo { max-width:42px; } }

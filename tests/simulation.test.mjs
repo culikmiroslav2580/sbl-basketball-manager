@@ -24,7 +24,7 @@ function fixture() {
  return saveTactics(c,plan,playerCatalog);
 }
 const play=(c,time=T0)=>playNextMatch(c,fixtureFor(c,(c.simulation?.results.length??0)+1)?.fixtureId??"finished",playerCatalog,time);
-test("first match is deterministic, coherent, stored once and leaves finances and real stats intact",()=>{
+test("first match is deterministic, coherent, stored once with one settlement and unchanged real stats",()=>{
  const c=fixture(),before=structuredClone(c),catalog=JSON.stringify(playerCatalog);
  const a=play(c),b=play(c);assert.deepEqual(a,b);assert.deepEqual(c,before);
  const r=a.simulation.results[0];assert.notEqual(r.ownScore,r.opponentScore);
@@ -32,7 +32,7 @@ test("first match is deterministic, coherent, stored once and leaves finances an
  assert.equal(r.periods.reduce((n,p)=>n+p.own,0),r.ownScore);
  assert.equal(r.periods.reduce((n,p)=>n+p.opponent,0),r.opponentScore);
  assert.deepEqual(a.tactics,c.tactics);assert.deepEqual(a.confirmedMatchday,c.confirmedMatchday);
- assert.equal(a.budgetEur,c.budgetEur);assert.deepEqual(a.transactions,c.transactions);
+ assert.equal(a.budgetEur,c.budgetEur+a.economy.settlements[0].netEUR);assert.equal(a.economy.settlements.length,1);assert.deepEqual(a.transactions,c.transactions);
  assert.equal(JSON.stringify(playerCatalog),catalog);assert.deepEqual(parseCampaign(JSON.stringify(a)),a);
  assert.equal(a.revision,c.revision+1);
 });

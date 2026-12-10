@@ -12,7 +12,7 @@ try{
  assert.equal(await page.locator('[data-standings-club="levice"]').getAttribute("aria-current"),"true");
  assert.equal(await page.locator('a[href="/hra/tabulka"][aria-current="page"]').count(),2);
  const rows=await page.locator("tbody").textContent();await page.reload();await page.getByRole("heading",{name:"Ligová tabuľka",exact:true}).waitFor();assert.equal(await page.locator("tbody").textContent(),rows);
- await page.getByText(/Tvoje prípravné zápasy toto poradie nemenia/).waitFor();
+ await page.getByText(/Tvoje zápasy pochádzajú z tejto kariéry/).waitFor();
  await mkdir("/tmp/sbl-standings-qa",{recursive:true});
  for(const width of [320,375,768,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow ${width}`);await page.screenshot({path:`/tmp/sbl-standings-qa/table-${width}.png`,fullPage:true});}
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),before);assert.deepEqual(errors,[]);

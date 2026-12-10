@@ -1,3 +1,5 @@
+Aktuálne vizuálne zostavy a prehrávanie udalostí: [zápasové centrum](match-center.md).
+
 # Prípravná simulácia 0.1 a energia
 
 Aktuálne herné zaradenie domácich hráčov a jednoduchý režim taktiky: [oprava a pravidlá](simple-tactics-and-eligibility.md).

@@ -1,7 +1,8 @@
 # SBL Basketball Manager
 
 Neoficiálny slovenský basketbalový manažér: Next.js App Router, TypeScript,
-Tailwind CSS. Lokálna demo kampaň bez účtov, serverového ukladania či simulácie.
+Tailwind CSS. Lokálna kampaň so zápasovou simuláciou a ukladaním v prehliadači.
+Aktuálny prehľad je v [stave projektu](docs/PROJECT_STATUS.md).
 
 ## Vývoj a kontrola
 
@@ -10,7 +11,7 @@ npm install
 npm run dev
 npm run lint
 npm run build
-node --test tests/campaign.test.mjs
+npm run test
 ```
 
 Po produkčnom builde: `npm run start -- --port 3100`.
@@ -21,7 +22,7 @@ je potrebné stiahnutie fontu. Prehliadač dostáva fonty z aplikácie.
 
 - `/`: úvodná stránka, predstavenie vízie a dostupného dema.
 - `/kampan`: geografická mapa, klávesnicou ovládateľné markery a zoznam 11 klubov.
-- `/hra`: existujúci prehľad demo kariéry; ostatné sekcie sú označené „Pripravujeme“.
+- `/hra`: prehľad kariéry s odkazmi na súpisku, taktiku, zápasy, tabuľku, financie a klub.
 - `src/app/globals.css`: centrálne farebné tokeny a zdieľané triedy.
 - `src/components/ui.tsx`: textový wordmark, hlavička, päta a vlastné SVG ikony.
 - `src/components/court-art.tsx`: pôvodná SVG kompozícia, žiadne cudzie fotografie.
@@ -116,7 +117,7 @@ Upravené: `src/app/page.tsx`, `src/app/kampan/page.tsx`, `src/app/globals.css`,
 Nové kampane začínajú s 750 000 € a prázdnym tímom. `/hra/supiska` obsahuje
 trh, filtre, potvrdenie podpisu, vlastné zmluvy a zápasovú nomináciu. Profily
 `/hra/hraci/[id]` oddeľujú doložené štatistiky od herných atribútov a uvádzajú
-zdroje. Aktívny trh obsahuje úplnú používateľom potvrdenú súpisku 146 hráčov; šesť profilov má samostatné verejne doložené zdroje.
+zdroje. Aktívny trh obsahuje úplnú používateľom potvrdenú súpisku 146 hráčov; 111 hráčov má priradené aktuálne oficiálne zápisy SBA a 38 má vzorku z predchádzajúcej sezóny.
 
 Schéma v3 pod existujúcim kľúčom kampane zachováva staršie zostatky. Zmluvy,
 poplatky a rezervované mzdy sú lokálne pre každú kampaň. Nový parser v3
@@ -139,7 +140,7 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/sbl-browser-qa/browsers SBL_PLAYWRIGHT_MODULE=/tmp
 
 Pôvodný CSV archív 146 hráčov: [pracovný import](docs/working-roster-import.md).
 
-Aktuálny model a pravidlá: [hodnotenia a ekonomika 2.1](docs/ratings-economy-2.1.md).
+Aktuálny model: [hráčsky systém a ekonomika](docs/player-system.md).
 
 Taktika a rotácie sú dostupné na `/hra/taktika`: [pravidlá a kompatibilita fázy 2.2](docs/tactics-2.2.md).
 
@@ -149,6 +150,6 @@ Jednoduchý režim taktiky a správne domáce/legionárske zaradenie: [aktualizo
 
 Nový herný vizuál kariéry, pôvodná grafika arény a jej prompt: [dizajn hry](docs/game-design.md).
 
-Simulovaná ukážková ligová tabuľka: `/hra/tabulka`, [pravidlá a oddelenie od kariéry](docs/demo-standings.md).
+Tabuľka prípravného turnaja na `/hra/tabulka` spája odohrané zápasy kariéry s modelovými výsledkami ostatných tímov.
 
 Financie a klub sú dostupné v kariérnom menu: [obsah a pravidlá prehľadov](docs/finance-and-club.md).

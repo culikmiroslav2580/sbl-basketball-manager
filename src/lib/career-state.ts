@@ -1,3 +1,8 @@
+import { validPlayerMarket, type PlayerMarketState } from "./players/market-rounds";
+import type { ClubEconomy } from "../data/club-economy";
+import { isClubEconomy } from "./club-economy-state";
+import type { ClubDevelopment, CareerCondition } from "../data/club-upgrades";
+import { isClubDevelopment, isCareerCondition } from "./club-development-state";
 import { isSimulationState } from "./simulation/validation";
 import type { SimulationState } from "./simulation/types";
 import { isTacticsPlan, type TacticsPlan } from "./tactics";
@@ -26,6 +31,10 @@ export type CampaignCareer = {
   confirmedMatchday: string[];
   tactics?: TacticsPlan;
   simulation?: SimulationState;
+  development?: ClubDevelopment;
+  economy?: ClubEconomy;
+  playerMarket?: PlayerMarketState;
+  condition?: CareerCondition;
 };
 
 const legacyBalances: Record<string, number> = {
@@ -52,6 +61,7 @@ function string(value: unknown): value is string { return typeof value === "stri
 function validContract(value: unknown): value is OwnedContract {
   if (!isObject(value)) return false;
   return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
+    && (value.weeklyWageEUR === undefined || money(value.weeklyWageEUR))
     && money(value.signingFeeEUR) && money(value.monthlyWageEUR)
     && typeof value.contractMonths === "number" && Number.isInteger(value.contractMonths) && value.contractMonths >= 1 && value.contractMonths <= 60
     && [value.morale, value.fitness].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 1 && n <= 99)
@@ -75,11 +85,28 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
     const transactions = data.transactions as SigningTransaction[];
     if (transactions.length !== contracts.length || contracts.some((c) => transactions.filter((t) => t.playerId === c.playerId && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length !== 1)) return null;
-    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0)) return null;
+    if (data.development !== undefined && !isClubDevelopment(data.development)) return null;
+    const development = data.development as ClubDevelopment | undefined;
+
     const ids = data.confirmedMatchday;
     if (ids.length > 12 || new Set(ids).size !== ids.length || ids.some((id) => typeof id !== "string" || !contracts.some((c) => c.playerId === id))) return null;
     if (data.tactics !== undefined && !isTacticsPlan(data.tactics)) return null;
     if (data.simulation !== undefined && !isSimulationState(data.simulation, { clubId: data.clubId as string, season: data.season })) return null;
+    const simulationResults = (data.simulation as SimulationState | undefined)?.results ?? [];
+    if (data.playerMarket !== undefined && !validPlayerMarket(data.playerMarket, simulationResults)) return null;
+    if (data.economy !== undefined && !isClubEconomy(data.economy, { clubId: data.clubId as string, season: data.season }, simulationResults)) return null;
+    const economy = data.economy as ClubEconomy | undefined;
+    const matchIncome = economy?.settlements.reduce((sum, receipt) => sum + receipt.netEUR, 0) ?? 0;
+    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0)) return null;
+    if (data.condition !== undefined) {
+      if (!isCareerCondition(data.condition)) return null;
+      const lastPurchase = development?.purchases.at(-1);
+      const simulation = data.simulation as SimulationState | undefined;
+      const latestTime = Math.max(lastPurchase?.purchasedAt ?? 0, simulation?.energyUpdatedAt ?? 0);
+      if (data.condition.updatedAt !== latestTime) return null;
+      if (data.condition.kind === "upgrade" && (!lastPurchase || data.condition.updatedAt !== lastPurchase.purchasedAt || data.condition.teamEnergy !== lastPurchase.teamEnergyAfter)) return null;
+      if (data.condition.kind === "match" && (!simulation || data.condition.updatedAt !== simulation.energyUpdatedAt || data.condition.teamEnergy !== simulation.teamEnergy)) return null;
+    } else if (development) return null;
     return data as unknown as CampaignCareer;
   } catch { /* Preserve malformed saves for explicit user-approved replacement. */ }
   return null;
