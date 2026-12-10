@@ -4,7 +4,7 @@
 node scripts/audit-wellbeing.mjs
 ```
 
-Audit dokončil **112 kariér** od prípravy po titul, spolu **34 943 zápasov**. Pre každý z **28 párových seedov** vychádzajú štyri vetvy z rovnakej počiatočnej súpisky, zmlúv, taktického plánu a deterministických seedov. Všetky kluby trénujú a používajú formu, morálku a zranenia. Každá dokončená kariéra sa serializovala a znovu načítala cez produkčný validátor. Rozdielne výsledky môžu zmeniť neskoršie dvojice.
+Audit dokončil **112 kariér** od prípravy po titul, spolu **34 943 zápasov**. Pre každý z **28 párových seedov** vychádzajú štyri vetvy z rovnakej počiatočnej súpisky, zmlúv, taktického plánu a deterministických seedov. Všetky kluby trénujú a používajú formu, morálku a zranenia. Dva plné behy poskytli zhodný JSON. Každá dokončená kariéra sa serializovala a znovu načítala cez produkčný validátor. Rozdielne výsledky môžu zmeniť neskoršie dvojice.
 
 ## Zranenia a absencie
 

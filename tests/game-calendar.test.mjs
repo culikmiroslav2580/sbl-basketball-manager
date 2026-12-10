@@ -19,7 +19,7 @@ const { matchReadiness, playNextMatch } = load("../src/lib/simulation/campaign.t
 const { purchaseUpgrade } = load("../src/lib/club-development.ts");
 
 function preparedCareer() {
-  let career = createCampaign("levice");
+  let career = createCampaign("levice", "sbl-calendar-regression", "2026-09-24T00:00:00.000Z");
   const players = playerCatalog.slice(0, 7);
   for (const player of players) career = signPlayer(career, player);
   const ids = players.map(player => player.id);
@@ -74,7 +74,8 @@ test("all legacy objects survive migration with historical wall-clock timestamps
   old.condition.updatedAt = historical + 1;
   const migrated = parseCampaign(JSON.stringify(old));
   assert.deepEqual(migrated, { ...old, calendar });
-  const next = advanceGameTime(migrated, "event");
+  let next = advanceGameTime(migrated, "event");
+  if (!matchReadiness(next, playerCatalog).valid) next = repairMatchday(next, playerCatalog);
   const resumed = playNextMatch(next, nextScheduledMatch(next).fixtureId, playerCatalog);
   assert.deepEqual(resumed.simulation.results[0], old.simulation.results[0]);
   assert.ok(resumed.simulation.results[1].playedAt >= old.simulation.nextMatchAt);
