@@ -10,6 +10,7 @@ Aktuálny prehľad je v [stave projektu](docs/PROJECT_STATUS.md).
 npm install
 npm run dev
 npm run lint
+npx tsc --noEmit
 npm run build
 npm run test
 ```
@@ -22,7 +23,8 @@ je potrebné stiahnutie fontu. Prehliadač dostáva fonty z aplikácie.
 
 - `/`: úvodná stránka, predstavenie vízie a dostupného dema.
 - `/kampan`: geografická mapa, klávesnicou ovládateľné markery a zoznam 11 klubov.
-- `/hra`: prehľad kariéry s odkazmi na súpisku, taktiku, zápasy, tabuľku, financie a klub.
+- `/hra`: prehľad kariéry s odkazmi na súpisku, taktiku, zápasy, kalendár, tabuľku, financie a klub.
+- `/hra/kalendar`: mesačný rozpis, výsledky, regenerácia a posun herného dňa.
 - `src/app/globals.css`: centrálne farebné tokeny a zdieľané triedy.
 - `src/components/ui.tsx`: textový wordmark, hlavička, päta a vlastné SVG ikony.
 - `src/components/court-art.tsx`: pôvodná SVG kompozícia, žiadne cudzie fotografie.
@@ -144,7 +146,7 @@ Aktuálny model: [hráčsky systém a ekonomika](docs/player-system.md).
 
 Taktika a rotácie sú dostupné na `/hra/taktika`: [pravidlá a kompatibilita fázy 2.2](docs/tactics-2.2.md).
 
-Prípravné zápasy, energia a pravidlá odpočinku: [simulácia 0.1](docs/match-simulation.md), stránka `/hra/zapasy`.
+Prípravné zápasy na `/hra/zapasy` používajú engine 0.3. [Herný kalendár](docs/GAME_CALENDAR.md) začína 24. septembra 2026. Regenerácia prebieha pri posune herných dní a povinný zápas zastaví ďalší posun. Browserový scenár spustíš príkazom `node scripts/check-simulation-ui.mjs` s rovnakou konfiguráciou Playwright ako vyššie.
 
 Jednoduchý režim taktiky a správne domáce/legionárske zaradenie: [aktualizované pravidlá](docs/simple-tactics-and-eligibility.md).
 

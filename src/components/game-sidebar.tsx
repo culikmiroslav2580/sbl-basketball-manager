@@ -3,10 +3,10 @@ import { clubs } from "../data/clubs";
 import { ClubLogo } from "./club-logo";
 import { Icon, Wordmark } from "./ui";
 
-function GameNavigation({ active }: { active: "overview" | "squad" | "tactics" | "matches" | "standings" | "finance" | "club" }) {
+function GameNavigation({ active }: { active: "overview" | "squad" | "tactics" | "matches" | "standings" | "finance" | "club" | "calendar" }) {
   return (
     <nav aria-label="Hlavná herná navigácia" className="mt-5 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
-      {([{ href: "/hra", label: "Prehľad", icon: "overview", id: "overview" }, { href: "/hra/supiska", label: "Súpiska", icon: "people", id: "squad" }, { href: "/hra/taktika", label: "Taktika", icon: "tactics", id: "tactics" }, { href: "/hra/zapasy", label: "Zápasy", icon: "court", id: "matches" }, { href: "/hra/tabulka", label: "Tabuľka", icon: "finance", id: "standings" }, { href: "/hra/financie", label: "Financie", icon: "finance", id: "finance" }, { href: "/hra/klub", label: "Klub", icon: "club", id: "club" }] as const).map((item) => (
+      {([{ href: "/hra", label: "Prehľad", icon: "overview", id: "overview" }, { href: "/hra/supiska", label: "Súpiska", icon: "people", id: "squad" }, { href: "/hra/taktika", label: "Taktika", icon: "tactics", id: "tactics" }, { href: "/hra/zapasy", label: "Zápasy", icon: "court", id: "matches" }, { href: "/hra/kalendar", label: "Kalendár", icon: "overview", id: "calendar" }, { href: "/hra/tabulka", label: "Tabuľka", icon: "finance", id: "standings" }, { href: "/hra/financie", label: "Financie", icon: "finance", id: "finance" }, { href: "/hra/klub", label: "Klub", icon: "club", id: "club" }] as const).map((item) => (
         <Link key={item.href} href={item.href} aria-current={active === item.id ? "page" : undefined} className={`flex items-center gap-3 rounded-sm border-l-2 border-transparent px-3 py-4 text-xs font-bold tracking-wide ${active === item.id ? "game-nav-active text-white" : "text-muted hover:bg-panel hover:text-white"}`}>
           <Icon name={item.icon} className="size-4" />{item.label}
         </Link>
@@ -16,7 +16,7 @@ function GameNavigation({ active }: { active: "overview" | "squad" | "tactics" |
   );
 }
 
-export function GameSidebar({ clubName, active = "overview" }: { clubName?: string; active?: "overview" | "squad" | "tactics" | "matches" | "standings" | "finance" | "club" }) {
+export function GameSidebar({ clubName, active = "overview" }: { clubName?: string; active?: "overview" | "squad" | "tactics" | "matches" | "standings" | "finance" | "club" | "calendar" }) {
   const club = clubs.find(item => item.name === clubName);
   return (
     <aside className="border-b border-line bg-[#080e19] p-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0 lg:p-7">
@@ -28,7 +28,7 @@ export function GameSidebar({ clubName, active = "overview" }: { clubName?: stri
       {clubName && <div className="mt-7 hidden border-y border-line py-5 text-center lg:block">{club && <div className="mb-4 flex justify-center"><ClubLogo club={club} variant="grid" decorative /></div>}<p className="text-[9px] font-extrabold tracking-[.2em] text-accent-light">TVOJA ÉRA</p><p className="mt-2 text-sm font-extrabold text-primary">{clubName}</p></div>}
       <div className="hidden lg:block"><GameNavigation active={active} /></div>
       <details className="mt-5 lg:hidden">
-        <summary className="cursor-pointer rounded-sm border border-line bg-surface px-4 py-3 text-xs font-bold text-primary">{active === "finance" ? "Financie" : active === "club" ? "Môj klub" : active === "standings" ? "Ligová tabuľka" : active === "matches" ? "Zápasy a energia" : active === "tactics" ? "Taktika a rotácie" : active === "squad" ? "Súpiska a trh" : "Prehľad klubu"} <span className="float-right text-[10px] font-medium text-muted">Herná navigácia</span></summary>
+        <summary className="cursor-pointer rounded-sm border border-line bg-surface px-4 py-3 text-xs font-bold text-primary">{active === "calendar" ? "Herný kalendár" : active === "finance" ? "Financie" : active === "club" ? "Môj klub" : active === "standings" ? "Ligová tabuľka" : active === "matches" ? "Zápasy a energia" : active === "tactics" ? "Taktika a rotácie" : active === "squad" ? "Súpiska a trh" : "Prehľad klubu"} <span className="float-right text-[10px] font-medium text-muted">Herná navigácia</span></summary>
         <GameNavigation active={active} />
       </details>
       <div className="mt-8 hidden border-t border-line pt-5 lg:mt-auto lg:block">

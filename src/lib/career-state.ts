@@ -9,6 +9,7 @@ import { isTacticsPlan, type TacticsPlan } from "./tactics";
 import { findClub } from "../data/clubs";
 import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
 import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
+import { createCalendar, validCalendar, type GameCalendar } from "./game-calendar";
 import type { OwnedContract, SigningTransaction } from "./players/types";
 
 // Keep the existing key; the envelope version handles the non-destructive migration.
@@ -35,6 +36,7 @@ export type CampaignCareer = {
   economy?: ClubEconomy;
   playerMarket?: PlayerMarketState;
   condition?: CareerCondition;
+  calendar: GameCalendar;
 };
 
 const legacyBalances: Record<string, number> = {
@@ -46,7 +48,7 @@ function emptySquad(base: { clubId: string; season: string; budgetEur: number; s
   return {
     ...base, version: 3, mode: "campaign", careerId, revision: 0,
     initialBudgetEur: base.budgetEur, catalogVersion: PLAYER_CATALOG_VERSION,
-    contracts: [], transactions: [], confirmedMatchday: [],
+    contracts: [], transactions: [], confirmedMatchday: [], calendar: createCalendar(),
   };
 }
 
@@ -107,7 +109,16 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       if (data.condition.kind === "upgrade" && (!lastPurchase || data.condition.updatedAt !== lastPurchase.purchasedAt || data.condition.teamEnergy !== lastPurchase.teamEnergyAfter)) return null;
       if (data.condition.kind === "match" && (!simulation || data.condition.updatedAt !== simulation.energyUpdatedAt || data.condition.teamEnergy !== simulation.teamEnergy)) return null;
     } else if (development) return null;
-    return data as unknown as CampaignCareer;
+    const career = data as unknown as Omit<CampaignCareer, "calendar">;
+    if (data.calendar === undefined) {
+      // Legacy fitness is the last persisted snapshot. Offline elapsed time is intentionally excluded.
+      const energy = career.condition?.teamEnergy ?? career.simulation?.teamEnergy;
+      return { ...career, calendar: createCalendar(simulationResults.length, energy) };
+    }
+    if (!validCalendar(data.calendar, simulationResults.length)) return null;
+    const calendar = data.calendar;
+    if (development?.purchases.some(purchase => purchase.gameDay !== undefined && purchase.gameDay > calendar.day)) return null;
+    return { ...career, calendar };
   } catch { /* Preserve malformed saves for explicit user-approved replacement. */ }
   return null;
 }

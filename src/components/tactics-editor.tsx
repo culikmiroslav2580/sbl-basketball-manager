@@ -8,7 +8,6 @@ import type { CampaignCareer } from "../lib/career-state";
 import { POSITIONS, type Position } from "../lib/players/types";
 import { automaticRotation, recommendStarters, emptyMinutes, emptyTactics, saveTactics, TACTICS_OPTIONS, validateTactics, type TacticsPlan, type TacticsSettings, type RotationPreference } from "../lib/tactics";
 import { energySnapshot } from "../lib/simulation/energy";
-import { useGameTime } from "../lib/use-game-time";
 import { LineupCourt } from "./lineup-court";
 import { CareerScreen } from "./career-screen";
 
@@ -20,8 +19,7 @@ const settingsCopy: Record<keyof TacticsSettings, { label: string; description: 
   intensity: { label: "Intenzita", description: "Vplyv v prípravných zápasoch: obranné úsilie, únava a riziko faulov." },
 };
 function Editor({ career, clubName }: { career: CampaignCareer; clubName: string }) {
-  const now = useGameTime();
-  const energy = energySnapshot(career, now);
+  const energy = energySnapshot(career);
   const [base, setBase] = useState(career);
   const [preference, setPreference] = useState<RotationPreference | "saved">(career.tactics ? "saved" : "balanced");
   const [plan, setPlan] = useState<TacticsPlan>(() => {

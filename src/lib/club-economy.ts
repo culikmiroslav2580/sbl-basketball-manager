@@ -2,7 +2,7 @@ import { CLUB_ECONOMY, type ClubEconomy, type MatchSettlement } from "../data/cl
 import type { CampaignCareer } from "./career-state";
 import { preseasonCompetition } from "./competition/preseason";
 import type { MatchResult } from "./simulation/types";
-import { energySnapshot } from "./simulation/energy";
+import { gameActionTime } from "./game-calendar";
 export function matchSettlement(result:MatchResult):MatchSettlement {
   const resultAwardEUR=result.ownScore>result.opponentScore?CLUB_ECONOMY.winEUR:CLUB_ECONOMY.lossEUR;
   const operatingCostEUR=result.home?CLUB_ECONOMY.homeCostEUR:CLUB_ECONOMY.awayCostEUR;
@@ -26,10 +26,9 @@ export function settleNewMatch(career:CampaignCareer,result:MatchResult) {
   return {economy,budgetEur:career.budgetEur+receipt.netEUR+(economy.placement?.amountEUR??0)};
 }
 /** Explicit one-time placement payment for a career completed before this feature. */
-export function settleCompletedTournament(career:CampaignCareer,now=Date.now()):CampaignCareer {
+export function settleCompletedTournament(career:CampaignCareer):CampaignCareer {
   if(career.economy)throw new Error("Turnaj už má finančné zúčtovanie. Odmena za umiestnenie už bola pripísaná alebo turnaj ešte pokračuje.");
-  if(!Number.isSafeInteger(now)||now<0||now>8640000000000000||energySnapshot(career,now).clockProblem)throw new Error("Čas zariadenia je neplatný alebo sa vrátil späť.");
-  const reward=placement(career,career.simulation?.results??[],now);
+  const reward=placement(career,career.simulation?.results??[],gameActionTime(career));
   const economy:ClubEconomy={version:1,modelVersion:CLUB_ECONOMY.version,startsAtRound:21,settlements:[],placement:reward};
   return {...career,revision:career.revision+1,budgetEur:career.budgetEur+reward.amountEUR,economy};
 }

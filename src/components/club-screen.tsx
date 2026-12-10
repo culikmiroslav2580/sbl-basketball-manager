@@ -4,7 +4,6 @@ import type { CampaignCareer } from "../lib/career-state";
 import { findClub, venueLabel, type Club } from "../data/clubs";
 import { playerCatalog } from "../data/players/catalog";
 import { energySnapshot } from "../lib/simulation/energy";
-import { useGameTime } from "../lib/use-game-time";
 import { ClubPlayerHighlights } from "./club-player-highlights";
 import { ClubLogo } from "./club-logo";
 import { CareerScreen } from "./career-screen";
@@ -12,8 +11,7 @@ import { ClubDepartments } from "./club-facility-screen";
 import { ClubUpgrades } from "./club-upgrades";
 import { Icon } from "./ui";
 function ClubOverview({ career, club }: { career: CampaignCareer; club: Club }) {
-  const now=useGameTime();
-  const energy=energySnapshot(career,now);
+  const energy=energySnapshot(career);
   const results=career.simulation?.results??[];
   const wins=results.filter(result=>result.ownScore>result.opponentScore).length;
   const owned=career.contracts.flatMap(contract=>{const player=playerCatalog.find(p=>p.id===contract.playerId);return player?[player]:[];});

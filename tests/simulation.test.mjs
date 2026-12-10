@@ -10,11 +10,12 @@ const { createCampaign,parseCampaign }=load("../src/lib/career-state.ts");
 const { signPlayer,confirmMatchday }=load("../src/lib/players/campaign-actions.ts");
 const { POSITIONS }=load("../src/lib/players/types.ts");
 const { emptyTactics,emptyMinutes,saveTactics }=load("../src/lib/tactics.ts");
-const { energySnapshot,playerEnergyCost,teamEnergyCost,MATCH_CONFIG }=load("../src/lib/simulation/energy.ts");
+const { energySnapshot,playerEnergyCost,teamEnergyCost }=load("../src/lib/simulation/energy.ts");
 const { matchReadiness,playNextMatch }=load("../src/lib/simulation/campaign.ts");
 const { simulateMatch,MATCH_ENGINE_VERSION }=load("../src/lib/simulation/engine.ts");
 const { simulateMatch:simulateLegacyMatch }=load("../scripts/reference/match-engine-0.2.ts");
 const { ratePlayer }=load("../src/lib/players/ratings.ts");
+const { advanceGameTime }=load("../src/lib/daily-events.ts");
 const { fixtureFor }=load("../src/lib/simulation/fixtures.ts");
 const T0=Date.UTC(2026,10,11,12);
 function fixture() {
@@ -23,9 +24,9 @@ function fixture() {
  for(const p of players)c=signPlayer(c,p,new Date(T0).toISOString());
  c=confirmMatchday(c,players.slice(0,6).map(p=>p.id),playerCatalog);
  const plan=emptyTactics();POSITIONS.forEach((role,i)=>{plan.starters[role]=players[i].id;plan.rotation.push({playerId:players[i].id,minutes:{...emptyMinutes(),[role]:40}});});
- return saveTactics(c,plan,playerCatalog);
+ return advanceGameTime(saveTactics(c,plan,playerCatalog), "event");
 }
-const play=(c,time=T0)=>playNextMatch(c,fixtureFor(c,(c.simulation?.results.length??0)+1)?.fixtureId??"finished",playerCatalog,time);
+const play=c=>playNextMatch(c,fixtureFor(c,(c.simulation?.results.length??0)+1)?.fixtureId??"finished",playerCatalog);
 test("first match is deterministic, coherent, stored once with one settlement and unchanged real stats",()=>{
  const c=fixture(),before=structuredClone(c),catalog=JSON.stringify(playerCatalog);
  const a=play(c),b=play(c);assert.deepEqual(a,b);assert.deepEqual(c,before);
@@ -38,18 +39,18 @@ test("first match is deterministic, coherent, stored once with one settlement an
  assert.equal(JSON.stringify(playerCatalog),catalog);assert.deepEqual(parseCampaign(JSON.stringify(a)),a);
  assert.equal(a.revision,c.revision+1);
 });
-test("same fixture, immediate next game, reload and backward clock cannot bypass rest",()=>{
+test("only today's unplayed match can be played, across reloads and wall-clock changes",()=>{
  const c=fixture(),a=play(c),id=fixtureFor(c,1).fixtureId;
- assert.throws(()=>playNextMatch(a,id,playerCatalog,T0+MATCH_CONFIG.cooldownMs),/už bol odohraný/);
- assert.throws(()=>play(a,T0+1),/odpočíva/);
- const reloaded=parseCampaign(JSON.stringify(a));assert.deepEqual(energySnapshot(reloaded,T0),energySnapshot(a,T0));
- assert.throws(()=>play(reloaded,T0+MATCH_CONFIG.cooldownMs-1));
- assert.ok(energySnapshot(a,T0-1).clockProblem);assert.throws(()=>play(a,T0-1),/Čas zariadenia/);
- assert.throws(()=>play(c,NaN));assert.throws(()=>play(c,Infinity));
+ assert.throws(()=>playNextMatch(a,id,playerCatalog),/už bol odohraný/);
+ assert.throws(()=>play(a),/naplánovaný/);
+ const restored=parseCampaign(JSON.stringify(a));
+ assert.deepEqual(energySnapshot(restored),energySnapshot(a));
+ assert.equal(matchReadiness(restored,playerCatalog,Date.UTC(2035,0,1)).valid,false);
+ assert.ok(matchReadiness(advanceGameTime(restored,"event"),playerCatalog).valid);
 });
 test("minute/stamina/style consumption applies only to active players, with independent team energy",()=>{
  const c=fixture(),a=play(c);const r=a.simulation.results[0];
- assert.ok(a.simulation.teamEnergy<90);
+ assert.ok(a.simulation.teamEnergy<c.calendar.teamEnergy);
  for(const p of r.players)assert.ok(p.energyAfter<p.energyBefore);
  for(const contract of c.contracts.slice(5))assert.equal(a.contracts.find(x=>x.playerId===contract.playerId).fitness,contract.fitness);
  const p=playerCatalog[0],s=c.tactics.settings;
@@ -58,35 +59,44 @@ test("minute/stamina/style consumption applies only to active players, with inde
  assert.ok(playerEnergyCost({...p,attributes:{...p.attributes,stamina:{...p.attributes.stamina,value:99}}},40,s)<playerEnergyCost({...p,attributes:{...p.attributes,stamina:{...p.attributes.stamina,value:1}}},40,s));
  assert.ok(teamEnergyCost({...s,intensity:"high"})>teamEnergyCost({...s,intensity:"conserve"}));
 });
-test("offline recovery is granular, capped, non-mutating and does not backdate a new signing",()=>{
- const a=play(fixture());const snapshot=JSON.stringify(a),base=energySnapshot(a,T0);
- assert.equal(energySnapshot(a,T0+MATCH_CONFIG.recoveryPointMs-1).team,base.team);
- assert.equal(energySnapshot(a,T0+MATCH_CONFIG.recoveryPointMs).team,base.team+1);
- assert.equal(energySnapshot(a,T0+24*60*60*1000).team,99);
- assert.ok(Object.values(energySnapshot(a,T0+24*60*60*1000).players).every(v=>v===99));
+test("daily recovery is capped, pure and does not backdate signings",()=>{
+ const a=play(fixture()), snapshot=JSON.stringify(a), base=energySnapshot(a);
+ assert.deepEqual(energySnapshot(a,Date.UTC(2050,0,1)),base);
+ const next=advanceGameTime(a,"day");
+ assert.equal(energySnapshot(next).team,Math.min(99,base.team+22));
+ for(const [id,value] of Object.entries(base.players))assert.equal(energySnapshot(next).players[id],Math.min(99,value+12));
+ const full=advanceGameTime(a,"event");
+ assert.equal(energySnapshot(full).team,99);
+ assert.ok(Object.values(energySnapshot(full).players).every(v=>v===99));
  assert.equal(JSON.stringify(a),snapshot);
- const time=T0+2*60*60*1000,p=playerCatalog[7],signed=signPlayer(a,p,new Date(time).toISOString());
- assert.equal(energySnapshot(signed,time).players[p.id],p.fitness);
+ const p=playerCatalog[7],signed=signPlayer(full,p);
+ assert.equal(energySnapshot(signed).players[p.id],p.fitness);
 });
-test("team and individual energy gates cannot be bypassed by changing nomination",()=>{
- const a=play(fixture()),b=play(a,T0+MATCH_CONFIG.cooldownMs);
- assert.throws(()=>play(b,T0+2*MATCH_CONFIG.cooldownMs),/Tím potrebuje/);
- const c=fixture();c.contracts[0].fitness=20;
- assert.throws(()=>play(c),/aspoň 35/);
- assert.ok(matchReadiness(c,playerCatalog,T0+75*60*1000).valid);
+test("a fatigued team can complete a mandatory match and its fatigue reduces performance on matched seeds",()=>{
+ let margin=0;
+ for(let i=0;i<50;i++){
+  const fresh={...fixture(),careerId:`fatigue:${i}`};
+  const tired=structuredClone(fresh);tired.calendar.teamEnergy=10;
+  for(const contract of tired.contracts)contract.fitness=15;
+  const a=play(fresh).simulation.results[0], b=play(tired).simulation.results[0];
+  assert.equal(b.teamEnergyBefore,10);assert.ok(b.players.every(row=>row.energyBefore===15 && row.energyAfter>=1));
+  margin+=(a.ownScore-a.opponentScore)-(b.ownScore-b.opponentScore);
+ }
+ assert.ok(margin/50>10);
 });
 test("valid saved tactic, ownership and health are revalidated at play time",()=>{
  const c=fixture();for(const change of [x=>{delete x.tactics;},x=>{x.confirmedMatchday=[];},x=>{x.contracts[0].injuryStatus="injured";},x=>{x.tactics.rotation[0].minutes.PG=39;}]) {const x=structuredClone(c);change(x);assert.throws(()=>play(x));}
 });
 test("all twenty unique fixtures complete only with rest and cannot restart or replay",()=>{
- let c=fixture(),time=T0;
+ let c=fixture();
  for(let i=0;i<20;i++) {
-  while(!matchReadiness(c,playerCatalog,time).valid)time+=MATCH_CONFIG.recoveryPointMs;
-  c=play(c,time);assert.ok(parseCampaign(JSON.stringify(c)));
+  if(i)c=advanceGameTime(c,"event");
+  assert.throws(()=>advanceGameTime(c,"day"),/povinný zápas/);
+  c=play(c);assert.ok(parseCampaign(JSON.stringify(c)));
  }
  assert.equal(c.simulation.results.length,20);assert.equal(new Set(c.simulation.results.map(r=>r.fixtureId)).size,20);
- assert.equal(matchReadiness(c,playerCatalog,time+86400000).fixture,null);
- assert.throws(()=>play(c,time+86400000));
+ assert.equal(matchReadiness(c,playerCatalog).fixture,null);
+ assert.throws(()=>play(c));
 });
 test("tampered duplicate results, score totals, timestamps and energy are rejected",()=>{
  const a=play(fixture());for(const change of [
@@ -115,14 +125,14 @@ test("many deterministic seeds yield valid scores, totals and overtime without r
 });
 
 test("replacing tired players does not reset shared team energy or the match clock",()=>{
- const a=play(fixture()),b=play(a,T0+MATCH_CONFIG.cooldownMs);
+ const a=play(fixture()),b=play(advanceGameTime(a,"event"));
  const ids=b.contracts.slice(2,7).map(c=>c.playerId);
  let changed=confirmMatchday(b,ids,playerCatalog);
  const plan=emptyTactics();POSITIONS.forEach((role,i)=>{plan.starters[role]=ids[i];plan.rotation.push({playerId:ids[i],minutes:{...emptyMinutes(),[role]:40}});});
  changed=saveTactics(changed,plan,playerCatalog);
  assert.deepEqual(changed.simulation,b.simulation);
- assert.equal(energySnapshot(changed,T0+2*MATCH_CONFIG.cooldownMs).team,energySnapshot(b,T0+2*MATCH_CONFIG.cooldownMs).team);
- assert.throws(()=>play(changed,T0+2*MATCH_CONFIG.cooldownMs),/Tím potrebuje/);
+ assert.equal(energySnapshot(changed).team,energySnapshot(b).team);
+ assert.throws(()=>play(changed),/naplánovaný/);
 });
 
 
@@ -142,7 +152,7 @@ test("the calibrated engine loads a genuine 0.2 match and appends a 0.3 result w
  assert.equal(receipt.fixtureId,result.fixtureId);
  const restored=parseCampaign(JSON.stringify(old));
  assert.deepEqual(restored,old);
- const next=play(restored,T0+MATCH_CONFIG.cooldownMs);
+ const next=play(advanceGameTime(restored,"event"));
  assert.deepEqual(next.simulation.results[0],result);
  assert.equal(next.simulation.results[1].engineVersion,MATCH_ENGINE_VERSION);
  assert.equal(MATCH_ENGINE_VERSION,"sbl-match-0.3");

@@ -1,5 +1,7 @@
 Aktuálne vizuálne zostavy a prehrávanie udalostí: [zápasové centrum](match-center.md).
 
+> Táto stránka opisuje staršiu implementáciu. Aktuálne termíny, regeneráciu a kompatibilitu uloženia opisuje [herný kalendár](GAME_CALENDAR.md).
+
 # Prípravná simulácia 0.1 a energia
 
 Aktuálne herné zaradenie domácich hráčov a jednoduchý režim taktiky: [oprava a pravidlá](simple-tactics-and-eligibility.md).

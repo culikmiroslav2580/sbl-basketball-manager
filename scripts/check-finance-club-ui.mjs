@@ -13,13 +13,14 @@ const {signPlayer,confirmMatchday}=load("../src/lib/players/campaign-actions.ts"
 const {financialSummary}=load("../src/lib/players/economy.ts");
 const {gameForeignStatus}=load("../src/lib/players/roster.ts");
 const {emptyTactics,recommendStarters,automaticRotation,saveTactics}=load("../src/lib/tactics.ts");
+const {advanceGameTime}=load("../src/lib/daily-events.ts");
 const {playNextMatch}=load("../src/lib/simulation/campaign.ts");
 const {fixtureFor}=load("../src/lib/simulation/fixtures.ts");
 const {chromium}=await import(pathToFileURL(process.env.SBL_PLAYWRIGHT_MODULE??"/tmp/sbl-browser-qa/node_modules/playwright/index.mjs").href);
 const browser=await chromium.launch({headless:true}),key="sbl-manager:campaign:v2",base="http://localhost:3100",errors=[];
 const players=[...playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").slice(0,6),...playerCatalog.filter(p=>gameForeignStatus(p)==="foreign").slice(0,6)];
 let fixture=createCampaign("levice");for(const p of players)fixture=signPlayer(fixture,p);fixture=confirmMatchday(fixture,players.map(p=>p.id),playerCatalog);
-const plan=emptyTactics();plan.starters=recommendStarters(fixture.confirmedMatchday,playerCatalog,{});plan.rotation=automaticRotation(plan.starters,fixture.confirmedMatchday);fixture=saveTactics(fixture,plan,playerCatalog);fixture=playNextMatch(fixture,fixtureFor(fixture,1).fixtureId,playerCatalog);
+const plan=emptyTactics();plan.starters=recommendStarters(fixture.confirmedMatchday,playerCatalog,{});plan.rotation=automaticRotation(plan.starters,fixture.confirmedMatchday);fixture=saveTactics(fixture,plan,playerCatalog);fixture=playNextMatch(advanceGameTime(fixture,"event"),fixtureFor(fixture,1).fixtureId,playerCatalog);
 const normalize=text=>text.replaceAll(/\s/g,"");
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});page.on("pageerror",e=>errors.push(e.message));

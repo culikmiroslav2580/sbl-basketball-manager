@@ -4,6 +4,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 
 - **Súpiska a trh** zahŕňajú 146 hráčov, 11 kapitánov, podpisy zmlúv, nomináciu, percentilový rating a históriu cien po kolách.
 - **Taktika a zápasy** zahŕňajú päťku na palubovke, lavičku, rotácie, tímovú a hráčsku energiu, simuláciu a prehrávanie uložených zápasových udalostí.
+- **Herný kalendár** zobrazuje mesačný rozpis a sedem dní na dashboarde. Kariéra začína 24. septembra 2026, príprava sa hrá v stredu a sobotu a regenerácia beží pri manuálnom posune herného dňa. [Kalendár a migrácia](GAME_CALENDAR.md).
 - **Financie a tabuľka** zobrazujú zúčtovanie zápasov a odmenu za konečné umiestnenie po dokončení 20-zápasového herného turnaja.
 - **Klub** má šesť centier s piatimi stupňami vylepšení a karty Star Player a Top Prospect.
 

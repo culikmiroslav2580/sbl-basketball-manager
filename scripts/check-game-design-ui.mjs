@@ -13,12 +13,13 @@ const {signPlayer,confirmMatchday}=load("../src/lib/players/campaign-actions.ts"
 const {gameForeignStatus}=load("../src/lib/players/roster.ts");
 const {emptyTactics,recommendStarters,automaticRotation,saveTactics}=load("../src/lib/tactics.ts");
 const {fixtureFor}=load("../src/lib/simulation/fixtures.ts");
+const {advanceGameTime}=load("../src/lib/daily-events.ts");
 const {playNextMatch}=load("../src/lib/simulation/campaign.ts");
 const {chromium}=await import(pathToFileURL(process.env.SBL_PLAYWRIGHT_MODULE??"/tmp/sbl-browser-qa/node_modules/playwright/index.mjs").href);
 const base=process.env.SBL_PREVIEW_URL??"http://localhost:3100",key="sbl-manager:campaign:v2",output="/tmp/sbl-game-design-qa";
 const players=[...playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").slice(0,6),...playerCatalog.filter(p=>gameForeignStatus(p)==="foreign").slice(0,6)];
 let career=createCampaign("prievidza");for(const p of players)career=signPlayer(career,p);career=confirmMatchday(career,players.map(p=>p.id),playerCatalog);
-const plan=emptyTactics();plan.starters=recommendStarters(career.confirmedMatchday,playerCatalog,{});plan.rotation=automaticRotation(plan.starters,career.confirmedMatchday);career=saveTactics(career,plan,playerCatalog);career=playNextMatch(career,fixtureFor(career,1).fixtureId,playerCatalog);
+const plan=emptyTactics();plan.starters=recommendStarters(career.confirmedMatchday,playerCatalog,{});plan.rotation=automaticRotation(plan.starters,career.confirmedMatchday);career=saveTactics(career,plan,playerCatalog);career=playNextMatch(advanceGameTime(career,"event"),fixtureFor(career,1).fixtureId,playerCatalog);
 const browser=await chromium.launch({headless:true});const errors=[];
 try{
  await mkdir(output,{recursive:true});const page=await browser.newPage();page.on("pageerror",e=>errors.push(e.message));

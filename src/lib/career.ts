@@ -63,6 +63,16 @@ export async function saveCareer(id: string, replaceExisting = false) {
   });
 }
 
+function saveBackup(key: string, value: string) {
+  try {
+    if (window.localStorage.getItem(key) !== null) return;
+    window.localStorage.setItem(key, value);
+    if (window.localStorage.getItem(key) !== value) throw new Error("Záloha sa nedá načítať.");
+  } catch {
+    throw new Error("Zálohu kariéry sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska. Pôvodná kariéra zostala zachovaná.");
+  }
+}
+
 /** Re-read under a browser lock, then validate the expected active career/revision. */
 export async function mutateCareer(
   expected: Pick<import("./career-state").CampaignCareer, "careerId" | "revision">,
@@ -77,16 +87,11 @@ export async function mutateCareer(
     if (next.careerId !== current.careerId || next.clubId !== current.clubId || next.initialBudgetEur !== current.initialBudgetEur || next.revision !== current.revision + 1) throw new Error("Neplatná zmena identity alebo verzie kariéry.");
     const serialized = JSON.stringify(next);
     if (!parseCampaign(serialized)) throw new Error("Zmenu kariéry sa nepodarilo overiť.");
-    const backupKey = `sbl-manager:backup:player-system-v1:${current.careerId}`;
-    try {
-      if (window.localStorage.getItem(backupKey) === null) {
-        const backup = raw ?? JSON.stringify(current);
-        window.localStorage.setItem(backupKey, backup);
-        if (window.localStorage.getItem(backupKey) !== backup) throw new Error("Zálohu kariéry sa nepodarilo overiť. Zmena sa neuložila.");
-      }
-    } catch {
-      throw new Error("Zálohu kariéry sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska; pôvodná kariéra zostala zachovaná.");
+    const calendarMigration = raw === null || !Object.hasOwn(JSON.parse(raw), "calendar");
+    if (calendarMigration) {
+      saveBackup(`sbl-manager:backup:game-calendar-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
     }
+    saveBackup(`sbl-manager:backup:player-system-v1:${current.careerId}`, raw ?? JSON.stringify(current));
     window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
     window.dispatchEvent(new Event(CHANGE_EVENT));
   };

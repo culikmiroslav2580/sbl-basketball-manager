@@ -1,9 +1,10 @@
+import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import { ECONOMY_MODEL_VERSION, signingAssessment } from "./economy";
 import { validateMatchday } from "./roster";
 import type { OwnedContract, Player } from "./types";
 
-export function signPlayer(career: CampaignCareer, player: Player, signedAt = new Date().toISOString()): CampaignCareer {
+export function signPlayer(career: CampaignCareer, player: Player, signedAt = gameDate(career.calendar.day)): CampaignCareer {
   const assessment = signingAssessment(career, player);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
   const contract: OwnedContract = {

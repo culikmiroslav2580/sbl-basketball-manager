@@ -10,8 +10,8 @@ const { createCampaign,parseCampaign }=load("../src/lib/career-state.ts");
 const { signPlayer,confirmMatchday }=load("../src/lib/players/campaign-actions.ts");
 const { POSITIONS }=load("../src/lib/players/types.ts");
 const { emptyTactics,emptyMinutes,saveTactics }=load("../src/lib/tactics.ts");
-const { MATCH_CONFIG }=load("../src/lib/simulation/energy.ts");
 const { playNextMatch }=load("../src/lib/simulation/campaign.ts");
+const { advanceGameTime }=load("../src/lib/daily-events.ts");
 const { fixtureFor }=load("../src/lib/simulation/fixtures.ts");
 const T0=Date.UTC(2026,10,11,12);
 function fixture() {
@@ -20,9 +20,9 @@ function fixture() {
  for(const p of players)c=signPlayer(c,p,new Date(T0).toISOString());
  c=confirmMatchday(c,players.slice(0,6).map(p=>p.id),playerCatalog);
  const plan=emptyTactics();POSITIONS.forEach((role,i)=>{plan.starters[role]=players[i].id;plan.rotation.push({playerId:players[i].id,minutes:{...emptyMinutes(),[role]:40}});});
- return saveTactics(c,plan,playerCatalog);
+ return advanceGameTime(saveTactics(c,plan,playerCatalog), "event");
 }
-const play=(c,time=T0)=>playNextMatch(c,fixtureFor(c,(c.simulation?.results.length??0)+1)?.fixtureId??"finished",playerCatalog,time);
+const play=c=>playNextMatch(c,fixtureFor(c,(c.simulation?.results.length??0)+1)?.fixtureId??"finished",playerCatalog);
 
 const {validMatchEvents,eventDescription}=load("../src/lib/simulation/events.ts");
 test("recorded possessions reproduce every score, quarter and scorer without replaying or mutating career",()=>{
@@ -38,5 +38,5 @@ test("old matches without possession data remain valid and are never backfilled"
 test("corrupt replay scores, actors, action kinds, event order and incomplete traces are rejected",()=>{
  const good=play(fixture());
  for(const tamper of [r=>r.events[0].ownScore++,r=>r.events[0].period=2,r=>r.events[0].elapsedSeconds=601,r=>r.events[0].kind="made-up",r=>r.events.find(e=>e.side==="own").playerId="missing",r=>r.events.find(e=>e.side==="opponent").playerId=r.players[0].playerId,r=>r.events.pop(),r=>r.events=[]]){const bad=structuredClone(good);tamper(bad.simulation.results[0]);assert.equal(parseCampaign(JSON.stringify(bad)),null);}
- assert.throws(()=>play(good,T0+MATCH_CONFIG.cooldownMs-1));
+ assert.throws(()=>play(good));
 });

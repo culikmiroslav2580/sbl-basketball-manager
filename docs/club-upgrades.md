@@ -1,5 +1,7 @@
 # Rozvoj klubu – model club-1.0
 
+> Táto stránka opisuje staršiu implementáciu. Aktuálne termíny, regeneráciu a kompatibilitu uloženia opisuje [herný kalendár](GAME_CALENDAR.md).
+
 Šesť kategórií má stupne 0–5. Definície a ceny sú centralizované v src/data/club-upgrades.ts. Cena ďalšieho stupňa L je základ × 1,7^(L−1), zaokrúhlená na 500 €. Energia je základ + 2×(L−1). Každý stupeň sa kupuje samostatne.
 
 | Oblasť | Základ € / energia | Účinok za stupeň |

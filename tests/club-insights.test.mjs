@@ -22,7 +22,7 @@ test("development insights use only owned players and exactly match current and 
  assert.deepEqual(developmentProfiles(createCampaign("inter"),playerCatalog,"academy"),[]);
 });
 test("insights cap at 99, maximum facility level has no phantom next bonus, missing profiles preserve contracts",()=>{
- let c=fixture();for(let i=0;i<5;i++)c=purchaseUpgrade(c,"academy",i,T+i*86400000);
+ let c=fixture();for(let i=0;i<5;i++)c=purchaseUpgrade({...c,calendar:{...c.calendar,teamEnergy:99}},"academy",i);
  const fictional=structuredClone(playerCatalog[0]);fictional.attributes.ballHandling.value=98;fictional.attributes.teamwork.value=99;
  const row=developmentProfiles(c,[fictional],"academy")[0];for(const rating of row.ratings){assert.equal(rating.current,99);assert.equal(rating.next,99);}
  const absent=developmentProfiles(c,[],"academy")[0];assert.equal(absent.id,c.contracts[0].playerId);assert.equal(absent.player,null);assert.deepEqual(absent.ratings,[]);

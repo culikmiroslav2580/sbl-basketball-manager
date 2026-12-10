@@ -42,14 +42,14 @@ export const CLUB_CONTENT: Record<UpgradeId, {
   },
   recovery: {
     slug: "regeneracia", subtitle: "Odpočinok patrí k výhre",
-    introduction: "Vyšší stupeň skracuje obnovu jedného bodu energie. Výhoda platí pre tím aj jednotlivých hráčov, aj keď máš hru zatvorenú.",
+    introduction: "Vyšší stupeň pridáva tímu aj jednotlivým hráčom viac energie pri posune herného dňa.",
     levels: ["Regeneračný kútik", "Regeneračná miestnosť", "Fyzioregenerácia", "Regeneračné centrum", "Komplexné regeneračné zázemie"],
     activities: [
-      {name:"Tímová obnova",description:"Spoločná energia sa obnovuje po celých intervaloch. Maximum zostáva 99 bodov."},
+      {name:"Tímová obnova",description:"Spoločná energia sa obnovuje na začiatku každého ďalšieho herného dňa. Maximum zostáva 99 bodov."},
       {name:"Individuálny odpočinok",description:"Každý vlastný hráč regeneruje podľa uloženého stavu. Nová zmluva neposkytuje spätnú regeneráciu."},
-      {name:"Dlhodobá príprava",description:"Nový interval platí od nákupu. Už uplynutý čas sa neprepočítava rýchlejšou sadzbou."},
+      {name:"Dlhodobá príprava",description:"Nový bonus platí od najbližšieho posunu dňa."},
     ],
-    tips: ["Pri stupni 5 získaš jeden bod každých 200 sekúnd namiesto základných 300 sekúnd.","Povinných 30 minút odpočinku medzi zápasmi zostáva aj pri maximálnom stupni.","Regenerácia nepredstavuje liečenie skutočných športovcov ani automatické odstránenie herného zranenia."],
+    tips: ["Pri stupni 5 získa tím aj každý hráč o 10 bodov denne viac.","Aj pri maximálnom stupni platia termíny zápasov v kalendári.","Regenerácia nepredstavuje liečenie skutočných športovcov ani automatické odstránenie herného zranenia."],
   },
   gym: {
     slug: "posilnovna", subtitle: "Viac síl na záverečnú štvrtinu",

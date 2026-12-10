@@ -45,6 +45,6 @@ try{
  await page.goto("http://localhost:3100/hra/supiska");await page.getByRole("button",{name:"Zápasová nominácia",exact:true}).click();
  await page.getByText("Legionárske miesta: 6 / 6",{exact:true}).waitFor();assert.equal(await page.getByRole("checkbox",{checked:true}).count(),12);
  await page.getByText(/Domáci hráči: 6. Legionári: 6/).waitFor();
- await page.goto("http://localhost:3100/hra/zapasy");assert.equal(await page.getByRole("button",{name:"ODOHRAŤ ZÁPAS",exact:true}).isEnabled(),true);
+ await page.goto("http://localhost:3100/hra/zapasy");await page.getByRole("button",{name:"Do najbližšieho zápasu",exact:true}).click();await page.getByRole("button",{name:"ODOHRAŤ ZÁPAS",exact:true}).and(page.locator("button:enabled")).waitFor();
  assert.deepEqual(errors,[]);console.log("PASS twelve-player mixed nomination, 6 foreign slots, simple automatic tactics with no visible minute fields, swapping, presets, save/reload and 375/768/1440px layouts.");
 }finally{await browser.close();}

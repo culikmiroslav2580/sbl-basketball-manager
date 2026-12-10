@@ -14,7 +14,6 @@ import { EMPTY_FILTERS, searchPlayers, type PlayerFilters } from "../lib/players
 import { ATTRIBUTE_KEYS, POSITIONS } from "../lib/players/types";
 import { attributeLabels, nationalityLabel } from "../lib/players/labels";
 import { energySnapshot } from "../lib/simulation/energy";
-import { useGameTime } from "../lib/use-game-time";
 import { CareerScreen } from "./career-screen";
 import { PlayerMarketCard } from "./player-market-card";
 import { PlayerJersey } from "./player-jersey";
@@ -63,8 +62,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
 }
 
 function Builder({ career, clubName }: { career: CampaignCareer; clubName: string }) {
-  const now = useGameTime();
-  const energy = energySnapshot(career, now);
+  const energy = energySnapshot(career);
   const [view, setView] = useState<"market" | "owned" | "matchday">("market");
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(0);

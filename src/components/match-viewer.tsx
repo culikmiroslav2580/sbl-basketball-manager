@@ -8,7 +8,9 @@ import type { MatchResult } from "../lib/simulation/types";
 import { ClubLogo } from "./club-logo";
 
 const clock=(seconds:number)=>`${Math.floor(seconds/60).toString().padStart(2,"0")}:${(seconds%60).toString().padStart(2,"0")}`;
-export function MatchViewer({result,clubId,autoplay=false,settlement,placement}:{result:MatchResult;clubId:string;autoplay?:boolean;settlement?:MatchSettlement;placement?:PlacementSettlement}) {
+import { gameDateLabel } from "../lib/game-calendar";
+
+export function MatchViewer({result,gameDay,clubId,autoplay=false,settlement,placement}:{result:MatchResult;gameDay:number;clubId:string;autoplay?:boolean;settlement?:MatchSettlement;placement?:PlacementSettlement}) {
   const events=result.events??[];
   const [cursor,setCursor]=useState(()=>autoplay&&events.length?0:events.length);
   const [playing,setPlaying]=useState(()=>autoplay&&events.length>0);
@@ -38,6 +40,6 @@ export function MatchViewer({result,clubId,autoplay=false,settlement,placement}:
     {complete&&<div className="border-t border-line p-5 sm:p-7"><h3 className="text-2xl font-bold uppercase text-white">Štatistiky tvojho tímu</h3><p className="mt-3 text-xs leading-7 text-muted">{result.duration} minút · Energia tímu {result.teamEnergyBefore} → {result.teamEnergyAfter}. Simulované herné štatistiky, nie reálne výsledky športovcov.</p><div className="mt-5 grid gap-3 xl:grid-cols-2">{result.players.map(player=><article key={player.playerId} className="border border-line bg-surface p-4"><h4 className="text-sm font-bold text-primary">{player.fullName}</h4><div className="mt-4 grid grid-cols-4 gap-2">{[[player.points,"BODY"],[player.rebounds,"DOSKOKY"],[player.assists,"ASISTENCIE"],[Number(player.minutes.toFixed(1)),"MINÚTY"]].map(([value,label])=><div key={label}><strong className="score-number text-3xl text-white">{value}</strong><p className="mt-1 text-[8px] text-muted">{label}</p></div>)}</div><p className="mt-4 text-[11px] leading-6 text-muted">2B {player.twoMade}/{player.twoAttempted} · 3B {player.threeMade}/{player.threeAttempted} · TH {player.freeMade}/{player.freeAttempted}<br/>{player.turnovers} strát · {player.steals} ziskov · {player.blocks} blokov · Energia {player.energyBefore} → {player.energyAfter}</p></article>)}</div></div>}
     {complete && <div className="border-t border-line bg-surface p-5" aria-label="Finančné zúčtovanie zápasu"><h3 className="text-xl font-bold uppercase text-white">Zúčtovanie zápasu</h3>{settlement?<><p className="score-number mt-3 text-3xl text-success">+{formatBudget(settlement.netEUR)}</p><p className="mt-3 text-xs leading-7 text-muted">Odmena {formatBudget(settlement.resultAwardEUR)} + účasť {formatBudget(settlement.appearanceEUR)} − náklady {formatBudget(settlement.operatingCostEUR)}. Už pripísané do hotovosti; záznam sa znovu neúčtuje.</p></>:<p className="mt-3 text-xs leading-7 text-muted">Starší zápas bez finančného zúčtovania. Spätne sa nepreúčtuje.</p>}</div>}
     {complete && placement && <p className="border-t border-line bg-brand/10 p-5 text-sm font-bold leading-7 text-primary">Turnaj dokončený · {placement.rank}. miesto · ďalších +{formatBudget(placement.amountEUR)} za konečné umiestnenie už pripísaných.</p>}
-    <p className="border-t border-line px-5 py-4 text-[10px] leading-6 text-muted">{new Intl.DateTimeFormat("sk-SK",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Bratislava"}).format(result.playedAt)} · Model {result.engineVersion} · Katalóg {result.catalogVersion}. Odohraný zápas sa nedá opakovať.</p>
+    <p className="border-t border-line px-5 py-4 text-[10px] leading-6 text-muted">{gameDateLabel(gameDay)} · Model {result.engineVersion} · Katalóg {result.catalogVersion}. Odohraný zápas sa nedá opakovať.</p>
   </section>;
 }

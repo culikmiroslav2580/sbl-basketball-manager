@@ -1,0 +1,44 @@
+import type { CampaignCareer } from "./career-state";
+import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
+import { recoveryRates } from "./simulation/energy";
+
+type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
+
+const dailyEvents: readonly DailyEvent[] = [
+  (career) => {
+    const recovery = recoveryRates(career);
+    return {
+      ...career,
+      calendar: { ...career.calendar, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
+      contracts: career.contracts.map(contract => ({ ...contract, fitness: Math.min(MAX_ENERGY, contract.fitness + recovery.player) })),
+    };
+  },
+];
+
+export function processGameDay(career: CampaignCareer, day: number) {
+  if (!Number.isInteger(day) || day > MAX_GAME_DAY) throw new Error("Neplatný herný dátum.");
+  if (day <= career.calendar.day) return career;
+  if (day !== career.calendar.day + 1) throw new Error("Herné dni musíš spracovať postupne.");
+  const fixture = nextScheduledMatch(career);
+  if (fixture && fixture.day < day) throw new Error("Najprv odohraj povinný zápas.");
+  const processed = dailyEvents.reduce((state, event) => event(state, day), career);
+  return { ...processed, calendar: { ...processed.calendar, day } };
+}
+
+export type AdvanceMode = "day" | "event";
+
+export function advanceGameTime(career: CampaignCareer, mode: AdvanceMode) {
+  const fixture = nextScheduledMatch(career);
+  const end = advanceTarget(career, mode);
+  if (end === null) throw new Error(fixture?.day === career.calendar.day ? "Najprv odohraj povinný zápas." : "Ďalší herný termín nie je dostupný.");
+  let next = career;
+  for (let day = career.calendar.day + 1; day <= end; day++) next = processGameDay(next, day);
+  return { ...next, revision: career.revision + 1 };
+}
+
+export function advanceTarget(career: CampaignCareer, mode: AdvanceMode) {
+  const fixture = nextScheduledMatch(career);
+  const today = career.calendar.day;
+  if (fixture?.day === today || today === MAX_GAME_DAY) return null;
+  return mode === "day" ? today + 1 : fixture?.day ?? null;
+}
