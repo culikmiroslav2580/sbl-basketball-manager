@@ -6,7 +6,7 @@ import { seasonFromRaw, rawFromSeason } from "../../lib/players/season-data";
 import gameEligibility from "./game-eligibility.json";
 import { verifiedSeed } from "./verified-seed";
 import { workingRoster } from "./working-roster";
-import { ratePlayer } from "../../lib/players/ratings";
+import { matchPlayerAttributes } from "../../lib/players/match-attributes";
 import { quotePlayer } from "../../lib/players/economy";
 import type { Player, RawPlayer, Position } from "../../lib/players/types";
 
@@ -57,8 +57,8 @@ const identities = workingRoster.candidates.map((candidate) => {
 });
 const pool=identities.map(player=>({id:player.id,positions:player.positions,birthDate:player.birthDate,current:player.statsSeason,previous:player.statsPreviousSeason}));
 export const playerCatalog:Player[]=identities.map((identity,index)=>{
- const attributes=ratePlayer(identity).attributes;
  const performance=ratePerformance(pool[index],pool);
+ const attributes=matchPlayerAttributes(identity,performance);
  const ratings={attributes,overallRating:performance.overall,potential:performance.potential};
  return {...identity,...ratings,...quotePlayer({...identity,...ratings}),performance,
   statsUnits:"totals" as const,position:identity.positions[0]??null,

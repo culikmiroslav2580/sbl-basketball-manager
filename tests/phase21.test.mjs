@@ -9,6 +9,7 @@ const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { verifiedSeed } = load("../src/data/players/verified-seed.ts");
 const { workingRoster } = load("../src/data/players/working-roster.ts");
 const { ATTRIBUTE_KEYS } = load("../src/lib/players/types.ts");
+const { matchPlayerAttributes } = load("../src/lib/players/match-attributes.ts");
 const { ratePlayer } = load("../src/lib/players/ratings.ts");
 const { quotePlayer, signingAssessment, financialSummary } = load("../src/lib/players/economy.ts");
 const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
@@ -42,13 +43,13 @@ test("146 original identities and eleven captain choices are preserved exactly",
 test("all fourteen attributes are stable bounded game values, independent of names clubs and captaincy", () => {
   assert.equal(ATTRIBUTE_KEYS.length,14);
   for(const p of playerCatalog) {
-    const result = ratePlayer(p);
-    assert.deepEqual(result.attributes,p.attributes);
-    assert.deepEqual(ratePlayer({...p,fullName:"Iné meno",realWorldClubId:"inter",captain:{selected:!p.captain.selected}}),result);
+    const result = matchPlayerAttributes(p,p.performance);
+    assert.deepEqual(result,p.attributes);
+    assert.deepEqual(matchPlayerAttributes({...p,fullName:"Iné meno",realWorldClubId:"inter",captain:{selected:!p.captain.selected}},p.performance),result);
     for(const a of Object.values(p.attributes)) assert.ok(Number.isInteger(a.value) && a.value>=1 && a.value<=99);
     assert.ok(p.overallRating>=1 && p.overallRating<=99);
     assert.deepEqual(quotePlayer(p),quotePlayer(JSON.parse(JSON.stringify(p))));
-    if(!p.statsContext) assert.ok(Object.values(p.attributes).every(a => a.basis === "estimate"));
+    if(!p.statsSeason && !p.statsPreviousSeason) assert.ok(Object.values(p.attributes).every(a => a.basis === "estimate" && a.evidence.length === 0));
   }
 });
 test("captain premiums follow rounded OVR bands exactly once and monthly conversion is explicit", () => {

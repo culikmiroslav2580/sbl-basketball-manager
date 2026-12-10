@@ -1,112 +1,219 @@
 import type { clubBonuses } from "../club-bonuses";
-import type { Player, AttributeKey } from "../players/types";
+import { matchTendencies } from "../players/match-attributes";
 import { stableHash } from "../players/ratings";
+import type { Player, AttributeKey } from "../players/types";
 import type { TacticsSettings } from "../tactics";
-import type { MatchPlayer, MatchPeriod, MatchEvent } from "./types";
 import { playerEnergyCost } from "./energy";
-export const MATCH_ENGINE_VERSION = "sbl-match-0.2";
+import { seededRandom } from "./random";
+import type { MatchEvent, MatchPeriod, MatchPlayer } from "./types";
+
+export const MATCH_ENGINE_VERSION = "sbl-match-0.3";
 type Participant = { player: Player; minutes: number; energy: number };
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-export function seededRandom(seed: string) {
-  let state = stableHash(seed) || 1;
-  return () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4294967296; };
+type Bonuses = ReturnType<typeof clubBonuses> & { home: boolean };
+type Line = ReturnType<typeof boxScore>;
+type Possession = Pick<MatchEvent, "kind" | "points">;
+type Random = () => number;
+type WeightedRow = { row: MatchPlayer; weight: number };
+export type MatchTelemetry = { own: Line; opponent: Line };
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+function finish(kind: Possession["kind"], points: number, row?: MatchPlayer) {
+  return { kind, points, ...(row ? { playerId: row.playerId } : {}) };
 }
-/** Model opponent has no fabricated real player identities, statistics or club-strength bonus. */
-export function simulateMatch(participants: Participant[], settings: TacticsSettings, seed: string, bonuses?: ReturnType<typeof clubBonuses> & { home: boolean }) {
-  if (participants.filter(p => p.minutes > 0).length < 5 || new Set(participants.map(p => p.player.id)).size !== participants.length || participants.reduce((sum, p) => sum + p.minutes, 0) !== 200 || participants.some(p => !Number.isInteger(p.minutes) || p.minutes < 0 || p.minutes > 40 || !Number.isFinite(p.energy) || p.energy < 1 || p.energy > 99)) throw new Error("Neplatná rotácia pre simuláciu.");
-  const random = seededRandom(seed);
-  const rows: MatchPlayer[] = participants.filter(p => p.minutes > 0).map(({ player, minutes, energy }) => ({
-    playerId: player.id, fullName: player.fullName, plannedMinutes: minutes, minutes,
-    points: 0, twoMade: 0, twoAttempted: 0, threeMade: 0, threeAttempted: 0, freeMade: 0, freeAttempted: 0,
-    rebounds: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, energyBefore: energy, energyAfter: energy,
-  }));
-  const byId = new Map(participants.map(p => [p.player.id, p]));
-  const opponent = (attribute: AttributeKey) => 48 + stableHash(`${seed}:ai:${attribute}`) % 13;
-  function own(attribute: AttributeKey, fraction: number) {
-    return rows.reduce((sum, row) => {
-      const p = byId.get(row.playerId)!;
-      const inGameEnergy = Math.max(1, p.energy - playerEnergyCost(p.player, p.minutes, settings, bonuses?.playerEnergyReduction ?? 0) * fraction);
-      return sum + p.minutes / 200 * Math.min(99, p.player.attributes[attribute].value + ((attribute === "passing" || attribute === "basketballIQ") ? bonuses?.coaching ?? 0 : 0) + ((attribute === "ballHandling" || attribute === "teamwork") ? bonuses?.academy ?? 0 : 0)) * (.65 + .35 * inGameEnergy / 99);
-    }, 0);
-  }
-  function pick(attribute?: AttributeKey, exclude?: string) {
-    const candidates = rows.filter(row => row.playerId !== exclude);
-    const weight = (row: MatchPlayer) => row.plannedMinutes * (attribute ? byId.get(row.playerId)!.player.attributes[attribute].value : 1);
-    let value = random() * candidates.reduce((sum, row) => sum + weight(row), 0);
-    for (const row of candidates) { value -= weight(row); if (value < 0) return row; }
-    return candidates[candidates.length - 1];
-  }
+function boxScore() {
+  return { possessions: 0, twoMade: 0, twoAttempted: 0, threeMade: 0, threeAttempted: 0, freeMade: 0, freeAttempted: 0,
+    offRebounds: 0, defRebounds: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0 };
+}
+
+export function simulateMatch(participants: Participant[], settings: TacticsSettings, seed: string,
+  bonuses?: Bonuses, observe?: (box: MatchTelemetry) => void) {
+  if (participants.filter(p => p.minutes > 0).length < 5
+    || new Set(participants.map(p => p.player.id)).size !== participants.length
+    || participants.reduce((sum, p) => sum + p.minutes, 0) !== 200
+    || participants.some(p => !Number.isInteger(p.minutes) || p.minutes < 0 || p.minutes > 40
+      || !Number.isFinite(p.energy) || p.energy < 1 || p.energy > 99)) throw new Error("Neplatná rotácia pre simuláciu.");
+
+  const roster = participants.filter(p => p.minutes > 0).map(({ player, minutes, energy }) => {
+    const row: MatchPlayer = {
+      playerId: player.id, fullName: player.fullName, plannedMinutes: minutes, minutes,
+      points: 0, twoMade: 0, twoAttempted: 0, threeMade: 0, threeAttempted: 0, freeMade: 0, freeAttempted: 0,
+      rebounds: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, energyBefore: energy, energyAfter: energy,
+    };
+    return { player, row, habits: matchTendencies(player), cost: playerEnergyCost(player, minutes, settings, bonuses?.playerEnergyReduction) };
+  });
+  const matchup = seededRandom(`${seed}:matchup`);
+  const opponentStrength = (matchup() + matchup() + matchup() - 1.5) * 8;
+  const opponentAbility = (key: AttributeKey) => 58 + stableHash(`${seed}:opponent:${key}`) % 8 + opponentStrength;
+  const homeBonus = bonuses?.home ? bonuses.homeShootingBonus : 0;
+  const own = boxScore(), opponent = boxScore();
   let ownScore = 0, opponentScore = 0;
-  const periods: MatchPeriod[] = [];
-  const events: MatchEvent[] = [];
-  type Possession = Pick<MatchEvent, "kind" | "points" | "playerId">;
-  function possession(isOwn: boolean, fraction: number): Possession {
-    const attack = (key: AttributeKey) => isOwn ? own(key, fraction) : opponent(key);
-    const defense = (key: AttributeKey) => isOwn ? opponent(key) : own(key, fraction);
-    const fast = isOwn && settings.tempo === "fast";
-    const defenseIntensity = !isOwn && settings.intensity === "high" ? 3 : !isOwn && settings.intensity === "conserve" ? -2 : 0;
-    const row = isOwn ? pick("ballHandling") : null;
-    const turnover = clamp(.14 + (defense("perimeterDefense") + defenseIntensity - attack("ballHandling")) * .002 + (fast ? .02 : 0), .06, .30);
-    if (random() < turnover) { if (row) row.turnovers++; else if (random() < .55) pick("perimeterDefense").steals++; return { points: 0, kind: "turnover", ...(row ? { playerId: row.playerId } : {}) }; }
-    const shooter = isOwn ? pick(settings.offense === "threes" ? "threePointShooting" : "twoPointShooting") : null;
-    if (random() < .13 + (!isOwn && settings.intensity === "high" ? .035 : 0)) {
-      let points = 0;
-      for (let i = 0; i < 2; i++) {
-        if (shooter) shooter.freeAttempted++;
-        const rating = shooter ? byId.get(shooter.playerId)!.player.attributes.freeThrows.value * (.65 + .35 * shooter.energyBefore / 99) : attack("freeThrows");
-        if (random() < clamp(.58 + rating * .003, .50, .92)) { points++; if (shooter) { shooter.freeMade++; shooter.points++; } }
+  const periods: MatchPeriod[] = [], events: MatchEvent[] = [];
+  const intensity = settings.intensity === "high" ? 1 : settings.intensity === "conserve" ? -1 : 0;
+  const style = settings.offense === "threes" ? .105 : settings.offense === "inside" ? -.105 : 0;
+  const zone = settings.defense === "zone";
+
+  const ability = (entry: typeof roster[number], key: AttributeKey, progress: number) => {
+    const bonus = key === "passing" || key === "basketballIQ" ? bonuses?.coaching
+      : key === "ballHandling" || key === "teamwork" ? bonuses?.academy : 0;
+    const energy = Math.max(1, entry.row.energyBefore - progress * entry.cost);
+    return Math.min(99, entry.player.attributes[key].value + (bonus ?? 0)) - (90 - energy) * .19;
+  };
+  const average = (key: AttributeKey, progress: number) =>
+    roster.reduce((total, entry) => total + entry.row.plannedMinutes * ability(entry, key, progress), 0) / 200;
+  const weight = (entry: typeof roster[number], value: number): WeightedRow => ({ row: entry.row, weight: entry.row.plannedMinutes * value });
+  const choose = (random: Random, pool: WeightedRow[], excluded?: MatchPlayer) => {
+    const candidates = excluded ? pool.filter(entry => entry.row !== excluded) : pool;
+    let threshold = random() * candidates.reduce((total, entry) => total + entry.weight, 0);
+    for (const entry of candidates) {
+      threshold -= entry.weight;
+      if (threshold < 0) return entry.row;
+    }
+    return candidates[candidates.length - 1].row;
+  };
+  const byRow = new Map(roster.map(entry => [entry.row, entry]));
+  const pools = {
+    two: roster.map(entry => weight(entry, entry.habits.usage * (1 - entry.habits.threeShare))),
+    three: roster.map(entry => weight(entry, entry.habits.usage * entry.habits.threeShare)),
+    free: roster.map(entry => weight(entry, entry.habits.usage * entry.habits.foulDraw)),
+    handle: roster.map(entry => weight(entry, entry.habits.usage * (.7 + entry.player.attributes.passing.value / 150))),
+    assists: roster.map(entry => weight(entry, (entry.player.attributes.passing.value / 60) ** 2)),
+    offensive: roster.map(entry => weight(entry, (entry.player.attributes.rebounding.value / 60) ** 2 * entry.habits.offShare)),
+    defensive: roster.map(entry => weight(entry, (entry.player.attributes.rebounding.value / 60) ** 2 * (1 - entry.habits.offShare))),
+    steals: roster.map(entry => weight(entry, (entry.player.attributes.perimeterDefense.value / 60) ** 2)),
+    blocks: roster.map(entry => weight(entry, (entry.player.attributes.blocking.value / 60) ** 3)),
+  };
+  const habits = (key: "threeShare" | "foulDraw") => {
+    let volume = 0, total = 0;
+    for (const entry of roster) {
+      const usage = entry.habits.usage * entry.row.plannedMinutes;
+      volume += usage;
+      total += entry.habits[key] * usage;
+    }
+    return total / volume;
+  };
+  const threeShare = habits("threeShare"), foulDraw = habits("foulDraw");
+
+  function possession(isOwn: boolean, progress: number, random: Random) {
+    const attack = isOwn ? own : opponent;
+    const defense = isOwn ? opponent : own;
+    const atk = (key: AttributeKey) => isOwn ? average(key, progress) : opponentAbility(key);
+    const def = (key: AttributeKey) => isOwn ? opponentAbility(key) : average(key, progress);
+    attack.possessions++;
+    const turnoverRate = clamp(.184 + (def("perimeterDefense") - 60) * .0028 - (atk("ballHandling") - 60) * .0036
+      + (!isOwn ? intensity * .022 : settings.tempo === "fast" ? .012 : 0), .075, .29);
+    if (random() < turnoverRate) {
+      const row = isOwn ? choose(random, pools.handle) : undefined;
+      if (row) row.turnovers++;
+      attack.turnovers++;
+      if (random() < .51) {
+        defense.steals++;
+        if (!isOwn) choose(random, pools.steals).steals++;
       }
-      return { points, kind: "freeThrows", ...(shooter ? { playerId: shooter.playerId } : {}) };
+      return finish("turnover", 0, row);
     }
-    const three = random() < (isOwn ? settings.offense === "threes" ? .52 : settings.offense === "inside" ? .20 : .35 : .35);
-    const key = three ? "threePointShooting" : "twoPointShooting";
-    const defender = three ? "perimeterDefense" : "interiorDefense";
-    const zoneEffect = !isOwn && settings.defense === "zone" ? (three ? -.025 : .025) : 0;
-    const chemistry = (attack("passing") + attack("teamwork") + attack("basketballIQ")) / 3;
-    const chance = clamp((three ? .30 : .46) + (attack(key) - 50) * .004 + (chemistry - defense(defender) - defenseIntensity) * .001 + (attack("speed") - defense("speed")) * (fast ? .001 : .0003) - zoneEffect + (isOwn && bonuses?.home ? bonuses.homeShootingBonus : 0), three ? .15 : .28, three ? .52 : .70);
-    if (shooter) { if (three) shooter.threeAttempted++; else shooter.twoAttempted++; }
-    if (random() < chance) {
-      const points = three ? 3 : 2;
-      if (shooter) { shooter.points += points; if (three) shooter.threeMade++; else shooter.twoMade++; if (random() < clamp(.3 + attack("passing") * .005, .3, .8)) pick("passing", shooter.playerId).assists++; }
-      return { points, kind: three ? "three" : "two", ...(shooter ? { playerId: shooter.playerId } : {}) };
+
+    // A possession can continue after its offensive rebound. Playback shows only its final outcome.
+    for (let shot = 0; shot < 5; shot++) {
+      if (random() < clamp(.125 + (isOwn ? (foulDraw - .26) * .29 : intensity * .014), .075, .22)) {
+        const row = isOwn ? choose(random, pools.free) : undefined;
+        const shooter = row ? ability(byRow.get(row)!, "freeThrows", progress) : opponentAbility("freeThrows");
+        const chance = clamp(.746 + (shooter - 60) * .004, .43, .94);
+        const first = Number(random() < chance), last = Number(random() < chance);
+        const points = first + last;
+        attack.freeAttempted += 2;
+        attack.freeMade += points;
+        if (row) { row.freeAttempted += 2; row.freeMade += points; row.points += points; }
+        // Keep the free-throw finish as one replay event, with a defensive rebound on most live misses.
+        if (!last && random() < .83) {
+          defense.defRebounds++;
+          if (!isOwn) choose(random, pools.defensive).rebounds++;
+        }
+        return finish("freeThrows", points, row);
+      }
+      const three = random() < clamp(isOwn ? threeShare + style + .027 : .39 + (zone ? .05 : 0), .15, .65);
+      const skill = three ? "threePointShooting" : "twoPointShooting";
+      const row = isOwn ? choose(random, shot > 0 && !three ? pools.offensive : three ? pools.three : pools.two) : undefined;
+      const shooter = row ? ability(byRow.get(row)!, skill, progress) : opponentAbility(skill);
+      const defenseSkill = def(three ? "perimeterDefense" : "interiorDefense");
+      const creation = .43 * atk("passing") + .23 * atk("teamwork") + .24 * atk("basketballIQ") + .10 * atk("speed");
+      const shape = !isOwn && zone ? (three ? .015 : -.025) : 0;
+      const chance = clamp((three ? .350 : .533) + (shooter - 60) * (three ? .0044 : .0050) +
+        (creation - 60) * .002 - (defenseSkill - 60) * .0035 + (shot > 0 && !three ? .024 : 0)
+        + (isOwn ? homeBonus : shape - intensity * .01), three ? .14 : .25, three ? .59 : .80);
+
+      if (three) { attack.threeAttempted++; if (row) row.threeAttempted++; }
+      else { attack.twoAttempted++; if (row) row.twoAttempted++; }
+      if (random() < chance) {
+        if (three) { attack.threeMade++; if (row) row.threeMade++; }
+        else { attack.twoMade++; if (row) row.twoMade++; }
+        const points = three ? 3 : 2;
+        if (row) row.points += points;
+        if (random() < clamp((shot === 0 ? .55 : .32) + (atk("passing") - 60) * .006 + (three ? .06 : 0), .2, .8)) {
+          attack.assists++;
+          if (row) choose(random, pools.assists, row).assists++;
+        }
+        return finish(three ? "three" : shot ? "putback" : "two", points, row);
+      }
+      if (!three && random() < clamp(.151 + (def("blocking") - 60) * .004, .035, .30)) {
+        defense.blocks++;
+        if (!isOwn) choose(random, pools.blocks).blocks++;
+      }
+      // A small share of misses goes out of play without an individual rebound.
+      const rebound = random();
+      const offChance = clamp(.325 + (atk("rebounding") - def("rebounding")) * .0045, .10, .45);
+      if (rebound < offChance && shot < 4) {
+        attack.offRebounds++;
+        if (isOwn) choose(random, pools.offensive).rebounds++;
+        continue;
+      }
+      if (rebound >= offChance && rebound < .99) {
+        defense.defRebounds++;
+        if (!isOwn) choose(random, pools.defensive).rebounds++;
+      }
+      return finish("miss", 0, row);
     }
-    if (!isOwn && random() < clamp(own("blocking", fraction) / 600, .02, .20)) pick("blocking").blocks++;
-    if (random() < clamp(.22 + (attack("rebounding") - defense("rebounding")) * .002, .10, .40)) {
-      if (isOwn) pick("rebounding").rebounds++;
-      // One put-back per possession; no unbounded possession loops.
-      const putback = isOwn ? pick("twoPointShooting") : null;
-      if (putback) putback.twoAttempted++;
-      if (random() < chance) { if (putback) { putback.twoMade++; putback.points += 2; } return { points: 2, kind: "putback", ...(putback ? { playerId: putback.playerId } : {}) }; }
-    }
-    if (!isOwn) pick("rebounding").rebounds++;
-    return { points: 0, kind: "miss", ...(shooter ? { playerId: shooter.playerId } : {}) };
+    throw new Error("Neuzavreté držanie lopty.");
   }
-  const pace = settings.tempo === "fast" ? 78 : settings.tempo === "slow" ? 62 : 70;
-  function period(index: number, overtime: boolean) {
-    const count = Math.round((pace + 70) / 2 / (overtime ? 8 : 4)) + Math.floor(random() * 3) - 1;
+
+  const clock = seededRandom(`${seed}:clock`);
+  const gamePace = 77 + (settings.tempo === "fast" ? 7 : settings.tempo === "slow" ? -7 : 0)
+    + (clock() + clock() + clock() - 1.5) * 11;
+  function period(index: number) {
+    const overtime = index >= 4;
+    const turns = Math.round(gamePace / (overtime ? 8 : 4) + (clock() - .5) * 3);
     const beforeOwn = ownScore, beforeOpponent = opponentScore;
-    for (let i = 0; i < count; i++) {
-      const fraction = overtime ? 1 : (index + i / count) / 4;
+    for (let i = 0; i < turns; i++) {
+      const progress = overtime ? 1 : (index + i / turns) / 4;
       for (const isOwn of [true, false]) {
-        const action = possession(isOwn, fraction);
-        if (isOwn) ownScore += action.points; else opponentScore += action.points;
-        events.push({ ...action, period: index, elapsedSeconds: Math.round((i * 2 + (isOwn ? 1 : 2)) / (count * 2) * (overtime ? 300 : 600)), side: isOwn ? "own" : "opponent", ownScore, opponentScore });
+        const side = isOwn ? "own" : "opponent";
+        // Keep separate random streams per possession for paired lineup comparisons.
+        const action = possession(isOwn, progress, seededRandom(`${seed}:${index}:${i}:${side}`));
+        if (isOwn) ownScore += action.points;
+        else opponentScore += action.points;
+        events.push({ ...action, side, period: index,
+          elapsedSeconds: Math.round((i * 2 + (isOwn ? 1 : 2)) / (turns * 2) * (overtime ? 300 : 600)), ownScore, opponentScore });
       }
     }
     periods.push({ label: overtime ? `P${index - 3}` : `${index + 1}. štvrtina`, own: ownScore - beforeOwn, opponent: opponentScore - beforeOpponent });
   }
-  for (let q = 0; q < 4; q++) period(q, false);
-  for (let extra = 0; ownScore === opponentScore && extra < 8; extra++) period(4 + extra, true);
-  // Bounded numerical safeguard for eight consecutive tied overtimes: one deciding free throw.
+  for (let q = 0; q < 4; q++) period(q);
+  for (let extra = 0; ownScore === opponentScore && extra < 8; extra++) period(extra + 4);
   if (ownScore === opponentScore) {
-    const last = periods[periods.length - 1];
-    if (random() < .5) { const row = pick("freeThrows"); row.freeAttempted++; row.freeMade++; row.points++; last.own++; ownScore++; events.push({kind:"decider",points:1,playerId:row.playerId,period:periods.length-1,elapsedSeconds:300,side:"own",ownScore,opponentScore}); }
-    else { last.opponent++; opponentScore++; events.push({kind:"decider",points:1,period:periods.length-1,elapsedSeconds:300,side:"opponent",ownScore,opponentScore}); }
+    const last = periods[periods.length - 1], isOwn = clock() < .5;
+    const row = isOwn ? choose(clock, pools.free) : undefined;
+    const attack = isOwn ? own : opponent;
+    attack.freeAttempted++; attack.freeMade++;
+    if (row) { row.freeAttempted++; row.freeMade++; row.points++; ownScore++; last.own++; }
+    else { opponentScore++; last.opponent++; }
+    events.push({ ...finish("decider", 1, row), side: isOwn ? "own" : "opponent",
+      period: periods.length - 1, elapsedSeconds: 300, ownScore, opponentScore });
   }
   const duration = 40 + (periods.length - 4) * 5;
-  for (const row of rows) {
+  const players = roster.map(({ player, row }) => {
     row.minutes = row.plannedMinutes * duration / 40;
-    row.energyAfter = Math.max(1, row.energyBefore - playerEnergyCost(byId.get(row.playerId)!.player, row.minutes, settings, bonuses?.playerEnergyReduction ?? 0));
-  }
-  return { ownScore, opponentScore, periods, events, players: rows, duration };
+    row.energyAfter = Math.max(1, row.energyBefore - playerEnergyCost(player, row.minutes, settings, bonuses?.playerEnergyReduction));
+    return row;
+  });
+  observe?.({ own, opponent });
+  return { ownScore, opponentScore, duration, periods, events, players };
 }

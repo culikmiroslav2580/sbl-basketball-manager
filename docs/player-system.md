@@ -27,7 +27,7 @@ Body, asistencie, doskoky a jednotlivé obranné metriky kombinujú 60 % percent
 
 Váhy: body 25 %, TS 15 %, asistencie 12 %, doskoky 12 %, obrana 10 %, konzistentnosť 10 %, minutáž/dostupnosť 8 %, straty 8 %. Každá zložka sa stabilizuje `w = minutes / (minutes + 300)` voči minuloročnému percentilu alebo 50. OVR = clamp(round(40 + 0,59 × S), 40, 99). Úplne chýbajúce dáta preto dávajú neutrálne **predbežné OVR 70**, nie tvrdenie o skutočnej kvalite.
 
-Confidence vychádza z váženého pokrytia metrík a vzorky do 300 minút. Menej než 5 zápasov, 100 minút alebo confidence pod 50 znamená provisional. V profile sú aktuálne, minuloročné a stabilizované percentily, ich váhy a vysvetlenia. Pôvodných 14 herných atribútov pre simuláciu sa zachováva; samostatný nový OVR už používa výkonnostný percentilový model.
+Confidence vychádza z váženého pokrytia metrík a vzorky do 300 minút. Menej než 5 zápasov, 100 minút alebo confidence pod 50 znamená provisional. V profile sú aktuálne, minuloročné a stabilizované percentily, ich váhy a vysvetlenia. OVR používa výkonnostný percentilový model. Fáza 3.4 prepočítala 14 atribútov pre zápasový engine zo zdrojovaných vstupov a označených herných odhadov. Formuly a validáciu opisuje [správa o kalibrácii](MATCH_ENGINE_CALIBRATION.md).
 
 ## Ceny, mzdy a kalendár
 

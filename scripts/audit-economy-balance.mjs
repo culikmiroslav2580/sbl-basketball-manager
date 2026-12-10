@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 // Use the same TypeScript loader as the domain tests. No browser or storage access.
@@ -10,7 +11,9 @@ load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModul
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } },
 ).outputText, filename);
 
-const { playerCatalog, PLAYER_CATALOG_VERSION } = load("../src/data/players/catalog.ts");
+const { playerCatalog: currentCatalog, PLAYER_CATALOG_VERSION } = load("../src/data/players/catalog.ts");
+const { ratePlayer } = load("../src/lib/players/ratings.ts");
+const playerCatalog = currentCatalog.map(player => ({ ...player, attributes: ratePlayer(player).attributes }));
 const { clubs } = load("../src/data/clubs.ts");
 const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
 const { settleNewMatch } = load("../src/lib/club-economy.ts");
@@ -19,7 +22,7 @@ const { financialSummary, signingAssessment } = load("../src/lib/players/economy
 const { bandQuote, monthlyFromWeekly, PLAYER_PRICE_CONFIG } = load("../src/lib/players/pricing.ts");
 const { gameForeignStatus, MATCHDAY_RULES } = load("../src/lib/players/roster.ts");
 const { automaticRotation, emptyTactics, recommendStarters, validateTactics } = load("../src/lib/tactics.ts");
-const { MATCH_ENGINE_VERSION, seededRandom, simulateMatch } = load("../src/lib/simulation/engine.ts");
+const { MATCH_ENGINE_VERSION, seededRandom, simulateMatch } = load("./reference/match-engine-0.2.ts");
 const { fixtureFor } = load("../src/lib/simulation/fixtures.ts");
 
 const seedCount = 320;
@@ -38,7 +41,7 @@ const attributes = [
 ];
 // Simple diagnostic proxy. The game itself runs the actual possession engine below.
 const engineProxy = (player) => mean(attributes.map((key) => player.attributes[key].value));
-const strategies = {
+export const strategies = {
   star: (player, noise) => player.overallRating + noise * 12,
   balanced: (player, noise) => player.overallRating - commitment(player) / 5500 + noise * 9,
   cheap: (player, noise) => -commitment(player) / 1000 + noise * 8,
@@ -123,7 +126,7 @@ function signRoster(base, players, catalog) {
   return { career, finance };
 }
 
-function buildRoster(base, ranking, catalog, cheapest) {
+export function buildRoster(base, ranking, catalog, cheapest) {
   const preferred = preferredRoster(ranking);
   const preferredResult = signRoster(base, preferred, catalog);
   if (preferredResult.career) return { ...preferredResult, players: preferred, preferred: true };
@@ -288,46 +291,48 @@ function tournamentBracket(wins, clubId) {
   };
 }
 
-const dataset = playerCatalog;
-assert.equal(dataset.length, 146);
-assert.equal(clubs.length, 11);
-const pricedPlayers = dataset.map((player) => ({
-  id: player.id, name: player.fullName, club: player.realWorldClubId,
-  fees: player.marketValueEUR, wages: player.monthlyWageEUR * player.contractMonths,
-  total: commitment(player), proxy: engineProxy(player), ovr: player.overallRating,
-  provisional: player.performance.provisional, captain: !!player.captain?.selected,
-}));
-const runs = multipliers.map((multiplier) => run(multiplier));
-const budgetScenarios = [675000, 700000, 800000].map((budget) => run(0.25, budget));
-const prices = {
-  fees: quantiles(dataset.map((player) => player.marketValueEUR)),
-  weekly: quantiles(dataset.map((player) => player.weeklyWage)),
-  monthly: quantiles(dataset.map((player) => player.monthlyWageEUR)),
-  ovr: quantiles(dataset.map((player) => player.overallRating)),
-};
-const output = {
-  catalogVersion: PLAYER_CATALOG_VERSION, engineVersion: MATCH_ENGINE_VERSION, seedPrefix, seedCount,
-  prices, histogram: Object.fromEntries(Array.from({ length: prices.ovr[100] - prices.ovr[0] + 1 }, (_, index) => {
-    const ovr = prices.ovr[0] + index;
-    return [ovr, pricedPlayers.filter((player) => player.ovr === ovr).length];
-  })),
-  provisional: pricedPlayers.filter((player) => player.provisional).length,
-  missingStats: dataset.filter((player) => !player.statsSeason).length,
-  ovrProxyCorrelation: correlation(pricedPlayers.map((p) => p.ovr), pricedPlayers.map((p) => p.proxy)),
-  clubs: clubs.map((club) => {
-    const players = dataset.filter((player) => player.realWorldClubId === club.id);
-    return {
-      id: club.id, name: club.name, count: players.length, domestic: players.filter((player) => !slot(player)).length,
-      ovr: mean(players.map((player) => player.overallRating)),
-      fees: mean(players.map((player) => player.marketValueEUR)),
-      weekly: mean(players.map((player) => player.weeklyWage)),
-      provisional: players.filter((player) => player.performance.provisional).length,
-    };
-  }),
-  players: pricedPlayers,
-  runs, budgetScenarios,
-  tournament: clubs.map((club) => ({
-    clubId: club.id, scenarios: [0, 10, 20].map((wins) => tournamentBracket(wins, club.id)),
-  })),
-};
-console.log(JSON.stringify(output, null, 2));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dataset = playerCatalog;
+  assert.equal(dataset.length, 146);
+  assert.equal(clubs.length, 11);
+  const pricedPlayers = dataset.map((player) => ({
+    id: player.id, name: player.fullName, club: player.realWorldClubId,
+    fees: player.marketValueEUR, wages: player.monthlyWageEUR * player.contractMonths,
+    total: commitment(player), proxy: engineProxy(player), ovr: player.overallRating,
+    provisional: player.performance.provisional, captain: !!player.captain?.selected,
+  }));
+  const runs = multipliers.map((multiplier) => run(multiplier));
+  const budgetScenarios = [675000, 700000, 800000].map((budget) => run(0.25, budget));
+  const prices = {
+    fees: quantiles(dataset.map((player) => player.marketValueEUR)),
+    weekly: quantiles(dataset.map((player) => player.weeklyWage)),
+    monthly: quantiles(dataset.map((player) => player.monthlyWageEUR)),
+    ovr: quantiles(dataset.map((player) => player.overallRating)),
+  };
+  const output = {
+    catalogVersion: PLAYER_CATALOG_VERSION, engineVersion: MATCH_ENGINE_VERSION, seedPrefix, seedCount,
+    prices, histogram: Object.fromEntries(Array.from({ length: prices.ovr[100] - prices.ovr[0] + 1 }, (_, index) => {
+      const ovr = prices.ovr[0] + index;
+      return [ovr, pricedPlayers.filter((player) => player.ovr === ovr).length];
+    })),
+    provisional: pricedPlayers.filter((player) => player.provisional).length,
+    missingStats: dataset.filter((player) => !player.statsSeason).length,
+    ovrProxyCorrelation: correlation(pricedPlayers.map((p) => p.ovr), pricedPlayers.map((p) => p.proxy)),
+    clubs: clubs.map((club) => {
+      const players = dataset.filter((player) => player.realWorldClubId === club.id);
+      return {
+        id: club.id, name: club.name, count: players.length, domestic: players.filter((player) => !slot(player)).length,
+        ovr: mean(players.map((player) => player.overallRating)),
+        fees: mean(players.map((player) => player.marketValueEUR)),
+        weekly: mean(players.map((player) => player.weeklyWage)),
+        provisional: players.filter((player) => player.performance.provisional).length,
+      };
+    }),
+    players: pricedPlayers,
+    runs, budgetScenarios,
+    tournament: clubs.map((club) => ({
+      clubId: club.id, scenarios: [0, 10, 20].map((wins) => tournamentBracket(wins, club.id)),
+    })),
+  };
+  console.log(JSON.stringify(output, null, 2));
+}

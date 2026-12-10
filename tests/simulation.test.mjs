@@ -12,7 +12,9 @@ const { POSITIONS }=load("../src/lib/players/types.ts");
 const { emptyTactics,emptyMinutes,saveTactics }=load("../src/lib/tactics.ts");
 const { energySnapshot,playerEnergyCost,teamEnergyCost,MATCH_CONFIG }=load("../src/lib/simulation/energy.ts");
 const { matchReadiness,playNextMatch }=load("../src/lib/simulation/campaign.ts");
-const { simulateMatch }=load("../src/lib/simulation/engine.ts");
+const { simulateMatch,MATCH_ENGINE_VERSION }=load("../src/lib/simulation/engine.ts");
+const { simulateMatch:simulateLegacyMatch }=load("../scripts/reference/match-engine-0.2.ts");
+const { ratePlayer }=load("../src/lib/players/ratings.ts");
 const { fixtureFor }=load("../src/lib/simulation/fixtures.ts");
 const T0=Date.UTC(2026,10,11,12);
 function fixture() {
@@ -121,4 +123,50 @@ test("replacing tired players does not reset shared team energy or the match clo
  assert.deepEqual(changed.simulation,b.simulation);
  assert.equal(energySnapshot(changed,T0+2*MATCH_CONFIG.cooldownMs).team,energySnapshot(b,T0+2*MATCH_CONFIG.cooldownMs).team);
  assert.throws(()=>play(changed,T0+2*MATCH_CONFIG.cooldownMs),/Tím potrebuje/);
+});
+
+
+test("the calibrated engine loads a genuine 0.2 match and appends a 0.3 result without repricing a contract",()=>{
+ const c=fixture(), first=play(c);
+ const participants=c.tactics.rotation.map(row=>{
+   const player=playerCatalog.find(p=>p.id===row.playerId);
+   return {player:{...player,attributes:ratePlayer(player).attributes},minutes:40,energy:90};
+ });
+ const oldMatch=simulateLegacyMatch(participants,c.tactics.settings,"archived-match");
+ const result={...first.simulation.results[0],...oldMatch,engineVersion:"sbl-match-0.2"};
+ const receipt=first.economy.settlements[0];
+ const {settleNewMatch}=load("../src/lib/club-economy.ts");
+ const settlement=settleNewMatch(c,result);
+ const old={...first,...settlement,simulation:{...first.simulation,results:[result]},
+   contracts:first.contracts.map(contract=>({...contract,fitness:oldMatch.players.find(p=>p.playerId===contract.playerId)?.energyAfter??contract.fitness}))};
+ assert.equal(receipt.fixtureId,result.fixtureId);
+ const restored=parseCampaign(JSON.stringify(old));
+ assert.deepEqual(restored,old);
+ const next=play(restored,T0+MATCH_CONFIG.cooldownMs);
+ assert.deepEqual(next.simulation.results[0],result);
+ assert.equal(next.simulation.results[1].engineVersion,MATCH_ENGINE_VERSION);
+ assert.equal(MATCH_ENGINE_VERSION,"sbl-match-0.3");
+ const agreed=career=>career.contracts.map(({playerId,signingFeeEUR,monthlyWageEUR,weeklyWageEUR,contractMonths})=>
+   ({playerId,signingFeeEUR,monthlyWageEUR,weeklyWageEUR,contractMonths}));
+ assert.deepEqual(agreed(old),agreed(next));
+ assert.deepEqual(parseCampaign(JSON.stringify(next)),next);
+});
+
+test("both sides have coherent calibrated telemetry and each rebound follows a miss",()=>{
+ const c=fixture(), participants=c.tactics.rotation.map(row=>({
+   player:playerCatalog.find(p=>p.id===row.playerId),minutes:40,energy:90,
+ }));
+ let telemetry;
+ const r=simulateMatch(participants,c.tactics.settings,"calibration:box",undefined,stats=>{telemetry=stats;});
+ for(const [side,score] of [["own",r.ownScore],["opponent",r.opponentScore]]){
+   const line=telemetry[side], opposing=telemetry[side==="own"?"opponent":"own"];
+   assert.equal(line.twoMade*2+line.threeMade*3+line.freeMade,score);
+   assert.ok(line.assists<=line.twoMade+line.threeMade);
+   assert.ok(line.steals<=opposing.turnovers);
+   assert.ok(line.offRebounds+opposing.defRebounds<=
+     line.twoAttempted-line.twoMade+line.threeAttempted-line.threeMade+line.freeAttempted-line.freeMade);
+   assert.equal(line.possessions,r.events.filter(event=>event.side===side&&event.kind!=="decider").length);
+ }
+ assert.equal(telemetry.own.offRebounds+telemetry.own.defRebounds,r.players.reduce((n,p)=>n+p.rebounds,0));
+ assert.ok(r.events.filter(event=>event.side==="opponent").every(event=>!("playerId" in event)));
 });

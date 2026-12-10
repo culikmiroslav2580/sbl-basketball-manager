@@ -10,3 +10,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Potenciál je v dostupnej snímke neurčený. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
 
 Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizácii vznikne záloha pôvodného uloženia. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a modelových súperov.
+
+## Zápasový engine 0.3
+
+Nové zápasy používajú atribúty odvodené zo zdrojovaných hráčskych zápisov a odhady označené podľa dostupnosti dát. Simulátor zohľadňuje konkrétneho strelca, rotáciu, kondíciu, taktiku a pokračovanie držania po útočnom doskoku. Staré zápasy zostávajú čitateľné v pôvodnej verzii a podpísané zmluvy zachovávajú dohodnuté ceny. Výsledky párových simulácií, porovnanie so SBA a otvorené odchýlky sú v [správe o kalibrácii](MATCH_ENGINE_CALIBRATION.md).
