@@ -1,3 +1,4 @@
+import { allContracts } from "../players/contract-history";
 import { validAdministrative } from "../simulation/fixture-result";
 import { WELLBEING } from "../../data/player-wellbeing";
 import type { CampaignCareer } from "../career-state";
@@ -67,7 +68,7 @@ export function validPostseason(career: CampaignCareer) {
 }
 
 function validBoxScores(career: CampaignCareer, entries: readonly {fixture: {id:string;homeId:string;awayId:string}; game: LeagueGame}[]) {
-  const rosters = new Map([career, ...career.world!.clubs].map(club => [club.clubId, new Set(club.contracts.map(c => c.playerId))]));
+  const rosters = new Map([career, ...career.world!.clubs].map(club => [club.clubId, new Set(allContracts(club).map(c => c.playerId))]));
   for (const {fixture,game} of entries) {
     if (!game || game.id !== fixture.id || !int(game.homeScore, 0, 5000) || !int(game.awayScore, 0, 5000)
       || game.homeScore === game.awayScore || (game.wellbeingVersion !== undefined && game.wellbeingVersion !== WELLBEING.version)) return false;

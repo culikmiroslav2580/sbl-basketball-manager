@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { load } from "./audit-league-season.mjs";
 
+const { initializeTransfers } = load("../src/lib/players/transfers.ts");
 const { initializeCommercial } = load("../src/lib/commercial.ts");
 const { initializeAccounting } = load("../src/lib/payroll.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
@@ -100,7 +101,7 @@ export async function checkProductionStorageUI(browser, base, career) {
       const prior = await time.getAttribute("datetime");
       const button = page.getByRole("button", { name: "Pokračovať o deň", exact: true });
       await button.click();
-      const day = advanceGameTime(initializeCommercial(initializeAccounting(career)), "day");
+      const day = advanceGameTime(initializeTransfers(initializeCommercial(initializeAccounting(career))), "day");
       await page.waitForFunction(old => {
         const displayed = document.querySelector('[aria-label="Herný čas"] time');
         return displayed && displayed.getAttribute("datetime") !== old;

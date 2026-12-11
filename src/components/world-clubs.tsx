@@ -7,7 +7,8 @@ import type { CampaignCareer } from "../lib/career-state";
 import { MANAGERS } from "../lib/ai-manager";
 import { upgradeLevel } from "../lib/club-bonuses";
 import { financialSummary } from "../lib/players/economy";
-import { currentProfile } from "../lib/players/instances";
+import { currentProfile, instanceId } from "../lib/players/instances";
+import { allContracts } from "../lib/players/contract-history";
 import { preseasonCompetition } from "../lib/competition/preseason";
 import { leagueScores } from "../lib/competition/league-state";
 import { playerStatistics } from "../lib/competition/statistics";
@@ -28,7 +29,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
   const preparation = preseasonCompetition(career.clubId, career.season, career.simulation?.results ?? [], career.world?.games).games;
   const teamGames = [...preparation, ...leagueScores(career).map(game => ({ ...game, source: "league" as const }))]
     .filter(game => game.homeId === selected || game.awayId === selected);
-  const statistics = new Map(playerStatistics(career, "all").filter(row => row.clubId === selected).map(row => [row.playerId, row]));
+  const statistics = new Map(playerStatistics(career, "all").filter(row => row.clubId === selected).map(row => [row.id, row]));
   const roles = Object.entries(team.tactics?.starters ?? {});
   const settings = team.tactics?.settings;
   const labels = (key: keyof TacticsPlan["settings"]) => TACTICS_OPTIONS[key].find(option => option.value === settings?.[key])?.label;
@@ -52,7 +53,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
     <ul className="mt-4 divide-y divide-line">
       {roster.map(({ contract, player }) => {
         const role = roles.find(([, id]) => id === player.id)?.[0];
-        const totals = statistics.get(player.id);
+        const totals = statistics.get(contract.instance?.id ?? instanceId(career.careerId, selected, player.id));
         return <li key={player.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs">
           <span className="font-bold text-primary">{player.fullName}</span>
           <span className="text-muted">{role ? `Základ · ${role}` : team.confirmedMatchday.includes(player.id) ? "Lavička" : "Mimo nominácie"} · OVR {player.overallRating} · energia {contract.fitness}{totals && ` · ${totals.games} záp. · ${totals.points} bodov`}</span>
@@ -61,7 +62,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
     </ul>
     <div className="mt-5 grid gap-4 md:grid-cols-2">
       <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-bold text-primary">História nákupov</summary>
-        <ul className="mt-3 space-y-2 text-xs text-muted">{team.transactions.map(t => <li key={t.playerId}>{team.contracts.find(c => c.playerId === t.playerId)?.fullName} · {formatBudget(t.amountEUR)} · {t.date.slice(0, 10)}</li>)}</ul>
+        <ul className="mt-3 space-y-2 text-xs text-muted">{team.transactions.map(t => <li key={`${t.playerId}:${t.date}`}>{allContracts(team).find(c => c.playerId === t.playerId && t.date === c.signedAt)?.fullName} · {formatBudget(t.amountEUR)} · {t.date.slice(0, 10)}</li>)}</ul>
       </details>
       <details className="border border-line p-3"><summary className="cursor-pointer text-sm font-bold text-primary">Infraštruktúra a výsledky</summary>
         <ul className="mt-3 space-y-1 text-xs text-muted">{CLUB_UPGRADES.map(u => <li key={u.id}>{u.name} · stupeň {upgradeLevel(team.development, u.id)}</li>)}</ul>

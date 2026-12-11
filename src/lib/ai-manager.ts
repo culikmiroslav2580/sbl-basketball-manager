@@ -25,7 +25,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial"> & {
+  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -91,7 +91,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
       const ranking = count < 5 ? first : bench;
       const need = ROSTER_SIZE - count - 1;
       const chosen = ranking.find(p => {
-        if (pool.has(p.id) || foreign(p) > slots || !signingAssessment(team, p).allowed) return false;
+        if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
         let remaining = slots - foreign(p), cost = total(p), wages = p.monthlyWageEUR, found = 0;
         for (const candidate of cheapest) {
           if (found === need) break;
@@ -99,7 +99,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
           remaining -= foreign(candidate); cost += total(candidate); wages += candidate.monthlyWageEUR; found++;
         }
         const buffer = team.manager.archetype === "budget" ? 210000 : 0;
-        return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.monthlyPayrollEUR <= room.monthlyWageCapacityEUR;
+        return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.budgetedMonthlyPayrollEUR <= room.monthlyWageCapacityEUR;
       });
       if (!chosen) break;
       const { calendar: discarded, ...signed } = signPlayer({ ...team, calendar }, chosen);

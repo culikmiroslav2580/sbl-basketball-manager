@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
@@ -7,6 +8,7 @@ import { financialLedgers, ledgerCategories, type LedgerCategory } from "../lib/
 import { gameDate, gameDateLabel } from "../lib/game-calendar";
 import { initializeAccounting } from "../lib/payroll";
 import { ECONOMY_CONFIG, financialSummary } from "../lib/players/economy";
+import { playerValuation } from "../lib/players/valuation";
 import { CareerScreen } from "./career-screen";
 import { ClubEconomyPanel } from "./club-economy-panel";
 
@@ -71,6 +73,13 @@ function Accounts({ career, club }: { career: CampaignCareer; club: string }) {
             <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="text-foreground">{formatBudget(Number(amount))}</dd></div>)}
         </dl>
       </li>)}</ul>
+    </section>
+    <section className="game-panel mt-6 p-4 sm:p-6">
+      <h2 className="text-xl font-bold text-white">Prestupová bilancia</h2>
+      <p className="mt-2 text-sm text-muted">Hodnota aktívnej súpisky {formatBudget(career.contracts.reduce((sum, row) => sum + playerValuation(career, row, career.calendar.day).market, 0))}</p>
+      <p className="mt-2 text-sm text-muted">Zaúčtované prestupy {formatBudget(book.entries.filter(row => ["playerSale", "transferFee", "severance", "extensionFee"].includes(row.category))
+        .reduce((sum, row) => sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0))}</p>
+      <Link href="/hra/prestupy" className="mt-3 inline-block text-sm text-primary underline">Prestupy a kontrakty</Link>
     </section>
     <ClubEconomyPanel career={career} />
     <section className="game-panel mt-6 p-4 sm:p-6">

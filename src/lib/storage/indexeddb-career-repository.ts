@@ -410,7 +410,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
-  async createBackup(careerId: string, expectedRevision: number, checkpoint?: "league" | "postseason" | "payroll" | "commercial"): Promise<CareerBackup> {
+  async createBackup(careerId: string, expectedRevision: number, checkpoint?: "league" | "postseason" | "payroll" | "commercial" | "transfers"): Promise<CareerBackup> {
     checkRevision(expectedRevision);
     const snapshot = await this.read(careerId);
     if (!snapshot) throw new CareerStorageError("not-found");

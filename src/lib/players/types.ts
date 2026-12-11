@@ -1,3 +1,4 @@
+import type { ContractMarket, Extension } from "./contract-history";
 import type { PlayerInstance } from "./instances";
 import type { PerformanceRating, SeasonStats } from "./performance-types";
 export const POSITIONS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -73,6 +74,9 @@ export type Player = RawPlayer & {
 };
 export type OwnedContract = {
   instance?: PlayerInstance;
+  generation?: number;
+  market?: ContractMarket;
+  extensions?: Extension[];
   playerId: string;
   fullName: string;
   signedAt: string;

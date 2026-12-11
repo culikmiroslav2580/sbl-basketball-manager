@@ -67,3 +67,7 @@ Používateľ a všetky AI kluby zúčtovávajú výplaty podľa virtuálneho ka
 ## Fáza 6.0.2 · Sponzori, fanúšikovia a predaj
 
 Komerčný manažment na `/hra/komercia` spravuje fiktívnych sponzorov, vstupné, hernú návštevnosť, predaj a marketing. Účtovanie je spoločné pre používateľa a AI a nadväzuje na existujúce mzdy a súťažné doklady. [Sponzori](SPONSORSHIP_SYSTEM.md) · [Komerčná ekonomika](COMMERCIAL_ECONOMY.md) · [Audit](COMMERCIAL_BALANCE_REPORT.md)
+
+## Fáza 6.0.3 · Prestupy, kontrakty a hodnota hráčov
+
+Prestupová kancelária na `/hra/prestupy` spravuje ponuky fiktívneho externého trhu, odchody a mzdové rokovania. Kluby vlastnia nezávislé inštancie. Pri predaji sa pôvodný kontrakt archivuje s progresom a štatistikami. Pri opätovnom podpise sa vytvorí nová generácia. Financie zobrazujú realizovanú prestupovú bilanciu a hodnotu aktívnej súpisky. [Prestupy](TRANSFER_SYSTEM.md) · [Kontrakty](CONTRACT_MANAGEMENT.md) · [Oceňovanie](PLAYER_VALUATION.md) · [Audit](TRANSFER_BALANCE_REPORT.md)

@@ -1,3 +1,4 @@
+import { runTransferDay } from "./players/transfers";
 import { runCommercialDay } from "./commercial";
 import { payClub } from "./payroll";
 import type { CampaignCareer } from "./career-state";
@@ -15,6 +16,7 @@ type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 const dailyEvents: readonly DailyEvent[] = [
   (career, day) => payClub(career, day),
   runCommercialDay,
+  runTransferDay,
   (career, day) => {
     const playing = matchClubs(career, day);
     const recovery = recoveryRates(career, playing.has(career.clubId));

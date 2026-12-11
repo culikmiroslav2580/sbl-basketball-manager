@@ -1,8 +1,9 @@
+import { instanceOnDay } from "../players/contract-history";
 import { playerCatalog } from "../../data/players/catalog";
 import { prepareAI, type OpponentScout } from "../ai-manager";
 import type { CampaignCareer } from "../career-state";
 import { matchNet, settleAI } from "../game-world";
-import { currentProfile, instanceId } from "../players/instances";
+import { currentProfile } from "../players/instances";
 import { applyMatchDevelopment } from "../players/training";
 import type { Player } from "../players/types";
 import { emptyTactics } from "../tactics";
@@ -135,7 +136,7 @@ export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game
   const rows = (items: LeagueGame["home"], clubId: string) => items.map(item => {
     const [playerId, plannedMinutes, points, assists, rebounds, steals, blocks, turnovers,
       twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter] = item;
-    return { playerId, instanceId: instanceId(career.careerId, clubId, playerId),
+    return { playerId, instanceId: instanceOnDay(career, clubId, playerId, fixture.day),
       fullName: playerCatalog.find(player => player.id === playerId)?.fullName ?? playerId,
       plannedMinutes, minutes: plannedMinutes * game.duration / 40,
       points, assists, rebounds, steals, blocks, turnovers, twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter };

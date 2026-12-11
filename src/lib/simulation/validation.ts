@@ -1,6 +1,6 @@
 import { validAdministrative } from "./fixture-result";
 import { WELLBEING } from "../../data/player-wellbeing";
-import { instanceId } from "../players/instances";
+import { instanceOnDay } from "../players/contract-history";
 import { validMatchEvents } from "./events";
 import type { MatchResult } from "./types";
 import { TACTICS_OPTIONS } from "../tactics";
@@ -12,7 +12,7 @@ const integer = (value: unknown, min = 0, max = 5000): value is number => typeof
 const time = (value: unknown): value is number => integer(value, 0, 8640000000000000);
 const energy = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 99;
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
-function validBox(rows: unknown, score: number, duration: number, careerId: string | undefined, club: string) {
+function validBox(rows: unknown, score: number, duration: number, expected: (id: string) => string | undefined) {
   if (!Array.isArray(rows) || rows.length < 5 || rows.length > 12) return false;
   const ids = new Set<string>();
     let points = 0, plannedMinutes = 0;
@@ -22,12 +22,12 @@ function validBox(rows: unknown, score: number, duration: number, careerId: stri
       const keys = ["points", "twoMade", "twoAttempted", "threeMade", "threeAttempted", "freeMade", "freeAttempted", "rebounds", "assists", "turnovers", "steals", "blocks"];
       if (!keys.every(key => integer(row[key]))) return false;
       if (Number(row.twoMade) > Number(row.twoAttempted) || Number(row.threeMade) > Number(row.threeAttempted) || Number(row.freeMade) > Number(row.freeAttempted) || row.points !== Number(row.twoMade) * 2 + Number(row.threeMade) * 3 + Number(row.freeMade)) return false;
-      if (row.instanceId !== undefined && (!careerId || row.instanceId !== instanceId(careerId, club, row.playerId))) return false;
+      if (row.instanceId !== undefined && row.instanceId !== expected(row.playerId)) return false;
       ids.add(row.playerId); points += Number(row.points); plannedMinutes += row.plannedMinutes;
     }
   return points === score && plannedMinutes === 200;
 }
-export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "clubId" | "season"> & { careerId?: string }): value is SimulationState {
+export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "clubId" | "season"> & Partial<Pick<CampaignCareer, "careerId" | "calendar" | "world" | "contracts" | "departed">>): value is SimulationState {
   if (!object(value) || value.version !== 1 || !time(value.energyUpdatedAt) || !time(value.nextMatchAt) || !integer(value.teamEnergy, 0, 99) || !Array.isArray(value.results) || !value.results.length || value.results.length > 20) return false;
   let previousAvailable = 0;
   for (let index = 0; index < value.results.length; index++) {
@@ -56,9 +56,12 @@ export function isSimulationState(value: unknown, career: Pick<CampaignCareer, "
       own += period.own; opponent += period.opponent;
     }
     if (own !== result.ownScore || opponent !== result.opponentScore) return false;
-    if (!validBox(result.players, own, Number(result.duration), career.careerId, career.clubId)) return false;
+    const matchDay = career.calendar?.matchDays?.[index] ?? Math.floor(Number(result.playedAt) / 86_400_000);
+    const identity = (club: string, playerId: string) => career.careerId
+      ? instanceOnDay({ ...career, careerId: career.careerId }, club, playerId, matchDay) : undefined;
+    if (!validBox(result.players, own, Number(result.duration), id => identity(career.clubId, id))) return false;
     if (result.opponentPlayers !== undefined) {
-      if (!validBox(result.opponentPlayers, opponent, Number(result.duration), career.careerId, fixture.opponentClubId)
+      if (!validBox(result.opponentPlayers, opponent, Number(result.duration), id => identity(fixture.opponentClubId, id))
         || !object(result.opponentSettings)) return false;
       const opponentSettings = result.opponentSettings;
       if (!Object.entries(TACTICS_OPTIONS).every(([key, options]) => options.some(option => option.value === opponentSettings[key]))) return false;

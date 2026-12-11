@@ -1,3 +1,5 @@
+import { allContracts } from "../players/contract-history";
+import { transferEntries } from "../players/transfers";
 import { commercialCompetition } from "../commercial-fixtures";
 import { commercialEntries } from "../commercial-state";
 import { postseasonView } from "../competition/postseason";
@@ -41,7 +43,7 @@ export function upgradeSchema(db: IDBDatabase, oldVersion: number) {
 export function projectCareer(career: CampaignCareer): Record<ProjectionStore, object[]> {
   const scope = { careerId: career.careerId, seasonId: career.season };
   const teams = [career, ...(career.world?.clubs ?? [])];
-  const playerInstances = teams.flatMap(team => team.contracts.flatMap(({ instance, playerId }) =>
+  const playerInstances = teams.flatMap(team => allContracts(team).flatMap(({ instance, playerId }) =>
     instance ? [{ ...scope, instanceId: instance.id, clubId: team.clubId, playerId }] : []));
   const postseason = postseasonView(career);
   const matchArchives = [
@@ -52,11 +54,12 @@ export function projectCareer(career: CampaignCareer): Record<ProjectionStore, o
   ];
   type FinancialIndex = typeof scope & { clubId?: string; fixtureId?: string; recordId: string; kind: string };
   const financialRecords: FinancialIndex[] = teams.flatMap(team => [
+    ...transferEntries(team).map(entry => ({ ...scope, clubId: team.clubId, recordId: JSON.stringify([team.clubId, entry.category, entry.source]), kind: entry.category })),
     ...(team.payroll?.payments ?? []).flatMap(([day, players, staff]) => ([
       ["player-wages", players], ["staff-wages", staff],
     ] as const).flatMap(([kind, amount]) => amount ? [{ ...scope, clubId: team.clubId,
       recordId: `${team.clubId}:${kind}:${day}`, kind }] : [])),
-    ...team.contracts.map(({ playerId }) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:player:${playerId}`, kind: "player-signing" })),
+    ...allContracts(team).map(({ playerId, generation }) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:player:${playerId}${generation ? `:${generation}` : ""}`, kind: "player-signing" })),
     ...(team.staff?.hires ?? []).map(([coachId]) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:coach:${coachId}`, kind: "coach-signing" })),
     ...(team.development?.purchases ?? []).map(({ upgradeId, level }) =>
       ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:upgrade:${upgradeId}:${level}`, kind: "upgrade" })),

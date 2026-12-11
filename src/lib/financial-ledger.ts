@@ -1,3 +1,5 @@
+import { allContracts } from "./players/contract-history";
+import { transferEntries } from "./players/transfers";
 import { commercialCompetition } from "./commercial-fixtures";
 import { commercialEntries } from "./commercial-state";
 import { CLUB_ECONOMY } from "../data/club-economy";
@@ -14,7 +16,7 @@ export const ledgerCategories = {
   playerWages: "Mzdy hráčov", staffWages: "Mzdy personálu",
   upgrade: "Klubové vylepšenia", matchIncome: "Zápasové príjmy",
   matchCost: "Zápasové náklady", competitionPrize: "Súťažné odmeny",
-  sponsorGuarantee: "Garantované sponzorské príjmy", sponsorBonus: "Sponzorské bonusy", marketing: "Marketingové náklady", tickets: "Vstupenky", merchandise: "Merchandising", playerSale: "Predaj hráča",
+  sponsorGuarantee: "Garantované sponzorské príjmy", sponsorBonus: "Sponzorské bonusy", marketing: "Marketingové náklady", tickets: "Vstupenky", merchandise: "Merchandising", playerSale: "Predaj hráča", transferFee: "Prestupové náklady", severance: "Odstupné", extensionFee: "Predĺženie kontraktu",
 } as const;
 
 export type LedgerCategory = keyof typeof ledgerCategories;
@@ -44,12 +46,14 @@ export function financialLedgers(career: CampaignCareer) {
   }
   for (const team of teams) {
     const { clubId } = team;
-    for (const row of team.contracts) {
+    for (const row of allContracts(team)) {
       const signed = contractualDay(row.signedAt);
-      const day = signed !== undefined && signed <= career.calendar.day && !team.payroll?.assumedPlayers?.includes(row.playerId)
-        ? signed : GAME_START_DAY;
-      add(clubId, day, "playerSigning", row.signingFeeEUR, row.playerId, "expense", `Podpis hráča · ${row.fullName}`);
+      const assumedDate = !row.generation && team.payroll?.assumedPlayers?.includes(row.playerId);
+      const day = signed !== undefined && signed <= career.calendar.day && !assumedDate ? signed : GAME_START_DAY;
+      add(clubId, day, "playerSigning", row.signingFeeEUR, row.generation ? `${row.playerId}:${row.generation}` : row.playerId, "expense", `Podpis hráča · ${row.fullName}`);
     }
+    for (const row of transferEntries(team)) add(clubId, row.day, row.category, Math.abs(row.amount), row.source,
+      row.amount > 0 ? "income" : "expense", row.description);
     for (const [id, fee, , , day] of team.staff?.hires ?? []) add(clubId, day, "staffSigning", fee, id);
     for (const row of team.development?.purchases ?? []) add(clubId, row.gameDay ?? GAME_START_DAY, "upgrade",
       row.costEUR, `${row.upgradeId}:${row.level}`);

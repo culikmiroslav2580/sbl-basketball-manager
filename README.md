@@ -209,3 +209,7 @@ Financie na `/hra/financie` zobrazujú skutočné virtuálne výplaty, zostávaj
 ## Komerčný manažment
 
 Na `/hra/komercia` nastavíš vstupné, podpíšeš fiktívnych sponzorov a sleduješ herných fanúšikov, domáce tržby, merchandising aj náklady na marketing. Položky sa zobrazujú v spoločnej účtovnej knihe. [Komerčná ekonomika](docs/COMMERCIAL_ECONOMY.md) · [Kalibrácia](docs/COMMERCIAL_BALANCE_REPORT.md)
+
+## Prestupy a hráčske kontrakty
+
+Na `/hra/prestupy` môžeš ponúknuť hráčsku inštanciu externému trhu, rokovať o novej mzde alebo potvrdiť ukončenie. Profil zobrazuje vývoj hodnoty, zostávajúci kontrakt a prípadný odchod. Financie obsahujú prestupovú bilanciu. [Prestupy](docs/TRANSFER_SYSTEM.md) · [Kontrakty](docs/CONTRACT_MANAGEMENT.md) · [Oceňovanie](docs/PLAYER_VALUATION.md) · [Audit](docs/TRANSFER_BALANCE_REPORT.md)

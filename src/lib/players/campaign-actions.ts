@@ -6,13 +6,15 @@ import { automaticRotation, emptyTactics, recommendStarters, saveTactics } from 
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision">;
+type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   const assessment = signingAssessment(career, player);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
+  const generation = career.departed?.filter(row => row.contract.playerId === player.id).length;
   const contract: OwnedContract = {
-    instance: createInstance(career.careerId, career.clubId, player),
+    instance: createInstance(career.careerId, career.clubId, player, generation),
+    ...(generation ? { generation } : {}),
     playerId: player.id, fullName: player.fullName, signedAt,
     signingFeeEUR: assessment.feeEUR, monthlyWageEUR: player.monthlyWageEUR,
     ...(player.weeklyWage !== undefined ? {weeklyWageEUR:player.weeklyWage} : {}),

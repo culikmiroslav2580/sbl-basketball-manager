@@ -28,8 +28,9 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   if (!next) errors.push(career.league ? "V tomto kole nemáš naplánovaný zápas." : "Prípravná séria je dokončená. Odohrané zápasy sa nedajú opakovať.");
   if (next && next.day !== career.calendar.day) errors.push(`Zápas je naplánovaný na ${gameDateLabel(next.day)}. Pokračuj v kalendári.`);
   const validation = career.tactics ? validateTactics(career.tactics, career, catalog) : null;
-  const injuryDefault = career.contracts.some(unavailable)
-    && cannotField(career.contracts, catalog) && !cannotField(career.contracts, catalog, true);
+  const injuryDefault = cannotField(career.contracts, catalog)
+    && ((career.contracts.some(unavailable) && !cannotField(career.contracts, catalog, true))
+      || (career.departed?.some(row => row.reason === "expired") ?? false));
   if (!injuryDefault) {
     if (!validation) errors.push("Najprv ulož platnú taktiku a rotácie.");
     else errors.push(...validation.errors);

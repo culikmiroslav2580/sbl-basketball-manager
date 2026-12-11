@@ -1,3 +1,4 @@
+import { allContracts, type Departure } from "./players/contract-history";
 import type { CampaignCareer } from "./career-state";
 import type { CoachingStaff } from "./coaching-staff-state";
 import { isGameDay } from "./game-calendar";
@@ -6,8 +7,8 @@ import type { OwnedContract } from "./players/types";
 const dayMs = 86_400_000;
 type Payment = [day: number, players: number, staff: number];
 export type Payroll = { version: 1; startDay: number; through: number; openingCashEUR: number; assumedPlayers?: string[]; payments: Payment[] };
-type PayrollClub = { budgetEur: number; contracts: OwnedContract[]; staff?: CoachingStaff; payroll?: Payroll };
-type Term = { start: number; months: number; rate: number };
+type PayrollClub = { budgetEur: number; contracts: OwnedContract[]; departed?: Departure[]; staff?: CoachingStaff; payroll?: Payroll };
+type Term = { start: number; months: number; rate: number; cutoff?: number; agreedDay?: number };
 type Due = { day: number; amount: number };
 
 function dateAt(day: number) { return new Date(day * dayMs); }
@@ -26,19 +27,47 @@ export function contractualDay(value: string) {
     ? day : undefined;
 }
 
+type Dates = { payroll?: Payroll; transferStartDay?: number };
+export function playerTerms(club: Dates, row: OwnedContract, fallback: number): Term[] {
+  const assumed = !row.generation && club.payroll?.assumedPlayers?.includes(row.playerId);
+  const start = assumed ? fallback : contractualDay(row.signedAt) ?? fallback;
+  const result: Term[] = [{ start, months: row.contractMonths, rate: row.monthlyWageEUR }];
+  for (const extension of row.extensions ?? []) {
+    const previous = result.at(-1)!;
+    result.push({ start: monthDay(previous.start, previous.months, true), months: extension.months, rate: extension.wage, agreedDay: extension.day });
+  }
+  return result;
+}
+
+export function contractEnd(club: Dates, row: OwnedContract, day: number) {
+  const term = playerTerms(club, row, club.payroll?.startDay ?? club.transferStartDay ?? day).at(-1)!;
+  return monthDay(term.start, term.months, true);
+}
+
+export function currentWage(club: Dates, row: OwnedContract, day: number) {
+  return playerTerms(club, row, club.payroll?.startDay ?? club.transferStartDay ?? day)
+    .findLast(term => term.start <= day)?.rate ?? row.monthlyWageEUR;
+}
+
+export function contractBudgetWage(club: Dates, row: OwnedContract, day: number) {
+  return Math.max(0, ...playerTerms(club, row, club.payroll?.startDay ?? club.transferStartDay ?? day)
+    .filter(term => monthDay(term.start, term.months, true) > day).map(term => term.rate));
+}
+
 function terms(club: PayrollClub, startDay: number): [Term[], Term[]] {
-  return [club.contracts.map(row => ({ start: club.payroll?.assumedPlayers?.includes(row.playerId) ? startDay : contractualDay(row.signedAt) ?? startDay, months: row.contractMonths, rate: row.monthlyWageEUR })),
+  return [[...club.contracts.flatMap(row => playerTerms(club, row, startDay)), ...(club.departed ?? []).flatMap(row =>
+    playerTerms(club, row.contract, startDay).map(term => ({ ...term, cutoff: row.day })))],
     (club.staff?.hires ?? []).map(([, , rate, months, start]) => ({ start, months, rate }))];
 }
 
-export function wageSchedule({ start, months, rate }: Term, startDay: number): Due[] {
+export function wageSchedule({ start, months, rate, cutoff }: Term, startDay: number): Due[] {
   const schedule: Due[] = [];
-  const expires = monthDay(start, months, true);
+  const expires = Math.min(monthDay(start, months, true), cutoff ?? Infinity);
   for (let month = 0; month < months; month++) {
     const from = monthDay(start, month, true), end = monthDay(start, month + 1, true);
-    for (let left = Math.max(from, startDay); left < end;) {
+    for (let left = Math.max(from, startDay); left < Math.min(end, expires);) {
       const nextMonth = monthDay(left, 1, false);
-      const right = Math.min(end, nextMonth);
+      const right = Math.min(end, nextMonth, expires);
       const accrued = (day: number) => Math.round(rate * (day - from) / (end - from));
       const amount = accrued(right) - accrued(left);
       // A contractual anniversary within a month accrues wages. Only the final
@@ -54,7 +83,7 @@ export function wageSchedule({ start, months, rate }: Term, startDay: number): D
 const scheduleCache = new Map<string, Due[]>();
 function schedules(groups: [Term[], Term[]], startDay: number) {
   return groups.map(group => group.flatMap(term => {
-    const key = `${term.start}:${term.months}:${term.rate}:${startDay}`;
+    const key = `${term.start}:${term.months}:${term.rate}:${term.cutoff ?? ""}:${startDay}`;
     let schedule = scheduleCache.get(key);
     if (!schedule) {
       schedule = wageSchedule(term, startDay);
@@ -74,7 +103,7 @@ export function payrollSummary(club: PayrollClub, through = club.payroll?.throug
   const due = classified.map(rows => rows.reduce((sum, row) => sum + (row.day <= through ? row.amount : 0), 0));
   const remaining = classified.map((rows, index) => rows.reduce((sum, row) => sum + row.amount, 0) - paid[index]);
   const active = obligations.map(group => group.reduce((sum, term) =>
-    sum + (term.start <= through && through < monthDay(term.start, term.months, true) ? term.rate : 0), 0));
+    sum + (term.start <= through && through < Math.min(monthDay(term.start, term.months, true), term.cutoff ?? Infinity) ? term.rate : 0), 0));
   const next = Math.min(...classified.flatMap(rows => rows.flatMap(row => row.day > through ? [row.day] : [])));
   const nextAmount = classified.flat().reduce((sum, row) => sum + (row.day === next ? row.amount : 0), 0);
   return { paid, remaining, arrears: due.map((amount, index) => amount - paid[index]), active, nextAmount, nextDay: Number.isFinite(next) ? next : null };
@@ -119,9 +148,9 @@ export function validPayroll(club: PayrollClub, day: number, startDay?: number) 
     || !money(book.openingCashEUR) || !Array.isArray(book.payments) || book.payments.length > day - book.startDay) return false;
   const assumed = book.assumedPlayers;
   if (assumed !== undefined && (!Array.isArray(assumed) || new Set(assumed).size !== assumed.length
-    || assumed.some(id => !club.contracts.some(row => row.playerId === id && (contractualDay(row.signedAt) ?? 0) > book.startDay)))) return false;
+    || assumed.some(id => !allContracts(club).some(row => !row.generation && row.playerId === id && (contractualDay(row.signedAt) ?? 0) > book.startDay)))) return false;
   const obligations = terms(club, book.startDay);
-  if (obligations.some(group => group.some(term => term.start > day || !Number.isSafeInteger(term.rate * Math.max(term.months, 31))))) return false;
+  if (obligations.some(group => group.some(term => (term.agreedDay ?? term.start) > day || !Number.isSafeInteger(term.rate * Math.max(term.months, 31))))) return false;
   const ordered = schedules(obligations, book.startDay).map(rows => rows.sort((a, b) => a.day - b.day));
   let last = book.startDay;
   const allowed = [0, 0], paid = [0, 0], cursor = [0, 0];

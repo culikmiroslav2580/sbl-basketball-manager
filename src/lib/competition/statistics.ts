@@ -1,5 +1,5 @@
 import type { CampaignCareer } from "../career-state";
-import { instanceId } from "../players/instances";
+import { instanceOnDay } from "../players/contract-history";
 import { preseasonSchedule } from "./preseason";
 import { postseasonView } from "./postseason";
 import { leagueFixtures } from "./league-rules";
@@ -12,9 +12,9 @@ export function playerStatistics(career: CampaignCareer, filter: CompetitionFilt
       made: 0, attempts: 0, doubleDouble: 0, shootingGames: 0 };
   }
   const byInstance = new Map<string, ReturnType<typeof blank>>();
-  function add(clubId: string, rows: LeagueLine[], duration: number, full = true) {
+  function add(clubId: string, rows: LeagueLine[], duration: number, day: number, full = true) {
     for (const [id, min, points, assists, rebounds, steals, blocks, turnovers, two, twoA, three, threeA] of rows) {
-      const key = instanceId(career.careerId, clubId, id);
+      const key = instanceOnDay(career, clubId, id, day);
       const row = byInstance.get(key) ?? blank(clubId, id);
       row.games++; row.minutes += full ? min * duration / 40 : min;
       row.points += points; row.assists += assists; row.rebounds += rebounds; row.steals += steals;
@@ -26,29 +26,29 @@ export function playerStatistics(career: CampaignCareer, filter: CompetitionFilt
   }
   if (filter === "all" || filter === "preseason") {
     for (const game of career.simulation?.results ?? []) {
-      add(career.clubId, game.players.map(line), game.duration);
-      if (game.opponentPlayers) add(game.opponentClubId, game.opponentPlayers.map(line), game.duration);
+      add(career.clubId, game.players.map(line), game.duration, career.calendar.matchDays[game.round - 1]);
+      if (game.opponentPlayers) add(game.opponentClubId, game.opponentPlayers.map(line), game.duration, career.calendar.matchDays[game.round - 1]);
     }
     const fixtures = new Map(preseasonSchedule(career.clubId, career.season).map(f => [f.id, f]));
     for (const game of career.world?.games ?? []) {
       const fixture = fixtures.get(game.id)!;
       const compact = (rows: typeof game.homePlayers) => rows.map(row => [...row,0,0,0,0,0,0,0,0] as LeagueLine);
-      add(fixture.homeId, compact(game.homePlayers), game.duration, false);
-      add(fixture.awayId, compact(game.awayPlayers), game.duration, false);
+      add(fixture.homeId, compact(game.homePlayers), game.duration, career.calendar.matchDays[fixture.stage - 1], false);
+      add(fixture.awayId, compact(game.awayPlayers), game.duration, career.calendar.matchDays[fixture.stage - 1], false);
     }
   }
   if ((filter === "all" || filter === "league") && career.league) {
     const fixtures = leagueFixtures(career.season, career.league.startDay, career.league.finalSeeds);
     career.league.games.forEach((game, i) => {
-      add(fixtures[i].homeId, game.home, game.duration);
-      add(fixtures[i].awayId, game.away, game.duration);
+      add(fixtures[i].homeId, game.home, game.duration, fixtures[i].day);
+      add(fixtures[i].awayId, game.away, game.duration, fixtures[i].day);
     });
   }
   if (filter === "all" || filter === "play-in" || filter === "playoffs") {
     for (const {fixture,game} of postseasonView(career)?.played ?? []) {
       if (filter !== "all" && (fixture.stage === "play-in") !== (filter === "play-in")) continue;
-      add(fixture.homeId,game.home,game.duration);
-      add(fixture.awayId,game.away,game.duration);
+      add(fixture.homeId,game.home,game.duration,fixture.day);
+      add(fixture.awayId,game.away,game.duration,fixture.day);
     }
   }
   return [...byInstance.entries()].map(([id, row]) => ({ id, ...row, fg: row.attempts ? row.made / row.attempts * 100 : null }));

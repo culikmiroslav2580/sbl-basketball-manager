@@ -24,12 +24,12 @@ export type PlayerInstance = {
   };
 };
 
-export function instanceId(careerId: string, clubId: string, playerId: string) {
-  return JSON.stringify([careerId, clubId, playerId]);
+export function instanceId(careerId: string, clubId: string, playerId: string, generation?: number) {
+  return JSON.stringify(generation ? [careerId, clubId, playerId, generation] : [careerId, clubId, playerId]);
 }
 
-export function createInstance(careerId: string, clubId: string, player: Player): PlayerInstance {
-  return { version: 1, id: instanceId(careerId, clubId, player.id), sourceVersion: player.catalogVersion,
+export function createInstance(careerId: string, clubId: string, player: Player, generation?: number): PlayerInstance {
+  return { version: 1, id: instanceId(careerId, clubId, player.id, generation), sourceVersion: player.catalogVersion,
     baseOVR: player.overallRating, potential: estimatePotential(player, player.overallRating), base: ATTRIBUTE_KEYS.map(key => player.attributes[key].value) };
 }
 
@@ -76,7 +76,7 @@ export function validInstance(value: unknown, expected: string): value is Player
 
 export function instanceHistory(contract: OwnedContract, games: readonly { fixtureId: string; players: MatchPlayer[] }[]) {
   return games.flatMap(game => {
-    const line = game.players.find(row => row.playerId === contract.playerId && (!row.instanceId || row.instanceId === contract.instance?.id));
+    const line = game.players.find(row => row.playerId === contract.playerId && (!row.instanceId ? !contract.generation : row.instanceId === contract.instance?.id));
     return line ? [{ fixtureId: game.fixtureId, ...line }] : [];
   });
 }
