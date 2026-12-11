@@ -21,3 +21,9 @@ Súčasná schéma preverila kapacitu databázy s 50 samostatnými kariérami. P
 5. Pred vydaním merať načítanie najstaršej sezóny, samostatné prehrávanie, export, kontrolu integrity a obnovu veľkého viacsezónneho súboru. Overiť súbeh kariet, reštart medzi krokmi, limity pamäte a skutočné zariadenia s iOS aj Androidom. Výsledky porovnať s p95 jedného uloženia z tejto fázy.
 
 Možné ďalšie malé zlepšenia sú súhrny uložených kariér bez načítania plného JSON, jediný priechod strict validácie a parsovania snímky a spracovanie objemnej serializácie mimo hlavného vlákna. Ich prínos treba potvrdiť samostatným meraním. Táto fáza nemení schému ani doménovú logiku.
+
+## Realizované vo fáze 6.1.1
+
+Schéma 4 pripája overené nemenné archívy k aktívnej revízii. Súhrny, zápasové dáta a aktívna snímka majú samostatné čítacie cesty. Formát `.sblsave` v2 prenáša aktívny stav spolu s archívmi, zálohy v tej istej databáze používajú overené referencie. [Architektúra](MULTI_SEASON_ARCHITECTURE.md) · [Schéma](SEASON_ARCHIVE_SCHEMA.md) · [Overenie](SEASON_ARCHIVE_TEST_REPORT.md)
+
+Pred spustením ďalšej sezóny treba doplniť doménovú prípravu novej aktívnej snímky a overiť prechod s pokračujúcimi hráčskymi záväzkami. Zmeny musia použiť rovnakú transakciu pre archivovanie a výmenu aktívnych indexov.

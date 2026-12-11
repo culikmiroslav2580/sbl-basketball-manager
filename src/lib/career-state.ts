@@ -1,3 +1,4 @@
+import { validSeasonOpening, type SeasonOpening } from "./competition/season-identity";
 import { type EconomyRuleState } from "../data/economy-calibration";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts, type Departure } from "./players/contract-history";
@@ -39,6 +40,7 @@ export type CampaignCareer = EconomyRuleState & {
   revision: number;
   clubId: string;
   season: string;
+  seasonOpening?: SeasonOpening;
   budgetEur: number;
   payroll?: Payroll;
   commercial?: CommercialState;
@@ -158,6 +160,10 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       const games = postseasonView(current)!.played.map(({fixture,game}) => ({...fixture,...game}));
       for (const [id,net] of competitionIncome(games)) leagueNet.set(id,(leagueNet.get(id) ?? 0)+net);
     }
+    const opening = data.seasonOpening;
+    if (opening !== undefined && (!validSeasonOpening(opening)
+      || !isObject(data.calendar) || Number(data.calendar.day) < opening.startDay
+      || !Array.isArray(data.calendar.matchDays) || data.calendar.matchDays.some(day => day < opening.startDay))) return null;
     const day = isObject(data.calendar) && typeof data.calendar.day === "number" ? data.calendar.day : 0;
     const staff = data.staff;
     if (staff !== undefined && !validStaff(staff, data.initialBudgetEur, day)) return null;

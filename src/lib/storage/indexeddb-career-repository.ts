@@ -1,11 +1,18 @@
+import { leagueMatchReport } from "../competition/league-play";
+import type { LeagueGame } from "../competition/league-state";
 import type { CampaignCareer } from "../career-state";
 import { CareerStorageError, type CareerBackup, type CareerMetadata, type CareerRepository } from "./career-repository";
-import { decodeTransfer, encodeTransfer, makeSnapshot, readSnapshot, type CareerSnapshot } from "./career-transfer";
-import { activeStores, CAREER_DATABASE_NAME, CAREER_DATABASE_VERSION, projectCareer, projectionStores, upgradeSchema } from "./indexeddb-schema";
+import { checksum, decodeTransfer, encodeTransfer, makeSnapshot, readSnapshot, type CareerSnapshot } from "./career-transfer";
+import { activeStores, CAREER_DATABASE_NAME, CAREER_DATABASE_VERSION, immutableStores, projectCareer, projectionStores, upgradeSchema } from "./indexeddb-schema";
 
-type Head = CareerMetadata & { initialBudgetEur: number; deleted?: true };
+import { archiveKey, archiveRef, makeSeasonArchive, restoreSeasonState, validArchiveRef, verifiedFrame, verifyDirectory, verifyManifest,
+  type ArchivedMatch, type ArchiveManifest, type ArchivePackage, type ArchiveRef } from "./season-archive";
+
+type StoredSnapshot = CareerSnapshot & { refs: ArchiveRef[] };
+type Publication = { refs: ArchiveRef[]; packs?: ArchivePackage[]; checkpoint?: BackupRecord };
+type Head = CareerMetadata & { initialBudgetEur: number; deleted?: true; archives?: ArchiveRef[] };
 type ActiveRecord = { careerId: string; revision: number; payload: string };
-type BackupRecord = CareerBackup & { document: string };
+type BackupRecord = CareerBackup & { document: string; archiveRefs?: ArchiveRef[]; archiveRefChecksum?: string };
 
 export type ProductionMarker = { sourceHash: string } & (
   | { phase: "empty" } | { phase: "idle" }
@@ -166,7 +173,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     if (opening) (await opening.catch(() => undefined))?.close();
   }
 
-  private async read(careerId: string): Promise<CareerSnapshot | null> {
+  private async read(careerId: string): Promise<StoredSnapshot | null> {
     const db = await this.open();
     const stored = await transaction<{ head: Head; record: ActiveRecord | undefined } | null>(
       db, ["careers", "activeState"], "readonly", (tx, result, on) => {
@@ -178,15 +185,17 @@ export class IndexedDBCareerRepository implements CareerRepository {
           });
         });
       });
-    return stored && snapshotFrom(stored.head, stored.record);
+    return stored && { ...snapshotFrom(stored.head, stored.record), refs: stored.head.archives ?? [] };
   }
 
   private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "fresh" | "save" | "restore",
-    production?: ProductionChange): Promise<CareerMetadata> {
+    production?: ProductionChange, publication?: Publication): Promise<CareerMetadata> {
     const db = await this.open();
     const { career } = snapshot;
     const rows = projectCareer(career);
-    return transaction(db, production ? [...activeStores, "production"] : activeStores, "readwrite", (tx, result, on) => {
+    const stores = [...activeStores, ...(production ? ["production"] : []),
+      ...(publication?.packs?.length ? immutableStores : []), ...(publication?.checkpoint ? ["backups"] : [])];
+    return transaction(db, stores, "readwrite", (tx, result, on) => {
       const careers = tx.objectStore("careers");
       const state = tx.objectStore("activeState");
       const persist = () => on(careers.get(career.careerId), (head: Head | undefined) => {
@@ -194,7 +203,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
         if (head?.deleted && (production || kind === "fresh")) throw new CareerStorageError("conflict");
         if (head && (
           head.clubId !== career.clubId || head.startedAt !== career.startedAt
-          || head.initialBudgetEur !== career.initialBudgetEur || head.seasonId !== career.season
+          || head.initialBudgetEur !== career.initialBudgetEur || (head.seasonId !== career.season && kind !== "restore")
         )) throw new CareerStorageError("invalid-data");
         on(state.get(career.careerId), (active: ActiveRecord | undefined) => {
           if (head && !head.deleted ? !active || active.revision !== head.revision : active !== undefined) {
@@ -207,7 +216,23 @@ export class IndexedDBCareerRepository implements CareerRepository {
           const payload = revision === career.revision ? snapshot.payload : JSON.stringify({ ...career, revision });
           const next: Head = { careerId: career.careerId, clubId: career.clubId, seasonId: career.season,
             initialBudgetEur: career.initialBudgetEur, startedAt: career.startedAt, revision, updatedAt: new Date().toISOString(), lastOpenedAt: head?.lastOpenedAt };
+          const refs = publication?.refs ?? (head?.deleted ? [] : head?.archives ?? []);
+          if (refs.length) next.archives = refs;
           production?.guard();
+          if (publication?.checkpoint) tx.objectStore("backups").add(publication.checkpoint);
+          for (const pack of publication?.packs ?? []) {
+            const key = archiveKey(career.careerId, archiveRef(pack.manifest));
+            const manifests = tx.objectStore("sealedSeasons");
+            on(manifests.get(key), (existing: ArchiveManifest | undefined) => {
+              if (existing) {
+                if (JSON.stringify(existing) !== JSON.stringify(pack.manifest)) throw new CareerStorageError("invalid-data");
+                return;
+              }
+              tx.objectStore("seasonDirectories").add(pack.directory, key);
+              tx.objectStore("seasonFrames").add(new Blob([pack.core, ...pack.matches]), key);
+              manifests.add(pack.manifest, key);
+            });
+          }
           if (production?.next) tx.objectStore("production").put(production.next, productionKey);
           careers.put(next);
           state.put({ careerId: career.careerId, revision, payload } satisfies ActiveRecord);
@@ -219,6 +244,11 @@ export class IndexedDBCareerRepository implements CareerRepository {
             }
             const keyPath = store.keyPath as string[];
             const keyFor = (row: object) => keyPath.map(field => (row as Record<string, string>)[field]);
+            if (head.seasonId !== career.season) {
+              on(store.index("byCareerSeason").openKeyCursor([career.careerId, head.seasonId]), entry => {
+                if (entry) { store.delete(entry.primaryKey); entry.continue(); }
+              });
+            }
             on(store.index("byCareerSeason").getAll([career.careerId, career.season]), previous => {
               const pending = new Map(rows[name].map(row => [JSON.stringify(keyFor(row)), row]));
               for (const existing of previous) {
@@ -416,6 +446,8 @@ export class IndexedDBCareerRepository implements CareerRepository {
     if (!snapshot) throw new CareerStorageError("not-found");
     if (snapshot.career.revision !== expectedRevision) throw new CareerStorageError("conflict");
     const document = await encodeTransfer(snapshot);
+    const archiveRefs = snapshot.refs;
+    const archiveRefChecksum = archiveRefs.length ? await this.backupChecksum(document, archiveRefs) : undefined;
     const backupId = checkpoint ? JSON.stringify([careerId, expectedRevision, checkpoint])
       : Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
     const backup = { backupId, careerId, revision: expectedRevision, createdAt: new Date().toISOString(), virtualDay: snapshot.career.calendar.day };
@@ -426,8 +458,9 @@ export class IndexedDBCareerRepository implements CareerRepository {
         const backups = tx.objectStore("backups");
         on(backups.get(backupId), (existing: BackupRecord | undefined) => {
           if (existing && (!checkpoint || existing.careerId !== careerId || existing.revision !== expectedRevision
-            || existing.document !== document)) throw new CareerStorageError("invalid-data");
-          if (!existing) backups.add({ ...backup, document } satisfies BackupRecord);
+            || existing.document !== document || JSON.stringify(existing.archiveRefs ?? []) !== JSON.stringify(archiveRefs)
+            || existing.archiveRefChecksum !== archiveRefChecksum)) throw new CareerStorageError("invalid-data");
+          if (!existing) backups.add({ ...backup, document, ...(archiveRefs.length ? { archiveRefs, archiveRefChecksum } : {}) } satisfies BackupRecord);
           result({ ...backup, createdAt: existing?.createdAt ?? backup.createdAt });
         });
       });
@@ -443,16 +476,155 @@ export class IndexedDBCareerRepository implements CareerRepository {
     const snapshot = await decodeTransfer(record.document);
     if (record.backupId !== backupId || record.careerId !== snapshot.career.careerId
       || record.revision !== snapshot.career.revision) throw new CareerStorageError("invalid-data");
-    return this.write(snapshot, expectedRevision, "restore");
+    const refs = record.archiveRefs ?? snapshot.archives.map(pack => archiveRef(pack.manifest));
+    if (!Array.isArray(refs) || !refs.every(validArchiveRef) || new Set(refs.map(ref => ref.seasonId)).size !== refs.length) {
+      throw new CareerStorageError("invalid-data");
+    }
+    if (record.archiveRefs !== undefined ? record.archiveRefChecksum !== await this.backupChecksum(record.document, refs)
+      : record.archiveRefChecksum !== undefined) throw new CareerStorageError("invalid-data");
+    for (const ref of record.archiveRefs ?? []) await this.readArchived(snapshot.career.careerId, ref);
+    return this.write(snapshot, expectedRevision, "restore", undefined, { refs, packs: snapshot.archives });
   }
 
-  async exportCareer(careerId: string): Promise<string> {
+  async exportCareer(careerId: string, expectedRevision?: number): Promise<string> {
     const snapshot = await this.read(careerId);
     if (!snapshot) throw new CareerStorageError("not-found");
-    return encodeTransfer(snapshot);
+    if (expectedRevision !== undefined && snapshot.career.revision !== expectedRevision) throw new CareerStorageError("conflict");
+    const archives: ArchivePackage[] = [];
+    for (const ref of snapshot.refs) archives.push((await this.readArchived(careerId, ref)).pack);
+    return encodeTransfer(snapshot, archives);
   }
 
   async importCareer(document: string, freshOnly = false): Promise<CareerMetadata> {
-    return this.write(await decodeTransfer(document), null, freshOnly ? "fresh" : "new");
+    const snapshot = await decodeTransfer(document);
+    const refs = snapshot.archives.map(pack => archiveRef(pack.manifest));
+    // A deleted slot may retain immutable bodies for a prior local backup.
+    for (const pack of snapshot.archives) {
+      const ref = archiveRef(pack.manifest);
+      if (await this.manifestRecord(snapshot.career.careerId, ref)) await this.readArchived(snapshot.career.careerId, ref);
+    }
+    return this.write(snapshot, null, freshOnly ? "fresh" : "new", undefined, { refs, packs: snapshot.archives });
   }
+
+  private backupChecksum(document: string, refs: ArchiveRef[]) {
+    return checksum(JSON.stringify([JSON.parse(document).checksum, refs]));
+  }
+
+  private async seasonRefs(careerId: string): Promise<ArchiveRef[]> {
+    const head = await transaction<Head | undefined>(await this.open(), ["careers"], "readonly",
+      (tx, result, on) => on(tx.objectStore("careers").get(careerId), result));
+    const refs = head && !head.deleted ? head.archives ?? [] : [];
+    if (!Array.isArray(refs) || !refs.every(validArchiveRef) || new Set(refs.map(ref => ref.seasonId)).size !== refs.length)
+      throw new CareerStorageError("invalid-data");
+    return refs;
+  }
+
+  private async manifestRecord(careerId: string, ref: ArchiveRef) {
+    return transaction<ArchiveManifest | undefined>(await this.open(), ["sealedSeasons"], "readonly",
+      (tx, result, on) => on(tx.objectStore("sealedSeasons").get(archiveKey(careerId, ref)), result));
+  }
+
+  private async manifest(careerId: string, ref: ArchiveRef) {
+    return verifyManifest((await this.manifestRecord(careerId, ref))!, careerId, ref);
+  }
+
+  private async directory(careerId: string, ref: ArchiveRef, manifest: ArchiveManifest) {
+    const text = await transaction<string>(await this.open(), ["seasonDirectories"], "readonly",
+      (tx, result, on) => on(tx.objectStore("seasonDirectories").get(archiveKey(careerId, ref)), result));
+    return { text, data: await verifyDirectory(manifest, text) };
+  }
+
+  private async frames(careerId: string, ref: ArchiveRef, manifest: ArchiveManifest) {
+    const blob = await transaction<Blob>(await this.open(), ["seasonFrames"], "readonly",
+      (tx, result, on) => on(tx.objectStore("seasonFrames").get(archiveKey(careerId, ref)), result));
+    if (!(blob instanceof Blob) || blob.size !== manifest.bytes) throw new CareerStorageError("invalid-data");
+    return blob;
+  }
+
+  private async readArchived(careerId: string, ref: ArchiveRef) {
+    const manifest = await this.manifest(careerId, ref);
+    const [directory, blob] = await Promise.all([this.directory(careerId, ref, manifest), this.frames(careerId, ref, manifest)]);
+    const core = await blob.slice(0, manifest.coreBytes).text();
+    const matches = await Promise.all(directory.data.matches.map(frame => blob.slice(frame.offset, frame.offset + frame.bytes).text()));
+    const pack = { manifest, directory: directory.text, core, matches };
+    const career = readSnapshot(await restoreSeasonState(pack)).career;
+    return { pack, career };
+  }
+
+  async listSeasons(careerId: string) {
+    const refs = await this.seasonRefs(careerId);
+    const rows = await Promise.all(refs.map(ref => this.manifest(careerId, ref)));
+    return rows.sort((a, b) => b.identity.ordinal - a.identity.ordinal);
+  }
+
+  async loadSeasonSummary(careerId: string, seasonId: string) {
+    const ref = (await this.seasonRefs(careerId)).find(item => item.seasonId === seasonId);
+    return ref ? this.manifest(careerId, ref) : null;
+  }
+
+  async loadSeasonOverview(careerId: string, seasonId: string) {
+    const manifest = await this.loadSeasonSummary(careerId, seasonId);
+    return manifest ? (await this.directory(careerId, archiveRef(manifest), manifest)).data : null;
+  }
+
+  async loadSeasonFinances(careerId: string, seasonId: string) {
+    return (await this.loadSeasonOverview(careerId, seasonId))?.finances ?? null;
+  }
+
+  async loadSeasonPlayerStatistics(careerId: string, seasonId: string) {
+    return (await this.loadSeasonOverview(careerId, seasonId))?.statistics ?? null;
+  }
+
+  async loadSeason(careerId: string, seasonId: string) {
+    const ref = (await this.seasonRefs(careerId)).find(item => item.seasonId === seasonId);
+    if (!ref) return null;
+    return (await this.readArchived(careerId, ref)).career;
+  }
+
+  async loadHistoricalMatch(careerId: string, seasonId: string, fixtureId: string): Promise<ArchivedMatch | null> {
+    const manifest = await this.loadSeasonSummary(careerId, seasonId);
+    if (!manifest) return null;
+    const ref = archiveRef(manifest);
+    const { data } = await this.directory(careerId, ref, manifest);
+    const frame = data.matches.find(match => match.id === fixtureId);
+    if (!frame) return null;
+    const { offset, bytes, digest, section, ...fixture } = frame;
+    const blob = await this.frames(careerId, ref, manifest);
+    const text = await blob.slice(offset, offset + bytes).text();
+    await verifiedFrame(text, bytes, digest);
+    const result = JSON.parse(text) as ArchivedMatch["result"];
+    let report = section === "preparation" && "fixtureId" in result ? result : null;
+    if ((section === "league" || section === "postseason") && fixture.hasReplay) {
+      const core = await blob.slice(0, manifest.coreBytes).text();
+      await verifiedFrame(core, manifest.coreBytes, manifest.coreDigest);
+      report = leagueMatchReport(JSON.parse(core), fixture, result as LeagueGame, data.playerNames);
+    }
+    return { fixture, result, report };
+  }
+
+  async archiveSeason(careerId: string, expectedRevision: number) {
+    checkRevision(expectedRevision);
+    const snapshot = await this.read(careerId);
+    if (!snapshot) throw new CareerStorageError("not-found");
+    const { career, refs } = snapshot;
+    const prior = refs.find(ref => ref.seasonId === career.season);
+    if (prior) {
+      const { pack } = await this.readArchived(careerId, prior);
+      if (career.revision !== expectedRevision && !(pack.manifest.sourceRevision === expectedRevision && career.revision === expectedRevision + 1))
+        throw new CareerStorageError("conflict");
+      return pack.manifest;
+    }
+    if (career.revision !== expectedRevision) throw new CareerStorageError("conflict");
+    const pack = await makeSeasonArchive(career);
+    if (await restoreSeasonState(pack) !== JSON.stringify(career)) throw new CareerStorageError("invalid-data");
+    const backupId = JSON.stringify([careerId, expectedRevision, "season-archive"]);
+    const document = await encodeTransfer(snapshot);
+    const checkpoint = { backupId, careerId, revision: expectedRevision, virtualDay: career.calendar.day,
+      createdAt: new Date().toISOString(), document, ...(refs.length ? { archiveRefs: refs,
+        archiveRefChecksum: await this.backupChecksum(document, refs) } : {}) };
+    await this.write(makeSnapshot({ ...career, revision: expectedRevision + 1 }), expectedRevision, "save", undefined,
+      { refs: [...refs, archiveRef(pack.manifest)], packs: [pack], checkpoint });
+    return pack.manifest;
+  }
+
 }

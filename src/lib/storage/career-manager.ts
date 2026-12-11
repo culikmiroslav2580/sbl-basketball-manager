@@ -7,7 +7,8 @@ import { postseasonView } from "../competition/postseason";
 import { instanceOverall } from "../players/instances";
 import { copyCareer } from "./career-copy";
 import { CareerStorageError, type CareerMetadata } from "./career-repository";
-import { decodeTransfer } from "./career-transfer";
+import { decodeTransfer, encodeTransfer, makeSnapshot, readSnapshot } from "./career-transfer";
+import { makeSeasonArchive, restoreSeasonState, type ArchivePackage } from "./season-archive";
 import type { IndexedDBCareerRepository } from "./indexeddb-career-repository";
 
 export function careerSummary(career: CampaignCareer, bytes: number) {
@@ -56,7 +57,20 @@ export class CareerManager {
   }
 
   async duplicate(slot: SlotVersion, name: string) {
-    return this.repository.createCareer(copyCareer(await this.current(slot), name));
+    const snapshot = await decodeTransfer(await this.repository.exportCareer(slot.careerId, slot.revision));
+    return this.importCopy(snapshot.career, snapshot.archives, name);
+  }
+
+  private async importCopy(source: CampaignCareer, archives: ArchivePackage[], name: string) {
+    const copy = copyCareer(source, name);
+    if (!archives.length) return this.repository.createCareer(copy);
+    const copied = [];
+    for (const archive of archives) {
+      const sealed = readSnapshot(await restoreSeasonState(archive)).career;
+      const rebound = copyCareer(sealed, name, copy.careerId);
+      copied.push(await makeSeasonArchive({ ...rebound, revision: sealed.revision }));
+    }
+    return this.repository.importCareer(await encodeTransfer(makeSnapshot(copy), copied), true);
   }
 
   async inspect(document: string) {
@@ -67,11 +81,16 @@ export class CareerManager {
 
   async import(document: string, copyName?: string) {
     if (copyName !== undefined) {
-      return this.repository.createCareer(copyCareer((await decodeTransfer(document)).career, copyName));
+      const source = await decodeTransfer(document);
+      return this.importCopy(source.career, source.archives, copyName);
     }
     return this.repository.importCareer(document, true);
   }
 
+  archive(slot: SlotVersion) { return this.repository.archiveSeason(slot.careerId, slot.revision); }
+  seasons(careerId: string) { return this.repository.listSeasons(careerId); }
+  season(careerId: string, seasonId: string) { return this.repository.loadSeasonOverview(careerId, seasonId); }
+  match(careerId: string, seasonId: string, fixtureId: string) { return this.repository.loadHistoricalMatch(careerId, seasonId, fixtureId); }
   export(careerId: string) { return this.repository.exportCareer(careerId); }
   countBackups() { return this.repository.countBackups(); }
   backups(careerId: string) { return this.repository.listBackups(careerId); }

@@ -12,7 +12,7 @@ export function CareerScreen({ children, active = "squad" }: { active?: GameSect
   const { state, career, club } = useCareer();
   return (
     <div style={{ backgroundColor: "#080d16", colorScheme: "dark" }} className="game-shell min-h-screen text-foreground lg:flex">
-      <GameSidebar clubName={club?.name} active={active} />
+      <GameSidebar clubName={club?.name} season={career?.season} active={active} />
       <div className="min-w-0 flex-1">{career && club && <CareerHud career={career} club={club} />}<main style={{ backgroundColor: "#080d16", color: "#edf2fc", colorScheme: "dark" }} id="obsah" data-game-screen={active} className="game-content">
         <CareerStorageStatus state={state} />
         {state.phase === "empty" ? (

@@ -217,3 +217,7 @@ Na `/hra/prestupy` môžeš ponúknuť hráčsku inštanciu externému trhu, rok
 ## Kalibrácia jednosezónnej ekonomiky
 
 Hodnota inštancie pri predaji výraznejšie reaguje na individuálny rozvoj. Pri domácom hráčovi sa zohľadňuje strategická hodnota nominácie. Súťažná fáza a sila dopytu ovplyvňujú vhodnú cenu vstupného. [Výsledky](docs/GLOBAL_ECONOMY_BALANCE_REPORT.md) · [Koeficienty](docs/ECONOMY_CONFIGURATION.md)
+
+## História klubu
+
+V sekcii `/hra/historia` možno po finále archivovať dokončený ročník. Archív poskytuje tabuľku, výsledné umiestnenie, ocenenia, finančné súhrny a jednotlivé zápasy. Správca kariér zahŕňa publikované archívy do prenosného súboru `.sblsave`. [Architektúra](docs/MULTI_SEASON_ARCHITECTURE.md) · [Merania](docs/SEASON_ARCHIVE_TEST_REPORT.md)

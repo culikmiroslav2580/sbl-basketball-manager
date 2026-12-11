@@ -119,7 +119,7 @@ export function leagueMatchReports(career: CampaignCareer) {
   });
 }
 
-export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game: LeagueGame) {
+export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game: LeagueGame, historicalNames?: Record<string, string>) {
   const replay = game.replay;
   const home = fixture.homeId === career.clubId;
   if (!home && fixture.awayId !== career.clubId) return null;
@@ -136,8 +136,9 @@ export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game
   const rows = (items: LeagueGame["home"], clubId: string) => items.map(item => {
     const [playerId, plannedMinutes, points, assists, rebounds, steals, blocks, turnovers,
       twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter] = item;
-    return { playerId, instanceId: instanceOnDay(career, clubId, playerId, fixture.day),
-      fullName: playerCatalog.find(player => player.id === playerId)?.fullName ?? playerId,
+    const instanceId = instanceOnDay(career, clubId, playerId, fixture.day);
+    return { playerId, instanceId,
+      fullName: historicalNames?.[instanceId] ?? playerCatalog.find(player => player.id === playerId)?.fullName ?? playerId,
       plannedMinutes, minutes: plannedMinutes * game.duration / 40,
       points, assists, rebounds, steals, blocks, turnovers, twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter };
   });

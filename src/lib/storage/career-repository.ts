@@ -1,3 +1,4 @@
+import type { ArchiveDirectory, ArchivedMatch, ArchiveManifest } from "./season-archive";
 import type { CampaignCareer } from "../career-state";
 
 export type CareerMetadata = {
@@ -44,6 +45,14 @@ export class CareerStorageError extends Error {
 
 /** Writes accept a complete domain snapshot. A save advances exactly one revision. */
 export interface CareerRepository {
+  archiveSeason(careerId: string, expectedRevision: number): Promise<ArchiveManifest>;
+  listSeasons(careerId: string): Promise<ArchiveManifest[]>;
+  loadSeasonSummary(careerId: string, seasonId: string): Promise<ArchiveManifest | null>;
+  loadSeasonOverview(careerId: string, seasonId: string): Promise<ArchiveDirectory | null>;
+  loadSeason(careerId: string, seasonId: string): Promise<CampaignCareer | null>;
+  loadHistoricalMatch(careerId: string, seasonId: string, fixtureId: string): Promise<ArchivedMatch | null>;
+  loadSeasonFinances(careerId: string, seasonId: string): Promise<ArchiveDirectory["finances"] | null>;
+  loadSeasonPlayerStatistics(careerId: string, seasonId: string): Promise<ArchiveDirectory["statistics"] | null>;
   createCareer(career: CampaignCareer): Promise<CareerMetadata>;
   loadCareer(careerId: string): Promise<CampaignCareer | null>;
   saveCareer(career: CampaignCareer, expectedRevision: number): Promise<CareerMetadata>;

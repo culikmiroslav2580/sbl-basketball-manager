@@ -1,6 +1,6 @@
 # Schéma IndexedDB
 
-Databáza `sbl-manager` má verziu schémy **3**. Verzia schémy, verzia prenosového formátu a verzia hernej snímky sa vyvíjajú samostatne.
+Databáza `sbl-manager` má verziu schémy **4**. Verzia schémy, verzia prenosového formátu a verzia hernej snímky sa vyvíjajú samostatne.
 
 | Kolekcia | Primárny kľúč | Vedľajšie indexy | Obsah |
 | --- | --- | --- | --- |
@@ -14,6 +14,8 @@ Databáza `sbl-manager` má verziu schémy **3**. Verzia schémy, verzia prenoso
 | `backups` | `backupId` | `byCareer`, `byCareerRevision` | Nemenná explicitná záloha s časom, revíziou a dokumentom v prenosovom formáte. |
 
 `byCareerSeason` používa `[careerId, seasonId]`, `byCareerClub` používa `[careerId, clubId]` a `byCareerRevision` používa `[careerId, revision]`. Odkaz na spoločné súťažné účtovanie je viazaný na zápas, preto nemá samostatný klubový index. Kľúče zápasu a hráča sú kvalifikované kariérou aj sezónou. Indexy zámerne nezdvojujú štatistiky, replay, atribúty hráčov, katalóg ani peňažné sumy. V tejto fáze odkazujú do aktívnej snímky. Sezónny súhrn vrátane ocenení vypočítava existujúca funkcia `seasonHistory` z uložených zápasov.
+
+Schéma 4 pridáva nemenný sezónny archív v troch kolekciách. Tabuľka vyššie opisuje pôvodné aktívne kolekcie. [Schéma sezónneho archívu](SEASON_ARCHIVE_SCHEMA.md)
 
 ## Transakcie a revízie
 

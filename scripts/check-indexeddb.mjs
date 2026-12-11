@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
+import { measureSeasonArchives } from "./season-archive-stress.mjs";
+import { checkSeasonArchives, checkSeasonArchiveUI } from "./season-archive-browser.mjs";
 import { checkTransferStorage, checkTransferUI } from "./transfer-browser.mjs";
 import { checkCommercialStorage, checkCommercialUI } from "./commercial-browser.mjs";
 import { checkPayrollStorage, checkPayrollUI } from "./payroll-browser.mjs";
@@ -120,7 +122,7 @@ for (const [name, metric] of Object.entries(${JSON.stringify(timings)})) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts", "../economy-version.ts"].map(name => resolve(root, name)));
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts", "../economy-version.ts", "season-archive.ts"].map(name => resolve(root, name)));
 const fixtures = careerFixtures();
 const complete = fixtures.at(-1).expected;
 const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)
@@ -161,7 +163,20 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   await page.goto(origin);
   const id = `sbl-manager-test-${randomUUID()}`;
-  if (process.env.SBL_STORAGE_STRESS) {
+  if (process.env.SBL_ARCHIVE_STRESS) {
+    const counts = (process.env.SBL_ARCHIVE_COUNTS ?? "1,5,10,20,50").split(",").map(Number);
+    const repeats = Number(process.env.SBL_ARCHIVE_REPEATS ?? 20);
+    assert.ok(counts.every(count => Number.isInteger(count) && count > 0) && Number.isInteger(repeats) && repeats > 0);
+    for (const count of counts) {
+      const context = await browser.newContext();
+      try {
+        const target = await context.newPage();
+        await target.goto(origin);
+        const result = await target.evaluate(measureSeasonArchives, { name: id + "-synthetic", complete, count, repeats });
+        console.log(JSON.stringify({ browser: browser.version(), ...result }));
+      } finally { await context.close(); }
+    }
+  } else if (process.env.SBL_STORAGE_STRESS) {
     const counts = (process.env.SBL_STORAGE_STRESS_COUNTS ?? "1,5,10,20,50").split(",").map(Number);
     const repeats = Number(process.env.SBL_STORAGE_STRESS_REPEATS ?? 20);
     assert.ok(counts.every(count => Number.isInteger(count) && count > 0) && Number.isInteger(repeats) && repeats > 0);
@@ -350,10 +365,10 @@ try {
     v1.close();
     equal(await upgraded.loadCareer(small.careerId), small, "v1 snapshot preserved");
     await upgraded.saveCareer(next, 0);
-    const v3 = await open(legacy);
-    ensure(v3.version === 3 && v3.objectStoreNames.length === 8, "schema upgraded");
-    v3.close();
-    const newer = await open(legacy, 4);
+    const v4 = await open(legacy);
+    ensure(v4.version === 4 && v4.objectStoreNames.length === 11, "schema upgraded");
+    v4.close();
+    const newer = await open(legacy, 5);
     newer.close();
     await rejects(upgraded.checkAvailability(), "incompatible");
     checks.push("schema upgrade, blocked upgrade recovery, versionchange close, and downgrade refusal");
@@ -372,10 +387,12 @@ try {
   const { original, ...manager } = await page.evaluate(checkCareerManager, { id, complete });
   console.log(JSON.stringify({ manager }));
   console.log(JSON.stringify({ stressFailures: await checkStorageStressFailures(browser, origin, id + "-faults", complete, fixtures[0].expected) }));
+  console.log(JSON.stringify({ archives: await page.evaluate(checkSeasonArchives, { id: id + "-archives", complete, fixtures: fixtures.slice(0,5) }) }));
   await checkPayrollStorage(page, id + "-payroll", fixtures[0].expected);
   await checkCommercialStorage(page, id + "-commercial", fixtures[1].expected);
   await checkTransferStorage(page, id + "-transfers", fixtures[0].expected);
   if (process.env.SBL_PREVIEW_URL) {
+    await checkSeasonArchiveUI(browser, process.env.SBL_PREVIEW_URL, complete, fixtures[0].expected);
     await checkTransferUI(browser, process.env.SBL_PREVIEW_URL);
     await checkCommercialUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);
     await checkPayrollUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);

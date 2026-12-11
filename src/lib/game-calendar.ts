@@ -28,20 +28,22 @@ export function gameDateLabel(day: number, options: Intl.DateTimeFormatOptions =
   return new Intl.DateTimeFormat("sk-SK", { ...options, timeZone: "UTC" }).format(day * DAY_MS);
 }
 
-export function preseasonDays(weekdays: readonly number[] = PRESEASON_MATCH_DAYS) {
+export function preseasonDays(weekdays: readonly number[] = PRESEASON_MATCH_DAYS, startDay = GAME_START_DAY) {
   const unique = Array.from(new Set(weekdays)).sort((a, b) => a - b);
   if (!unique.length || unique.some((day, index) => !Number.isInteger(day) || day < 0 || day > 6
     || (unique[index + 1] ?? unique[0] + 7) - day < MIN_MATCH_GAP)) throw new Error("Termíny vyžadujú aspoň tri herné dni odstupu.");
+  if (!isGameDay(startDay)) throw new Error("Neplatný začiatok herného kalendára.");
   const days: number[] = [];
-  for (let day = GAME_START_DAY; days.length < PRESEASON_MATCH_COUNT; day++) {
+  for (let day = startDay; day <= MAX_GAME_DAY && days.length < PRESEASON_MATCH_COUNT; day++) {
     if (unique.includes(new Date(day * DAY_MS).getUTCDay())) days.push(day);
   }
+  if (days.length !== PRESEASON_MATCH_COUNT) throw new Error("Rozpis presahuje podporovaný herný kalendár.");
   return days;
 }
 
-export function createCalendar(played = 0, teamEnergy = INITIAL_TEAM_ENERGY): GameCalendar {
-  const matchDays = preseasonDays();
-  return { version: 1, day: matchDays[played - 1] ?? GAME_START_DAY, teamEnergy, matchDays };
+export function createCalendar(played = 0, teamEnergy = INITIAL_TEAM_ENERGY, startDay = GAME_START_DAY): GameCalendar {
+  const matchDays = preseasonDays(PRESEASON_MATCH_DAYS, startDay);
+  return { version: 1, day: matchDays[played - 1] ?? startDay, teamEnergy, matchDays };
 }
 
 export function isGameDay(day: unknown): day is number {

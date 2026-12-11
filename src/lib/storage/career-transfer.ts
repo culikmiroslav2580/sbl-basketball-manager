@@ -2,7 +2,9 @@ import { parseCampaign, type CampaignCareer } from "../career-state";
 import { CareerStorageError } from "./career-repository";
 
 const format = "sbl-manager-career";
-const version = 1;
+import { archiveRef, makeSeasonArchive, restoreSeasonState, validArchiveRef, verifyManifest, type ArchivePackage } from "./season-archive";
+import { checksum } from "./storage-checksum";
+export { checksum } from "./storage-checksum";
 
 export type CareerSnapshot = { readonly career: CampaignCareer; readonly payload: string };
 
@@ -26,29 +28,47 @@ export function makeSnapshot(career: CampaignCareer): CareerSnapshot {
   }
 }
 
-export async function checksum(payload: string): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new CareerStorageError("unavailable");
-  const bytes = await subtle.digest("SHA-256", new TextEncoder().encode(payload));
-  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+export async function encodeTransfer({ payload }: CareerSnapshot, archives: ArchivePackage[] = []): Promise<string> {
+  const digest = await checksum(payload);
+  const base = { format, algorithm: "SHA-256", checksum: digest, payload };
+  if (!archives.length) return JSON.stringify({ format, version: 1, algorithm: "SHA-256", checksum: digest, payload });
+  return JSON.stringify({ ...base, version: 2, archives,
+    archiveChecksum: await checksum(JSON.stringify([digest, archives.map(archive => archiveRef(archive.manifest))])) });
 }
 
-export async function encodeTransfer({ payload }: CareerSnapshot): Promise<string> {
-  return JSON.stringify({ format, version, algorithm: "SHA-256", checksum: await checksum(payload), payload });
-}
-
-export async function decodeTransfer(document: string): Promise<CareerSnapshot> {
-  let parsed;
+export async function decodeTransfer(document: string): Promise<CareerSnapshot & { archives: ArchivePackage[] }> {
   try {
-    parsed = JSON.parse(document);
+    const parsed = JSON.parse(document);
+    if (!parsed || parsed.format !== format) throw new CareerStorageError("invalid-data");
+    if (![1, 2].includes(parsed.version) || parsed.algorithm !== "SHA-256") throw new CareerStorageError("incompatible");
+    if (typeof parsed.payload !== "string" || typeof parsed.checksum !== "string"
+      || !/^[0-9a-f]{64}$/.test(parsed.checksum) || await checksum(parsed.payload) !== parsed.checksum) {
+      throw new CareerStorageError("invalid-data");
+    }
+    const snapshot = readSnapshot(parsed.payload);
+    if (parsed.version === 1) {
+      if (parsed.archives !== undefined) throw new CareerStorageError("invalid-data");
+      return { ...snapshot, archives: [] };
+    }
+    const archives = parsed.archives as ArchivePackage[];
+    if (!Array.isArray(archives) || !archives.length) throw new CareerStorageError("invalid-data");
+    const refs = archives.map(pack => archiveRef(pack.manifest));
+    if (!refs.every(validArchiveRef) || new Set(refs.map(ref => ref.seasonId)).size !== refs.length
+      || await checksum(JSON.stringify([parsed.checksum, refs])) !== parsed.archiveChecksum) throw new CareerStorageError("invalid-data");
+    const ordinals = new Set<number>();
+    for (const pack of archives) {
+      await verifyManifest(pack.manifest, snapshot.career.careerId, archiveRef(pack.manifest));
+      if (ordinals.has(pack.manifest.identity.ordinal)) throw new CareerStorageError("invalid-data");
+      ordinals.add(pack.manifest.identity.ordinal);
+      const source = readSnapshot(await restoreSeasonState(pack)).career;
+      if (source.careerId !== snapshot.career.careerId || source.clubId !== snapshot.career.clubId
+        || source.startedAt !== snapshot.career.startedAt || source.season !== pack.manifest.identity.seasonId) throw new CareerStorageError("invalid-data");
+      const expected = await makeSeasonArchive(source);
+      if (expected.manifest.digest !== pack.manifest.digest) throw new CareerStorageError("invalid-data");
+    }
+    return { ...snapshot, archives };
   } catch (error) {
+    if (error instanceof CareerStorageError) throw error;
     throw new CareerStorageError("invalid-data", error);
   }
-  if (!parsed || parsed.format !== format) throw new CareerStorageError("invalid-data");
-  if (parsed.version !== version || parsed.algorithm !== "SHA-256") throw new CareerStorageError("incompatible");
-  if (typeof parsed.payload !== "string" || typeof parsed.checksum !== "string"
-    || !/^[0-9a-f]{64}$/.test(parsed.checksum) || await checksum(parsed.payload) !== parsed.checksum) {
-    throw new CareerStorageError("invalid-data");
-  }
-  return readSnapshot(parsed.payload);
 }
