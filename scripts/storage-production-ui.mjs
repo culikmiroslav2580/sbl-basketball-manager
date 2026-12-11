@@ -70,6 +70,27 @@ export async function checkProductionStorageUI(browser, base, career) {
       assert.deepEqual((await readCareer(page)).payload, career);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
+      if (width === 1440) {
+        await page.evaluate(() => {
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function (...args) {
+            const request = put.apply(this, args);
+            if (this.name === "activeState") request.addEventListener("success", () => {
+              this.transaction.abort();
+              location.reload();
+            }, { once: true });
+            return request;
+          };
+        });
+        await Promise.all([
+          page.waitForEvent("framenavigated", frame => frame === page.mainFrame()),
+          page.getByRole("button", { name: "Pokračovať o deň", exact: true }).click(),
+        ]);
+        await page.getByRole("button", { name: "Pokračovať o deň", exact: true }).waitFor();
+        assert.deepEqual((await readCareer(page)).payload, career);
+        console.log("PASS page reload during interrupted game save preserves the complete previous revision");
+      }
+
       const other = await context.newPage();
       await other.goto(base + "/hra");
       const time = other.getByRole("region", { name: "Herný čas" }).locator("time");

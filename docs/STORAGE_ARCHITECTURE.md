@@ -49,7 +49,7 @@ Pôvodné kľúče sú po celý čas iba na čítanie. Samostatný jednobajtový
 - Herné akcie ďalej pracujú s `CampaignCareer`. Asynchrónny kontrakt definuje vytvorenie, načítanie, uloženie, zoznam, vymazanie, zálohovanie, obnovu, export a import. Serverový adaptér môže zaviesť rovnaké operácie nad vlastným transakčným úložiskom.
 - Adaptér prijíma hotovú doménovú snímku. Validácia ostáva v `career-state.ts`. Predvolená databáza je `sbl-manager`. Test môže zadať vlastný názov bez kontaktu s produkčnou databázou.
 - Metaúdaje a indexy odkazujú na jediný autoritatívny stav. Starší zápis odmietne transakčná kontrola revízie. Pri vymazaní sa odstráni aktívny stav a jeho indexy, zostáva minimálny záznam identity a revízie aj ručné zálohy.
-- Budúce zrýchlenie sa môže zamerať prednostne na uzavreté zápasy, časové série cien a ukončené sezóny. Dovtedy čítanie a validácia celej snímky aj prepis indexov ostávajú úmerné veľkosti aktívnej sezóny.
+- Budúce zrýchlenie sa môže zamerať prednostne na uzavreté zápasy, časové série cien a ukončené sezóny. Dovtedy čítanie a validácia celej snímky aj porovnanie indexových záznamov ostávajú úmerné veľkosti aktívnej sezóny. Zapisujú sa iba zmenené indexové riadky. [Záťažové merania](STORAGE_STRESS_TEST_REPORT.md)
 
 ## Prehliadače a overenie
 

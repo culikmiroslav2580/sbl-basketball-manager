@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
+import { checkStorageStressFailures } from "./storage-stress-failures.mjs";
+import { measureStorageScenario } from "./storage-stress.mjs";
 import { checkCareerManager } from "./career-manager-cases.mjs";
 import { checkCareerManagerUI } from "./career-manager-ui.mjs";
 import { checkMigrationCases } from "./storage-migration-cases.mjs";
@@ -79,6 +81,23 @@ function browserBundle(entries) {
         assert.ok(specifier.startsWith("."), `Unexpected external browser dependency: ${specifier}`);
         return `load(${visit(moduleRequire.resolve(specifier))})`;
       });
+      if (process.env.SBL_STORAGE_STRESS) {
+        const timings = path.endsWith("/career-transfer.ts") ? { makeSnapshot: "validationSerialization", readSnapshot: "validationSerialization" }
+          : path.endsWith("/career-state.ts") ? { parseCampaign: "validationSerialization" }
+            : path.endsWith("/indexeddb-schema.ts") ? { projectCareer: "projection" } : {};
+        entry.source += `
+for (const [name, metric] of Object.entries(${JSON.stringify(timings)})) {
+          const fn = exports[name];
+          exports[name] = (...args) => {
+            const sample = globalThis.sblTiming;
+            if (!sample || sample.measuring) return fn(...args);
+            sample.measuring = true;
+            const start = performance.now();
+            try { return fn(...args); }
+            finally { sample[metric] += performance.now() - start; sample.measuring = false; }
+          };
+        }`;
+      }
     }
     return id;
   }
@@ -98,7 +117,7 @@ function browserBundle(entries) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts"].map(name => resolve(root, name)));
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts"].map(name => resolve(root, name)));
 const fixtures = careerFixtures();
 const complete = fixtures.at(-1).expected;
 const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)
@@ -139,6 +158,28 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   await page.goto(origin);
   const id = `sbl-manager-test-${randomUUID()}`;
+  if (process.env.SBL_STORAGE_STRESS) {
+    const counts = (process.env.SBL_STORAGE_STRESS_COUNTS ?? "1,5,10,20,50").split(",").map(Number);
+    const repeats = Number(process.env.SBL_STORAGE_STRESS_REPEATS ?? 20);
+    assert.ok(counts.every(count => Number.isInteger(count) && count > 0) && Number.isInteger(repeats) && repeats > 0);
+    for (const count of counts) {
+      const context = await browser.newContext();
+      try {
+        const target = await context.newPage();
+        await target.goto(origin);
+        const cdp = browserName === "chromium" ? await context.newCDPSession(target) : null;
+        async function heap() {
+          if (!cdp) return null;
+          await cdp.send("HeapProfiler.collectGarbage");
+          const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+          return usedSize;
+        }
+        const before = await heap();
+        const result = await target.evaluate(measureStorageScenario, { name: id + "-stress", complete, count, repeats });
+        console.log(JSON.stringify({ browser: browser.version(), ...result, heapAfterGC: { before, after: await heap() } }));
+      } finally { await context.close(); }
+    }
+  } else {
   const result = await page.evaluate(async ({ id, small, complete }) => {
     const { IndexedDBCareerRepository, estimateCareerStorage, requestCareerPersistence } = globalThis.sblStorageTest;
     const repo = new IndexedDBCareerRepository(id);
@@ -254,31 +295,29 @@ try {
 
     const attempted = { ...complete, revision: complete.revision + 1 };
     const completeBackup = await repo.createBackup(complete.careerId, complete.revision);
-    const add = IDBObjectStore.prototype.add;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      if (this.name === "activeState") {
+        request.addEventListener("success", () => this.transaction.abort(), { once: true });
+      }
+      return request;
+    };
     try {
-      let scheduled = false;
-      IDBObjectStore.prototype.add = function (row) {
-        const request = add.call(this, row);
-        if (!scheduled && this.name === "matchArchives") {
-          scheduled = true;
-          request.addEventListener("success", () => this.transaction.abort(), { once: true });
-        }
-        return request;
-      };
       await rejects(repo.saveCareer(attempted, complete.revision), "aborted");
-    } finally { IDBObjectStore.prototype.add = add; }
+    } finally { IDBObjectStore.prototype.put = put; }
     equal(await repo.loadCareer(complete.careerId), complete, "explicit abort rolled back snapshot");
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "activeState") throw new DOMException("Test quota failure during state write", "QuotaExceededError");
+      return put.apply(this, args);
+    };
     try {
-      IDBObjectStore.prototype.add = function (row) {
-        if (this.name === "matchArchives") throw new DOMException("Test quota failure during archive write", "QuotaExceededError");
-        return add.call(this, row);
-      };
       await rejects(repo.saveCareer(attempted, complete.revision), "quota");
-    } finally { IDBObjectStore.prototype.add = add; }
+    } finally { IDBObjectStore.prototype.put = put; }
     equal(await repo.loadCareer(complete.careerId), complete, "quota rolled back snapshot");
     const protectedMatches = await raw(id, ["matchArchives"], "readonly", tx =>
       tx.objectStore("matchArchives").index("byCareerSeason").getAll([complete.careerId, complete.season]));
-    equal(protectedMatches, allMatches, "both errors rolled back projection deletions");
+    equal(protectedMatches, allMatches, "both errors preserved projection rows");
     checks.push("native transaction abort and injected quota error after writes were queued");
     await repo.saveCareer(attempted, complete.revision);
     const fullRestore = await repo.restoreBackup(completeBackup.backupId, attempted.revision);
@@ -329,9 +368,11 @@ try {
   console.log(JSON.stringify({ browser: browser.version(), ...result, migration }, null, 2));
   const { original, ...manager } = await page.evaluate(checkCareerManager, { id, complete });
   console.log(JSON.stringify({ manager }));
+  console.log(JSON.stringify({ stressFailures: await checkStorageStressFailures(browser, origin, id + "-faults", complete, fixtures[0].expected) }));
   if (process.env.SBL_PREVIEW_URL) {
     await checkProductionStorageUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);
     await checkCareerManagerUI(browser, process.env.SBL_PREVIEW_URL, original);
+  }
   }
 } finally {
   await browser?.close();

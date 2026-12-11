@@ -168,15 +168,17 @@ export class IndexedDBCareerRepository implements CareerRepository {
 
   private async read(careerId: string): Promise<CareerSnapshot | null> {
     const db = await this.open();
-    return transaction(db, ["careers", "activeState"], "readonly", (tx, result, on) => {
-      on(tx.objectStore("careers").get(careerId), (head: Head | undefined) => {
-        on(tx.objectStore("activeState").get(careerId), (record: ActiveRecord | undefined) => {
-          if (head && !head.deleted) result(snapshotFrom(head, record));
-          else if (record) throw new CareerStorageError("invalid-data");
-          else result(null);
+    const stored = await transaction<{ head: Head; record: ActiveRecord | undefined } | null>(
+      db, ["careers", "activeState"], "readonly", (tx, result, on) => {
+        on(tx.objectStore("careers").get(careerId), (head: Head | undefined) => {
+          on(tx.objectStore("activeState").get(careerId), (record: ActiveRecord | undefined) => {
+            if (head && !head.deleted) result({ head, record });
+            else if (record) throw new CareerStorageError("invalid-data");
+            else result(null);
+          });
         });
       });
-    });
+    return stored && snapshotFrom(stored.head, stored.record);
   }
 
   private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "fresh" | "save" | "restore",
@@ -211,14 +213,23 @@ export class IndexedDBCareerRepository implements CareerRepository {
           state.put({ careerId: career.careerId, revision, payload } satisfies ActiveRecord);
           for (const name of projectionStores) {
             const store = tx.objectStore(name);
-            const cursor = store.index("byCareerSeason").openKeyCursor([career.careerId, career.season]);
-            on(cursor, entry => {
-              if (entry) {
-                store.delete(entry.primaryKey);
-                entry.continue();
-              } else {
-                for (const row of rows[name]) store.add(row);
+            if (!head || head.deleted) {
+              for (const row of rows[name]) store.add(row);
+              continue;
+            }
+            const keyPath = store.keyPath as string[];
+            const keyFor = (row: object) => keyPath.map(field => (row as Record<string, string>)[field]);
+            on(store.index("byCareerSeason").getAll([career.careerId, career.season]), previous => {
+              const pending = new Map(rows[name].map(row => [JSON.stringify(keyFor(row)), row]));
+              for (const existing of previous) {
+                const key = keyFor(existing);
+                const serializedKey = JSON.stringify(key);
+                const replacement = pending.get(serializedKey);
+                if (!replacement) store.delete(key);
+                else if (JSON.stringify(replacement) !== JSON.stringify(existing)) store.put(replacement);
+                pending.delete(serializedKey);
               }
+              for (const row of pending.values()) store.add(row);
             });
           }
           result(metadata(next));

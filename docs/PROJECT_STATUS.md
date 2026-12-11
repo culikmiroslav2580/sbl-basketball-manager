@@ -55,3 +55,7 @@ Po potvrdení zatvorenia ostatných kariet sa existujúca kariéra skopíruje a 
 ## Fáza 5.3.3 · Správca kariér
 
 Správca na `/kariery` zobrazuje samostatné uloženia. Podporuje pomenovanie, prepínanie, kopírovanie, export a overený import súborov `.sblsave`, manuálne zálohy, obnovu a potvrdené vymazanie. [Správa kariér](CAREER_MANAGER.md) · [Overenie](CAREER_MANAGER_TEST_REPORT.md).
+
+## Fáza 5.3.4 · Záťažové overenie úložiska
+
+Chromium overilo objem 1, 5, 10, 20 a 50 dokončených sezón uložených ako samostatné kariéry. Porovnanie indexov pri zápise odstránilo zbytočné prepisovanie nezmenených záznamov. [Merania a integrita](STORAGE_STRESS_TEST_REPORT.md) · [Plán úložiska pre viac sezón](MULTI_SEASON_STORAGE_PLAN.md).
