@@ -26,7 +26,7 @@ export function makeSnapshot(career: CampaignCareer): CareerSnapshot {
   }
 }
 
-async function checksum(payload: string): Promise<string> {
+export async function checksum(payload: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) throw new CareerStorageError("unavailable");
   const bytes = await subtle.digest("SHA-256", new TextEncoder().encode(payload));

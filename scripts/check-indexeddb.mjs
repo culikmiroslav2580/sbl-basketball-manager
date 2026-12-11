@@ -6,30 +6,55 @@ import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
-import { load, playLeague, preparedCareer, preseason } from "./audit-league-season.mjs";
+import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
+import { checkMigrationCases } from "./storage-migration-cases.mjs";
+import { checkProductionStorageUI } from "./storage-production-ui.mjs";
 import { playoffDay } from "./audit-postseason.mjs";
 
 const require = createRequire(import.meta.url);
-const { createBaseCampaign } = load("../src/lib/career-state.ts");
+const { createBaseCampaign, legacyCampaign, parseCampaign } = load("../src/lib/career-state.ts");
+const { advanceGameTime } = load("../src/lib/daily-events.ts");
+const { nextScheduledMatch } = load("../src/lib/game-calendar.ts");
+const { playNextMatch } = load("../src/lib/simulation/campaign.ts");
+const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { enterLeague } = load("../src/lib/competition/league-state.ts");
 const { totalRounds } = load("../src/lib/competition/league-rules.ts");
 const { enterPostseason, postseasonView } = load("../src/lib/competition/postseason.ts");
 const { seasonHistory } = load("../src/lib/competition/season-history.ts");
 const { assignTraining } = load("../src/lib/players/training.ts");
+const { playerWellbeing } = load("../src/lib/players/wellbeing-state.ts");
 const { hireCoach } = load("../src/lib/coaching-staff.ts");
 const { coachCatalog } = load("../src/data/coaching-staff.ts");
 
-function completeCareer() {
+function careerFixtures() {
+  const cases = [];
   let career = preparedCareer("levice", "sbl-storage-5.3.1");
-  career = preseason(assignTraining(career, career.contracts.map(c => c.playerId), { plan: "shooting", intensity: "medium" }));
+  career = assignTraining(career, career.contracts.map(c => c.playerId), { plan: "shooting", intensity: "medium" });
+  const capture = (name, state) => {
+    const raw = JSON.stringify(state);
+    const expected = parseCampaign(raw);
+    assert.deepEqual(expected, JSON.parse(raw));
+    cases.push({ name, raw, expected });
+  };
+  capture("before-first-match", career);
+  career = advanceGameTime(career, "event");
+  career = playNextMatch(repairInjuryLineup(career), nextScheduledMatch(career).fixtureId, playerCatalog);
+  capture("preparation", career);
+  career = preseason(career);
   career = hireCoach(career, coachCatalog.find(c => c.role === "shooting" && c.quality === 39).id, career.calendar.day);
   career = enterLeague(career);
-  for (let round = 0; round < totalRounds; round++) career = playLeague(career);
+  for (let round = 0; round < totalRounds; round++) {
+    career = playLeague(career);
+    if (round === 9) capture("regular-season", career);
+  }
   career = enterPostseason(career);
+  career = playoffDay(career);
+  capture("during-playoffs", career);
   while (!postseasonView(career).champion) career = playoffDay(career);
   assert.ok(career.staff.hires.length && career.postseason.games.length);
   assert.ok(career.contracts.some(c => c.instance.development?.training?.trainingXp > 0));
-  return JSON.parse(JSON.stringify(career));
+  capture("completed-season", career);
+  return cases;
 }
 
 // Use the existing TypeScript compiler to load the actual adapter in the browser.
@@ -71,14 +96,27 @@ function browserBundle(entries) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts"].map(name => resolve(root, name)));
-const complete = completeCareer();
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts"].map(name => resolve(root, name)));
+const fixtures = careerFixtures();
+const complete = fixtures.at(-1).expected;
+const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)
+  .reduce((sum, contract) => sum + playerWellbeing(contract)[7].length, 0);
+assert.ok(injuryEntries > 0, "representative fixture includes injury history");
 const startedAt = "2026-09-24T00:00:00.000Z";
 const small = createBaseCampaign("levice", "sbl-storage-small", startedAt);
+const v2Source = JSON.stringify({ version: 2, mode: "campaign", clubId: "inter", season: small.season, budgetEur: 612345, startedAt });
+const { calendar: discarded, ...withoutCalendar } = small;
+assert.ok(discarded);
+const v3LegacySource = JSON.stringify(withoutCalendar);
+fixtures.push(
+  { name: "v3-without-calendar", raw: v3LegacySource, expected: parseCampaign(v3LegacySource) },
+  { name: "v2", raw: v2Source, expected: parseCampaign(v2Source) },
+  { name: "demo-club-v1", raw: null, legacy: "levice", expected: legacyCampaign("levice") },
+);
 const growth = Object.fromEntries(["simulation", "world", "league", "postseason", "contracts", "playerMarket", "staff", "economy", "transactions", "calendar"].map(key =>
   [key, Buffer.byteLength(JSON.stringify(complete[key] ?? null))]));
 const bytes = Buffer.byteLength(JSON.stringify(complete));
-console.log(JSON.stringify({ completeSeason: { bytes, growth, fixtures: 20 + complete.world.games.length + complete.league.games.length + complete.postseason.games.length } }));
+console.log(JSON.stringify({ completeSeason: { bytes, growth, injuryEntries, fixtures: 20 + complete.world.games.length + complete.league.games.length + complete.postseason.games.length } }));
 
 const server = createServer((request, response) => {
   if (request.url === "/adapter.js") response.writeHead(200, { "Content-Type": "text/javascript" }).end(bundle);
@@ -268,10 +306,10 @@ try {
     v1.close();
     equal(await upgraded.loadCareer(small.careerId), small, "v1 snapshot preserved");
     await upgraded.saveCareer(next, 0);
-    const v2 = await open(legacy);
-    ensure(v2.version === 2 && v2.objectStoreNames.length === 7, "schema upgraded");
-    v2.close();
-    const newer = await open(legacy, 3);
+    const v3 = await open(legacy);
+    ensure(v3.version === 3 && v3.objectStoreNames.length === 8, "schema upgraded");
+    v3.close();
+    const newer = await open(legacy, 4);
     newer.close();
     await rejects(upgraded.checkAvailability(), "incompatible");
     checks.push("schema upgrade, blocked upgrade recovery, versionchange close, and downgrade refusal");
@@ -285,7 +323,9 @@ try {
   assert.deepEqual(result.loaded, complete);
   assert.deepEqual(seasonHistory(result.loaded), seasonHistory(complete));
   delete result.loaded;
-  console.log(JSON.stringify({ browser: browser.version(), ...result }, null, 2));
+  const migration = await page.evaluate(checkMigrationCases, { id, fixtures });
+  console.log(JSON.stringify({ browser: browser.version(), ...result, migration }, null, 2));
+  if (process.env.SBL_PREVIEW_URL) await checkProductionStorageUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

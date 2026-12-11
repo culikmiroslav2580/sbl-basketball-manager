@@ -2,7 +2,7 @@ import { postseasonView } from "../competition/postseason";
 import type { CampaignCareer } from "../career-state";
 
 export const CAREER_DATABASE_NAME = "sbl-manager";
-export const CAREER_DATABASE_VERSION = 2;
+export const CAREER_DATABASE_VERSION = 3;
 
 export const projectionStores = ["playerInstances", "matchArchives", "seasonArchives", "financialRecords"] as const;
 export type ProjectionStore = typeof projectionStores[number];
@@ -32,6 +32,7 @@ export function upgradeSchema(db: IDBDatabase, oldVersion: number) {
       if (name === "playerInstances" || name === "financialRecords") store.createIndex("byCareerClub", ["careerId", "clubId"]);
     }
   }
+  if (oldVersion < 3) db.createObjectStore("production");
 }
 
 /** Lightweight indexes into the authoritative snapshot, with no copied payloads. */

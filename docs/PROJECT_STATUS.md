@@ -14,7 +14,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Herný potenciál sa zobrazuje ako simulované rozpätie podľa dostupných dokladov. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
 
-Kariéra sa ukladá lokálne v prehliadači. Pred prvým zápisom po aktualizácii vznikne záloha pôvodného uloženia. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a perzistentných AI súperov.
+Kariéra sa ukladá lokálne v prehliadači. Od fázy 5.3.2 je primárnym úložiskom IndexedDB. Migrácia ponechá pôvodné localStorage údaje aj zálohy. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a perzistentných AI súperov.
 
 ## Fáza 4.0 · Základná časť
 
@@ -47,3 +47,7 @@ Používateľ aj AI môžu zamestnať simulovaných trénerov za rovnakých fina
 ## Fáza 5.3.1 · Architektúra IndexedDB
 
 Asynchrónne rozhranie pre kariéry má samostatný IndexedDB adaptér so siedmimi kolekciami, transakčnou kontrolou revízie, zálohami a overeným prenosovým formátom. Produkčná hra naďalej používa existujúce localStorage. Test v reálnom Chromium porovnal kompletnú sezónu vrátane tréningu, personálu a play-off po uložení, importe a obnove. [Audit a overenie](STORAGE_ARCHITECTURE.md) · [Schéma](INDEXEDDB_SCHEMA.md) · [Plán migrácie](STORAGE_MIGRATION_PLAN.md).
+
+## Fáza 5.3.2 · Bezpečná migrácia kariéry
+
+Po potvrdení zatvorenia ostatných kariet sa existujúca kariéra skopíruje a overí pred aktiváciou IndexedDB. Prerušený prechod sa dá zopakovať. Konflikt so starým klientom pozastaví zápisy a umožní samostatne exportovať obe dostupné kópie. Nové kariéry a ďalšie zmeny sa ukladajú transakčne. [Migračný protokol](STORAGE_MIGRATION_PLAN.md) · [Overenie](STORAGE_MIGRATION_REPORT.md).

@@ -1,6 +1,6 @@
 # Schéma IndexedDB
 
-Databáza `sbl-manager` má verziu schémy **2**. Verzia schémy, verzia prenosového formátu a verzia hernej snímky sa vyvíjajú samostatne.
+Databáza `sbl-manager` má verziu schémy **3**. Verzia schémy, verzia prenosového formátu a verzia hernej snímky sa vyvíjajú samostatne.
 
 | Kolekcia | Primárny kľúč | Vedľajšie indexy | Obsah |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ Databáza `sbl-manager` má verziu schémy **2**. Verzia schémy, verzia prenoso
 | `matchArchives` | `[careerId, seasonId, fixtureId]` | `byCareer`, `byCareerSeason`, `byFixture` | ID a fáza odohraného zápasu z prípravy, ligy alebo play-off. |
 | `seasonArchives` | `[careerId, seasonId]` | `byCareer`, `byCareerSeason` | Evidenčný záznam sezóny so stavom ukončenia, počtom zápasov a majstrom. |
 | `financialRecords` | `[careerId, seasonId, recordId]` | `byCareer`, `byCareerSeason`, `byCareerClub`, `byFixture` | Odkazy na podpisy, vylepšenia, prípravné doklady a odmeny či zápasy s účtovaním odvodeným z výsledku. |
+| `production` | `career` | — | Záznam prechodu a identita aktívnej produkčnej kariéry. |
 | `backups` | `backupId` | `byCareer`, `byCareerRevision` | Nemenná explicitná záloha s časom, revíziou a dokumentom v prenosovom formáte. |
 
 `byCareerSeason` používa `[careerId, seasonId]`, `byCareerClub` používa `[careerId, clubId]` a `byCareerRevision` používa `[careerId, revision]`. Odkaz na spoločné súťažné účtovanie je viazaný na zápas, preto nemá samostatný klubový index. Kľúče zápasu a hráča sú kvalifikované kariérou aj sezónou. Indexy zámerne nezdvojujú štatistiky, replay, atribúty hráčov, katalóg ani peňažné sumy. V tejto fáze odkazujú do aktívnej snímky. Sezónny súhrn vrátane ocenení vypočítava existujúca funkcia `seasonHistory` z uložených zápasov.
@@ -30,6 +31,6 @@ Import najprv skontroluje formát, verziu, kontrolný súčet a doménu. Existuj
 
 ## Aktualizácia schémy
 
-Verzia 1 reprezentuje základné úložiská `careers`, `activeState` a `backups`. Verzia 2 k nim pridáva štyri indexové kolekcie. Aktualizácia prebehne v natívnej verzovacej transakcii bez prepisu existujúcich snímok. Pri eventuálnom prechode z prototypu v1 sa jeho indexové riadky naplnia pri nasledujúcom úspešnom zápise danej kariéry. Existujúce produkčné localStorage kľúče sú mimo tejto schémy.
+Verzia 1 reprezentuje základné úložiská `careers`, `activeState` a `backups`. Verzia 2 k nim pridáva štyri indexové kolekcie. Aktualizácia prebehne v natívnej verzovacej transakcii bez prepisu existujúcich snímok. Pri eventuálnom prechode z prototypu v1 sa jeho indexové riadky naplnia pri nasledujúcom úspešnom zápise danej kariéry. Verzia 3 pridáva kolekciu `production`. Zápis kariéry a zmena aktívneho ukazovateľa sa dokončia v jednej transakcii. Aktivácia migrácie atomicky overí pripravený stav a zmení fázu protokolu. Pôvodné localStorage kľúče ostávajú mimo schémy. [Migračný protokol](STORAGE_MIGRATION_PLAN.md)
 
 Otvorené pripojenia adaptéra sa pri `versionchange` zatvoria. Ak iné pripojenie upgrade zablokuje, adaptér vráti chybu `blocked` s pokynom zatvoriť ostatné karty. Pôvodnú zablokovanú žiadosť nemožno okamžite odstrániť z frontu. Ak dostane príležitosť vykonať upgrade neskôr, adaptér jej verzovaciu transakciu preruší. Ďalšie otvorenie môže aktualizáciu zopakovať. Prístup ku schéme novšej ako podporuje adaptér sa odmietne.

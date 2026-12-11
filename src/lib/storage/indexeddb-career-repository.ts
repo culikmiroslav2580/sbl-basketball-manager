@@ -7,6 +7,25 @@ type Head = CareerMetadata & { initialBudgetEur: number; deleted?: true };
 type ActiveRecord = { careerId: string; revision: number; payload: string };
 type BackupRecord = CareerBackup & { document: string };
 
+export type ProductionMarker = { sourceHash: string } & (
+  | { phase: "empty" }
+  | { phase: "copying"; careerId: string; revision: number }
+  | { phase: "active"; careerId: string; migrated: boolean }
+);
+
+const productionKey = "career";
+type ProductionChange = {
+  expected: ProductionMarker;
+  guard: () => void;
+  next?: Extract<ProductionMarker, { phase: "active" }>;
+  previousRevision?: number;
+};
+
+function expectMarker(actual: ProductionMarker | undefined, expected: ProductionMarker) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new CareerStorageError("conflict");
+}
+
+
 function translate(error: unknown): CareerStorageError {
   if (error instanceof CareerStorageError) return error;
   const name = error instanceof DOMException ? error.name : "";
@@ -160,15 +179,17 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
-  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "save" | "restore"): Promise<CareerMetadata> {
+  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "save" | "restore",
+    production?: ProductionChange): Promise<CareerMetadata> {
     const db = await this.open();
     const { career } = snapshot;
     const rows = projectCareer(career);
-    return transaction(db, activeStores, "readwrite", (tx, result, on) => {
+    return transaction(db, production ? [...activeStores, "production"] : activeStores, "readwrite", (tx, result, on) => {
       const careers = tx.objectStore("careers");
       const state = tx.objectStore("activeState");
-      on(careers.get(career.careerId), (head: Head | undefined) => {
+      const persist = () => on(careers.get(career.careerId), (head: Head | undefined) => {
         checkActive(head, expected);
+        if (head?.deleted && production) throw new CareerStorageError("conflict");
         if (head && (
           head.clubId !== career.clubId || head.startedAt !== career.startedAt
           || head.initialBudgetEur !== career.initialBudgetEur || head.seasonId !== career.season
@@ -184,6 +205,8 @@ export class IndexedDBCareerRepository implements CareerRepository {
           const payload = revision === career.revision ? snapshot.payload : JSON.stringify({ ...career, revision });
           const next: Head = { careerId: career.careerId, clubId: career.clubId, seasonId: career.season,
             initialBudgetEur: career.initialBudgetEur, startedAt: career.startedAt, revision, updatedAt: new Date().toISOString() };
+          production?.guard();
+          if (production?.next) tx.objectStore("production").put(production.next, productionKey);
           careers.put(next);
           state.put({ careerId: career.careerId, revision, payload } satisfies ActiveRecord);
           for (const name of projectionStores) {
@@ -201,7 +224,81 @@ export class IndexedDBCareerRepository implements CareerRepository {
           result(metadata(next));
         });
       });
+      if (!production) persist();
+      else on(tx.objectStore("production").get(productionKey), marker => {
+        expectMarker(marker, production.expected);
+        if (production.next && production.expected.phase === "active") {
+          on(careers.get(production.expected.careerId), previous => {
+            checkActive(previous, production.previousRevision!);
+            persist();
+          });
+        } else persist();
+      });
     });
+  }
+
+  async readProduction(): Promise<ProductionMarker | undefined> {
+    return transaction(await this.open(), ["production"], "readonly", (tx, result, on) =>
+      on(tx.objectStore("production").get(productionKey), (marker: ProductionMarker | undefined) => {
+        if (marker !== undefined && (!marker || !/^[a-f0-9]{64}$/.test(marker.sourceHash) ||
+          (marker.phase !== "empty" && ((marker.phase !== "copying" && marker.phase !== "active")
+            || typeof marker.careerId !== "string" || !marker.careerId
+            || (marker.phase === "active" && typeof marker.migrated !== "boolean"))))) {
+          throw new CareerStorageError("invalid-data");
+        }
+        if (marker?.phase === "copying") checkRevision(marker.revision);
+        result(marker);
+      }));
+  }
+
+  async beginProduction(marker: ProductionMarker, guard: () => void): Promise<void> {
+    return transaction(await this.open(), ["production"], "readwrite", (tx, result, on) => {
+      const store = tx.objectStore("production");
+      on(store.get(productionKey), previous => {
+        if (previous !== undefined) expectMarker(previous, marker);
+        guard();
+        if (previous === undefined) store.add(marker, productionKey);
+        result(undefined);
+      });
+    });
+  }
+
+  async stageMigration(career: CampaignCareer, expected: Extract<ProductionMarker, { phase: "copying" }>, guard: () => void) {
+    if (career.careerId !== expected.careerId || career.revision !== expected.revision) throw new CareerStorageError("invalid-data");
+    return this.write(makeSnapshot(career), null, "new", { expected, guard });
+  }
+
+  async activateMigration(expected: Extract<ProductionMarker, { phase: "copying" }>, career: CampaignCareer, guard: () => void) {
+    const { payload } = makeSnapshot(career);
+    await transaction<void>(await this.open(), ["production", "careers", "activeState"], "readwrite", (tx, result, on) => {
+      const store = tx.objectStore("production");
+      on(store.get(productionKey), actual => {
+        expectMarker(actual, expected);
+        on(tx.objectStore("careers").get(expected.careerId), head => {
+          checkActive(head, expected.revision);
+          on(tx.objectStore("activeState").get(expected.careerId), (record: ActiveRecord | undefined) => {
+            if (record?.revision !== expected.revision || record.payload !== payload) throw new CareerStorageError("invalid-data");
+            guard();
+            const active: ProductionMarker = { phase: "active", sourceHash: expected.sourceHash, careerId: expected.careerId, migrated: true };
+            store.put(active, productionKey);
+            result(undefined);
+          });
+        });
+      });
+    });
+  }
+
+  async createProduction(career: CampaignCareer, expected: Exclude<ProductionMarker, { phase: "copying" }>,
+    previousRevision: number | undefined, guard: () => void) {
+    if (expected.phase === "active") checkRevision(previousRevision!);
+    return this.write(makeSnapshot(career), null, "new", { expected, guard, previousRevision,
+      next: { phase: "active", sourceHash: expected.sourceHash, careerId: career.careerId, migrated: expected.phase === "active" && expected.migrated } });
+  }
+
+  async saveProduction(career: CampaignCareer, revision: number, expected: Extract<ProductionMarker, { phase: "active" }>, guard: () => void) {
+    checkRevision(revision);
+    if (career.careerId !== expected.careerId || career.revision !== revision + 1) throw new CareerStorageError("invalid-data");
+    return this.write(makeSnapshot(career), revision, "save", { expected, guard });
   }
 
   async createCareer(career: CampaignCareer): Promise<CareerMetadata> {
@@ -251,19 +348,26 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
-  async createBackup(careerId: string, expectedRevision: number): Promise<CareerBackup> {
+  async createBackup(careerId: string, expectedRevision: number, checkpoint?: "league" | "postseason"): Promise<CareerBackup> {
     checkRevision(expectedRevision);
     const snapshot = await this.read(careerId);
     if (!snapshot) throw new CareerStorageError("not-found");
     if (snapshot.career.revision !== expectedRevision) throw new CareerStorageError("conflict");
     const document = await encodeTransfer(snapshot);
-    const backup = { backupId: Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join(""), careerId, revision: expectedRevision, createdAt: new Date().toISOString() };
+    const backupId = checkpoint ? JSON.stringify([careerId, expectedRevision, checkpoint])
+      : Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+    const backup = { backupId, careerId, revision: expectedRevision, createdAt: new Date().toISOString() };
     const db = await this.open();
     return transaction(db, ["careers", "backups"], "readwrite", (tx, result, on) => {
       on(tx.objectStore("careers").get(careerId), (head: Head | undefined) => {
         checkActive(head, expectedRevision);
-        tx.objectStore("backups").add({ ...backup, document } satisfies BackupRecord);
-        result(backup);
+        const backups = tx.objectStore("backups");
+        on(backups.get(backupId), (existing: BackupRecord | undefined) => {
+          if (existing && (!checkpoint || existing.careerId !== careerId || existing.revision !== expectedRevision
+            || existing.document !== document)) throw new CareerStorageError("invalid-data");
+          if (!existing) backups.add({ ...backup, document } satisfies BackupRecord);
+          result({ ...backup, createdAt: existing?.createdAt ?? backup.createdAt });
+        });
       });
     });
   }

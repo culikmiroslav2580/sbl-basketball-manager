@@ -18,12 +18,13 @@ export type CareerBackup = {
 
 export type CareerStorageErrorCode =
   | "unavailable" | "not-found" | "conflict" | "invalid-data" | "incompatible"
-  | "quota" | "blocked" | "aborted" | "storage-error";
+  | "legacy-conflict" | "quota" | "blocked" | "aborted" | "storage-error";
 
 const messages: Record<CareerStorageErrorCode, string> = {
   unavailable: "Úložisko kariér nie je v tomto prehliadači alebo režime dostupné.",
   "not-found": "Kariéra alebo záloha sa nenašla.",
   conflict: "Kariéra už existuje alebo sa medzičasom zmenila. Načítaj aktuálnu verziu.",
+  "legacy-conflict": "Pôvodné uloženie sa zmenilo alebo chýba záznam migrácie. Zatvor ostatné karty a exportuj dostupné kópie na obnovu.",
   "invalid-data": "Údaje kariéry alebo zálohy sú poškodené alebo neplatné.",
   incompatible: "Verzia úložiska alebo formátu kariéry nie je podporovaná.",
   quota: "Prehliadač nemá dostatok miesta na uloženie kariéry.",

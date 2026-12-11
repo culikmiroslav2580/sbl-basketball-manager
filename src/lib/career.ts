@@ -2,115 +2,155 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { findClub } from "../data/clubs";
-import {
-  CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY,
-  createCampaign, initializeWorld, legacyCampaign, parseCampaign,
-} from "./career-state";
+import { initializeWorld, type CampaignCareer } from "./career-state";
+import { CareerStorageError } from "./storage/career-repository";
+import { IndexedDBCareerRepository } from "./storage/indexeddb-career-repository";
+import { isCareerSourceKey, ProductionCareerStorage, type ProductionState } from "./storage/production-career";
 
-const CHANGE_EVENT = "sbl-career-change";
+type Expected = Pick<CampaignCareer, "careerId" | "revision">;
+export type CareerView = ProductionState
+  | { phase: "initializing" | "loading" }
+  | { phase: "migrating"; step: number }
+  | { phase: "saving"; career: CampaignCareer | null }
+  | { phase: "conflict" | "error"; message: string };
 
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(CHANGE_EVENT, callback);
-  };
+const initial: CareerView = { phase: "initializing" };
+let view = initial as CareerView;
+const listeners = new Set<() => void>();
+let busy = false;
+let reloadAfterOperation = false;
+let channel: BroadcastChannel | undefined;
+const storage = new ProductionCareerStorage(new IndexedDBCareerRepository(), {
+  getItem: key => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+});
+
+function publish(next: CareerView) {
+  view = next;
+  for (const listener of listeners) listener();
 }
 
-// A primitive snapshot stays referentially stable for useSyncExternalStore.
-function snapshot() {
-  try {
-    const current = window.localStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    if (current !== null) return `current:${current}`;
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    return legacy === null ? "empty" : `legacy:${legacy}`;
-  } catch {
-    return "unavailable";
+async function withCareerLock<T>(task: () => Promise<T>) {
+  return typeof navigator.locks?.request === "function"
+    ? navigator.locks.request("sbl-manager:campaign-write", task) : task();
+}
+
+function showError(error: unknown) {
+  const cause = error instanceof CareerStorageError ? error : new CareerStorageError("storage-error", error);
+  publish({ phase: cause.code === "conflict" || cause.code === "legacy-conflict" ? "conflict" : "error", message: cause.message });
+}
+
+async function refresh(showLoading = false) {
+  if (busy) {
+    reloadAfterOperation = true;
+    return;
   }
+  busy = true;
+  if (showLoading || view.phase === "initializing") publish({ phase: "loading" });
+  try {
+    const next = await withCareerLock(() => storage.load());
+    // Avoid re-rendering every screen after background checks of the same revision.
+    if (!(next.phase === "ready" && view.phase === "ready" && next.career.careerId === view.career.careerId
+      && next.career.revision === view.career.revision)) publish(next);
+  } catch (error) {
+    showError(error);
+  } finally {
+    busy = false;
+    if (reloadAfterOperation) {
+      reloadAfterOperation = false;
+      void refresh();
+    }
+  }
+}
+
+function onStorage(event: StorageEvent) {
+  if (isCareerSourceKey(event.key)) void refresh();
+}
+
+function onVisible() {
+  if (document.visibilityState === "visible") void refresh();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    try {
+      channel = new BroadcastChannel("sbl-manager:career-revisions");
+      channel.onmessage = () => { void refresh(); };
+    } catch { /* CAS and focus revalidation still apply without BroadcastChannel. */ }
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    // Defer publishing until after subscription, including during hydration.
+    queueMicrotask(() => { if (listeners.size) void refresh(); });
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      channel?.close();
+      channel = undefined;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    }
+  };
 }
 
 export function useCareer() {
-  const raw = useSyncExternalStore(subscribe, snapshot, () => null);
-  const career = useMemo(() => {
-    const parsed = raw?.startsWith("current:") ? parseCampaign(raw.slice(8))
-      : raw?.startsWith("legacy:") ? legacyCampaign(raw.slice(7)) : null;
-    return parsed && initializeWorld(parsed);
-  }, [raw]);
-  return {
-    ready: raw !== null,
-    career,
-    club: findClub(career?.clubId),
-    // Protect malformed saves as well: only explicit confirmation may replace them.
-    hasSavedData: Boolean(raw && raw !== "unavailable" && raw !== "empty"),
-    storageUnavailable: raw === "unavailable",
-  };
+  const state = useSyncExternalStore(subscribe, () => view, () => initial);
+  const saved = state.phase === "ready" || state.phase === "saving" ? state.career : null;
+  const career = useMemo(() => saved && initializeWorld(saved), [saved]);
+  return { state, career, club: findClub(career?.clubId) };
 }
 
-async function withCampaignWrite<T>(update: () => T): Promise<T> {
-  if (navigator.locks) return navigator.locks.request("sbl-manager:campaign-write", update);
-  return update();
-}
-
-export async function saveCareer(id: string, replaceExisting = false) {
-  return withCampaignWrite(() => {
-    const current = window.localStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if ((current !== null || legacy !== null) && !replaceExisting) {
-      throw new Error("Uložená kariéra už existuje. Potvrď jej nahradenie.");
-    }
-    const career = createCampaign(id);
-    // A single atomic write. Legacy saves and any future online namespace stay intact.
-    window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(career));
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  });
-}
-
-function saveBackup(key: string, value: string) {
+async function commit(task: () => Promise<Extract<ProductionState, { phase: "ready" }>>, nextView: CareerView) {
+  if (busy) throw new CareerStorageError("conflict");
+  busy = true;
+  publish(nextView);
+  let committed = false;
   try {
-    if (window.localStorage.getItem(key) !== null) return;
-    window.localStorage.setItem(key, value);
-    if (window.localStorage.getItem(key) !== value) throw new Error("Záloha sa nedá načítať.");
-  } catch {
-    throw new Error("Zálohu kariéry sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska. Pôvodná kariéra zostala zachovaná.");
+    publish(await withCareerLock(task));
+    committed = true;
+    try { channel?.postMessage("changed"); } catch { /* Revalidation does not depend on notifications. */ }
+  } catch (error) {
+    if (error instanceof CareerStorageError) showError(error);
+    else await storage.load().then(publish, showError); // Ordinary game-rule errors stay with the initiating control.
+    throw error;
+  } finally {
+    busy = false;
+    if (reloadAfterOperation) {
+      reloadAfterOperation = false;
+      // Preserve a failed action's visible error until an explicit retry or another external event.
+      if (committed) void refresh();
+    }
   }
 }
 
-/** Re-read under a browser lock, then validate the expected active career/revision. */
-export async function mutateCareer(
-  expected: Pick<import("./career-state").CampaignCareer, "careerId" | "revision">,
-  transform: (career: import("./career-state").CampaignCareer) => import("./career-state").CampaignCareer,
-) {
-  const update = () => {
-    const raw = window.localStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    const current = raw !== null ? parseCampaign(raw) : legacyCampaign(window.localStorage.getItem(LEGACY_STORAGE_KEY));
-    if (!current) throw new Error("Uložená kariéra nie je dostupná. Obnov stránku.");
-    if (current.careerId !== expected.careerId || current.revision !== expected.revision) throw new Error("Kariéra sa zmenila v inom okne. Skontroluj aktuálnu súpisku a akciu zopakuj.");
-    const next = transform(initializeWorld(current));
-    if (next.careerId !== current.careerId || next.clubId !== current.clubId || next.initialBudgetEur !== current.initialBudgetEur || next.revision !== current.revision + 1) throw new Error("Neplatná zmena identity alebo verzie kariéry.");
-    const serialized = JSON.stringify(next);
-    if (!parseCampaign(serialized)) throw new Error("Zmenu kariéry sa nepodarilo overiť.");
-    const rawSave = raw === null ? null : JSON.parse(raw);
-    if (!current.world) {
-      saveBackup(`sbl-manager:backup:game-world-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
-    }
-    const calendarMigration = rawSave === null || !Object.hasOwn(rawSave, "calendar");
-    if (calendarMigration) {
-      saveBackup(`sbl-manager:backup:game-calendar-v1:${current.careerId}`, raw ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)!);
-    }
-    saveBackup(`sbl-manager:backup:player-system-v1:${current.careerId}`, raw ?? JSON.stringify(current));
-    if (next.league && !current.league) {
-      saveBackup(`sbl-manager:backup:league-v1:${current.careerId}`, raw ?? JSON.stringify(current));
-    }
-    if (next.postseason && !current.postseason) {
-      saveBackup(`sbl-manager:backup:postseason-v1:${current.careerId}`, raw ?? JSON.stringify(current));
-    }
-    try {
-      window.localStorage.setItem(CAMPAIGN_STORAGE_KEY, serialized);
-    } catch {
-      throw new Error("Zmenu sa nepodarilo uložiť. Skontroluj voľné miesto úložiska. Pôvodná kariéra zostala zachovaná.");
-    }
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  };
-  await withCampaignWrite(update); // Revision guard also works without Web Locks.
+export function retryCareerStorage() {
+  void refresh(true);
+}
+
+export async function migrateCareer() {
+  if (view.phase !== "migration-required") return;
+  await commit(() => storage.migrate(step => { publish({ phase: "migrating", step }); }), { phase: "migrating", step: 0 });
+}
+
+export async function saveCareer(clubId: string, expected: Expected | null) {
+  if (view.phase !== "ready" && view.phase !== "empty") throw new CareerStorageError("conflict");
+  await commit(() => storage.create(clubId, expected), { phase: "saving", career: view.phase === "ready" ? view.career : null });
+}
+
+export async function mutateCareer(expected: Expected, transform: (career: CampaignCareer) => CampaignCareer) {
+  if (view.phase !== "ready") throw new CareerStorageError("conflict");
+  await commit(() => storage.mutate(expected, transform), { phase: "saving", career: view.career });
+}
+
+export function exportLegacyCareer() {
+  return storage.exportLegacy();
+}
+
+export function exportIndexedDBCareer() {
+  return storage.exportIndexedDB();
 }

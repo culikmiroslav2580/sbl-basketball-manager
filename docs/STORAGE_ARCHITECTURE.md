@@ -1,8 +1,8 @@
 # Úložisko kariéry
 
-Fáza 5.3.1 pridáva samostatné asynchrónne rozhranie `CareerRepository` a jeho prehliadačový adaptér `IndexedDBCareerRepository`. Produkčný tok hry naďalej používa `src/lib/career.ts` a localStorage. IndexedDB sa otvorí až po výslovnom volaní adaptéra.
+Produkčný tok od fázy **5.3.2** ukladá aktívnu a nové kariéry cez asynchrónny `CareerRepository` do IndexedDB. Pôvodný localStorage slúži počas migrácie ako zdroj a po prechode zostáva zachovaný na obnovu. `useCareer` odoberá stav z klientského úložiska Reactu. Hra rozlišuje inicializáciu, načítavanie, migráciu, pripravený stav, ukladanie, konflikt a chybu.
 
-## Audit produkčného localStorage
+## Audit pôvodného localStorage
 
 | Kľúč | Použitie |
 | --- | --- |
@@ -16,7 +16,7 @@ Fáza 5.3.1 pridáva samostatné asynchrónne rozhranie `CareerRepository` a jeh
 
 `parseCampaign` overuje identity, vlastníctvo a zmluvy, nomináciu, plán zápasov a výsledky, konzistenciu sveta, kalendár, nové herné polia a rozpočet vrátane rezerv. Podporuje staršie obálky v2 a doplnenie chýbajúceho kalendára. `initializeWorld` dopĺňa herný svet a chýbajúce hráčske inštancie samostatne. Export IndexedDB v1 vyžaduje už validný stav v3 s kalendárom a zachová jeho údaje bez tejto inicializácie.
 
-`useCareer` číta synchronnú textovú snímku cez `useSyncExternalStore`. Pripravenosť pri hydratácii, ochrana poškodeného uloženia, výber klubu, obal kariérnych stránok a následné herné akcie závisia od tohto toku. Zmena sa oznamuje cez `storage` v cudzích kartách a `sbl-career-change` v aktuálnej karte. `mutateCareer` pred zápisom znova načíta stav, porovná ID a revíziu a pripraví zálohy. Web Lock `sbl-manager:campaign-write` serializuje spolupracujúce karty tam, kde je podporovaný. Bez neho kontrola revízie a následný `setItem` netvoria spoločnú transakciu. Zálohy sa zapisujú po jednej, takže vytvorená záloha môže zostať aj po zlyhaní zápisu nového aktívneho stavu. Pri zlyhaní zálohy alebo aktívneho zápisu sa pôvodný stav ponechá.
+Pôvodný `useCareer` čítal synchronnú textovú snímku cez `useSyncExternalStore`. Pripravenosť pri hydratácii, ochrana poškodeného uloženia, výber klubu, obal kariérnych stránok a následné herné akcie závisia od tohto toku. Zmena sa oznamovala cez `storage` v cudzích kartách a `sbl-career-change` v aktuálnej karte. Pôvodný `mutateCareer` pred zápisom znova načítal stav, porovnal ID a revíziu a pripravil zálohy. Web Lock `sbl-manager:campaign-write` serializuje spolupracujúce karty tam, kde je podporovaný. Bez neho kontrola revízie a následný `setItem` netvoria spoločnú transakciu. Zálohy sa zapisujú po jednej, takže vytvorená záloha môže zostať aj po zlyhaní zápisu nového aktívneho stavu. Pri zlyhaní zálohy alebo aktívneho zápisu sa pôvodný stav ponechá.
 
 ## Dátový objem
 
@@ -38,6 +38,12 @@ Jediná reprezentatívna dokončená sezóna so seedom `sbl-storage-5.3.1` má *
 
 Audit tréningu nameral priemer **109 903 B** rozvojových polí a maximum **111 234 B**. Audit zranení zaznamenal maximum aktívneho stavu **1 844 704 B UTF-8** a súčet s tromi zálohami **5 192 218 B UTF-8**. Audit personálu nameral aktívne maximum **1 842 066 B UTF-8** a maximum s tromi zálohami **5 148 974 jednotiek UTF-16**. Samostatná kontrola v Chromium podľa toho istého auditu namerala **5 158 509 jednotiek UTF-16** vrátane kľúčov. Ide o rôzne vzorky a merné jednotky. [Tréning](TRAINING_BALANCE_REPORT.md) · [Zdravie](INJURY_BALANCE_REPORT.md) · [Personál](COACHING_BALANCE_REPORT.md)
 
+## Produkčná autorita
+
+Kolekcia `production` označuje jedinú aktívnu kariéru. Nová kampaň a jej výber sa zapisujú spolu. Predošlá kariéra si ponechá vlastné ID, stav a zálohy. Pri hernej zmene sa kontroluje vybrané ID aj revízia v tej istej transakcii, ktorá ukladá stav a indexy. `BroadcastChannel` oznamuje potvrdený zápis a karta pri návrate overuje uložený stav. Web Lock používa existujúci názov pre spolupracujúce karty.
+
+Pôvodné kľúče sú po celý čas iba na čítanie. Samostatný jednobajtový príznak prechodu umožňuje odhaliť situáciu, keď IndexedDB zmizla a v prehliadači zostalo staršie uloženie. Jeho zápis prebehne pred aktiváciou. Ak stará karta zmení uloženie, kontrola odtlačku odhalí rozpor a hra pozastaví nové zápisy. [Protokol a obnova](STORAGE_MIGRATION_PLAN.md)
+
 ## Hranice adaptéra
 
 - Herné akcie ďalej pracujú s `CampaignCareer`. Asynchrónny kontrakt definuje vytvorenie, načítanie, uloženie, zoznam, vymazanie, zálohovanie, obnovu, export a import. Serverový adaptér môže zaviesť rovnaké operácie nad vlastným transakčným úložiskom.
@@ -47,8 +53,10 @@ Audit tréningu nameral priemer **109 903 B** rozvojových polí a maximum **111
 
 ## Prehliadače a overenie
 
-Adaptér používa natívne IndexedDB s obsluhou požiadaviek v rámci aktívnej transakcie. Rozhranie záloh a prenosu využíva Web Crypto SHA-256 v bezpečnom kontexte. `checkAvailability()` skúsi databázu reálne otvoriť. Typovaná chyba s textom v slovenčine je pripravená pre budúce rozhranie. Pri nedostupnej databáze nevzniká automatický náhradný zápis. `estimateCareerStorage()` vráti odhad pre celý pôvod webu alebo `null`. `requestCareerPersistence()` rozlišuje schválenie, odmietnutie a nedostupnosť. Politiku kvót, vypratávania a trvalého uloženia určuje prehliadač. Rovnaké rozhranie je navrhnuté pre Chromium, Firefox a Safari vrátane iOS. Natívny test prebehol v Chromium 156. Firefox a Safari vrátane súkromného režimu iOS zostávajú na manuálne overenie.
+Adaptér používa natívne IndexedDB s obsluhou požiadaviek v rámci aktívnej transakcie. Rozhranie záloh a prenosu využíva Web Crypto SHA-256 v bezpečnom kontexte. `checkAvailability()` skúsi databázu reálne otvoriť. Produkčné rozhranie zobrazuje typované slovenské chyby a podľa stavu ponúka opakovanie alebo export dostupných údajov. Pri nedostupnej databáze nevzniká automatický náhradný zápis. `estimateCareerStorage()` vráti odhad pre celý pôvod webu alebo `null`. `requestCareerPersistence()` rozlišuje schválenie, odmietnutie a nedostupnosť. Politiku kvót, vypratávania a trvalého uloženia určuje prehliadač. Rovnaké rozhranie je navrhnuté pre Chromium, Firefox a Safari vrátane iOS. Natívny test prebehol v Chromium 156. Firefox a Safari vrátane súkromného režimu iOS zostávajú na manuálne overenie.
 
 `npm run test:storage-browser` používa Playwright dostupný v prostredí cez `SBL_PLAYWRIGHT_MODULE` alebo rozlíšiteľný ako `playwright`. `SBL_STORAGE_BROWSER` volí `chromium`, `firefox` alebo `webkit`. Pre systémový prehliadač slúži `SBL_STORAGE_BROWSER_PATH`. Test vytvára náhodne pomenované databázy v izolovanom kontexte na loopback pôvode. Prehráva jedinú sezónu a porovnáva celý stav aj odvodenú sezónnu históriu. Snímka obsahovala 314 zápasov, 132 inštancií a 490 finančných odkazov. Export mal **2 068 945 B UTF-8**. Test overuje aj poškodený stav a zálohu, konverziu schémy, blokovanie iným pripojením, preteky dvoch zápisov, zastaranú revíziu a rollback pri prerušení či simulovanej chybe kvóty v natívnej transakcii. Odpoveď pri skutočnom zaplnení disku nebola overená. Chromium poskytlo odhad úložiska a v izolovanom kontexte odmietlo trvalé uloženie.
 
 Existujúcich 123 doménových testov prešlo. Bežný produkčný build zastavilo sťahovanie fontov Manrope a Barlow Condensed cez proxy s HTTP 403. Náhradný produkčný build prešiel a vygeneroval všetkých 172 stránok. Použil testovací mechanizmus Next.js `NEXT_FONT_GOOGLE_MOCKED_RESPONSES` a tie isté rodiny WOFF2 z dočasnej lokálnej kópie Fontsource. Aplikácia ani jej závislosti sa kvôli tomu neupravovali.
+
+Výsledky produkčnej migrácie, vrátane obnovenia stránky počas prechodu, sú v [migračnej správe](STORAGE_MIGRATION_REPORT.md).
