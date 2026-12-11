@@ -37,7 +37,7 @@ export function playLeagueRound(career: CampaignCareer, expected: string, catalo
   const { state, rows } = playBatch(career, fixtures, catalog);
   const updated = { ...league, nextRound: league.nextRound + 1, games: [...league.games, ...rows] };
   if (league.nextRound === firstRounds) {
-    updated.finalSeeds = leagueStandings(leagueScores(career, updated), career.careerId).map(row => row.clubId);
+    updated.finalSeeds = leagueStandings(leagueScores(career, updated), career.standingsSeed ?? career.careerId).map(row => row.clubId);
   }
   return { ...state, league: updated };
 }

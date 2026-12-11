@@ -33,6 +33,7 @@ export function GameSidebar({ clubName, active = "overview" }: { clubName?: stri
         <summary className="cursor-pointer rounded-sm border border-line bg-surface px-4 py-3 text-xs font-bold text-primary">{active === "playoffs" ? "Play-off" : active === "calendar" ? "Herný kalendár" : active === "finance" ? "Financie" : active === "club" ? "Môj klub" : active === "standings" ? "Ligová tabuľka" : active === "matches" ? "Zápasy a energia" : active === "staff" ? "Trénerský personál" : active === "health" ? "Zdravotný prehľad" : active === "training" ? "Individuálny tréning" : active === "tactics" ? "Taktika a rotácie" : active === "squad" ? "Súpiska a trh" : "Prehľad klubu"} <span className="float-right text-[10px] font-medium text-muted">Herná navigácia</span></summary>
         <GameNavigation active={active} />
       </details>
+      <Link href="/kariery" className="mt-4 inline-flex text-xs font-bold text-primary">Správca kariér</Link>
       <div className="mt-8 hidden border-t border-line pt-5 lg:mt-auto lg:block">
         <p className="text-[10px] leading-6 text-muted">SEZÓNA 2026/27<br />Lokálna demo kariéra</p>
         <Link href="/" className="mt-3 inline-flex items-center gap-2 text-[10px] font-bold text-primary"><Icon name="back" className="size-3" />Hlavné menu</Link>

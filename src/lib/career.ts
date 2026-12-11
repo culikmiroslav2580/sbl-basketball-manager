@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { findClub } from "../data/clubs";
 import { initializeWorld, type CampaignCareer } from "./career-state";
+import { CareerManager } from "./storage/career-manager";
 import { CareerStorageError } from "./storage/career-repository";
 import { IndexedDBCareerRepository } from "./storage/indexeddb-career-repository";
 import { isCareerSourceKey, ProductionCareerStorage, type ProductionState } from "./storage/production-career";
@@ -20,7 +21,10 @@ const listeners = new Set<() => void>();
 let busy = false;
 let reloadAfterOperation = false;
 let channel: BroadcastChannel | undefined;
-const storage = new ProductionCareerStorage(new IndexedDBCareerRepository(), {
+const repository = new IndexedDBCareerRepository();
+export const careerManager = new CareerManager(repository);
+export const careerChangeEvent = "sbl-career-committed";
+const storage = new ProductionCareerStorage(repository, {
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value),
 });
@@ -76,7 +80,7 @@ function subscribe(listener: () => void) {
   if (listeners.size === 1) {
     try {
       channel = new BroadcastChannel("sbl-manager:career-revisions");
-      channel.onmessage = () => { void refresh(); };
+      channel.onmessage = () => { void refresh(); window.dispatchEvent(new Event(careerChangeEvent)); };
     } catch { /* CAS and focus revalidation still apply without BroadcastChannel. */ }
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", onVisible);
@@ -113,7 +117,7 @@ async function commit(task: () => Promise<Extract<ProductionState, { phase: "rea
   try {
     publish(await withCareerLock(task));
     committed = true;
-    try { channel?.postMessage("changed"); } catch { /* Revalidation does not depend on notifications. */ }
+    notifyCareerChange();
   } catch (error) {
     if (error instanceof CareerStorageError) showError(error);
     else await storage.load().then(publish, showError); // Ordinary game-rule errors stay with the initiating control.
@@ -137,9 +141,9 @@ export async function migrateCareer() {
   await commit(() => storage.migrate(step => { publish({ phase: "migrating", step }); }), { phase: "migrating", step: 0 });
 }
 
-export async function saveCareer(clubId: string, expected: Expected | null) {
+export async function saveCareer(clubId: string, expected: Expected | null, name?: string) {
   if (view.phase !== "ready" && view.phase !== "empty") throw new CareerStorageError("conflict");
-  await commit(() => storage.create(clubId, expected), { phase: "saving", career: view.phase === "ready" ? view.career : null });
+  await commit(() => storage.create(clubId, expected, name), { phase: "saving", career: view.phase === "ready" ? view.career : null });
 }
 
 export async function mutateCareer(expected: Expected, transform: (career: CampaignCareer) => CampaignCareer) {
@@ -153,4 +157,24 @@ export function exportLegacyCareer() {
 
 export function exportIndexedDBCareer() {
   return storage.exportIndexedDB();
+}
+
+function notifyCareerChange() {
+  window.dispatchEvent(new Event(careerChangeEvent));
+  try { channel?.postMessage("changed"); } catch { /* Focus still revalidates the database. */ }
+}
+
+export async function selectCareer(expected: Expected) {
+  await commit(() => storage.select(expected), { phase: "saving", career: view.phase === "ready" ? view.career : null });
+}
+
+export async function manageCareers<T>(action: (manager: CareerManager) => Promise<T>) {
+  const result = await withCareerLock(async () => {
+    const current = await storage.load();
+    if (current.phase === "migration-required") throw new CareerStorageError("conflict");
+    return action(careerManager);
+  });
+  notifyCareerChange();
+  void refresh();
+  return result;
 }

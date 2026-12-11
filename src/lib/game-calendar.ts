@@ -18,7 +18,7 @@ export const DAILY_PLAYER_RECOVERY = 12;
 const MIN_MATCH_GAP = 3;
 
 export type GameCalendar = { version: 1; day: number; teamEnergy: number; matchDays: number[] };
-export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation" | "league" | "careerId" | "postseason">;
+export type CalendarState = Pick<CampaignCareer, "calendar" | "clubId" | "season" | "simulation" | "league" | "careerId" | "standingsSeed" | "postseason">;
 
 export function gameDate(day: number) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);

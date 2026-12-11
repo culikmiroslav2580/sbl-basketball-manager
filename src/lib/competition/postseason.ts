@@ -11,7 +11,7 @@ export type Postseason = { version: 1; startDay: number; games: LeagueGame[] };
 export type PlayoffFixture = { id: string; round: number; day: number; homeId: string; awayId: string; stage: PlayoffStage; seriesId: string };
 type Entry = { fixture: PlayoffFixture; game: LeagueGame };
 type Series = { id: string; stage: PlayoffStage; teams: [string,string]; target: number; wins: [number,number]; games: Entry[]; winner?: string };
-type Career = Pick<CampaignCareer,"careerId"|"season"|"clubId"|"league"|"postseason">;
+type Career = Pick<CampaignCareer,"careerId"|"standingsSeed"|"season"|"clubId"|"league"|"postseason">;
 
 export function playoffBracket(seeds: string[], prefix: string, startDay: number, games: readonly LeagueGame[]) {
   const rank = new Map(seeds.map((id,i) => [id,i+1]));
@@ -73,7 +73,7 @@ export function playoffBracket(seeds: string[], prefix: string, startDay: number
 
 export function postseasonView(career: Career) {
   if (!career.postseason || !career.league) return null;
-  const seeds = leagueStandings(leagueScores(career),career.careerId).map(row => row.clubId);
+  const seeds = leagueStandings(leagueScores(career),career.standingsSeed ?? career.careerId).map(row => row.clubId);
   return playoffBracket(seeds,`${career.league.competitionId}:postseason:v${POSTSEASON_RULES.version}`,career.postseason.startDay,career.postseason.games);
 }
 

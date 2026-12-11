@@ -7,6 +7,7 @@ export type CareerMetadata = {
   revision: number;
   startedAt: string;
   updatedAt: string;
+  lastOpenedAt?: string;
 };
 
 export type CareerBackup = {
@@ -14,6 +15,7 @@ export type CareerBackup = {
   careerId: string;
   revision: number;
   createdAt: string;
+  virtualDay?: number;
 };
 
 export type CareerStorageErrorCode =
@@ -47,6 +49,7 @@ export interface CareerRepository {
   saveCareer(career: CampaignCareer, expectedRevision: number): Promise<CareerMetadata>;
   listCareers(): Promise<CareerMetadata[]>;
   deleteCareer(careerId: string, expectedRevision: number): Promise<void>;
+  listBackups(careerId?: string): Promise<CareerBackup[]>;
   createBackup(careerId: string, expectedRevision: number): Promise<CareerBackup>;
   /** Pass null only when expecting no active career. */
   restoreBackup(backupId: string, expectedRevision: number | null): Promise<CareerMetadata>;

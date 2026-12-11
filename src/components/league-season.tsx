@@ -38,7 +38,7 @@ export function LeagueEntry({ career }: { career: CampaignCareer }) {
 
 export function LeagueOverview({ career }: { career: CampaignCareer }) {
   if (!career.league) return <LeagueEntry career={career} />;
-  const scores = leagueScores(career), standings = leagueStandings(scores, career.careerId);
+  const scores = leagueScores(career), standings = leagueStandings(scores, career.standingsSeed ?? career.careerId);
   const own = standings.find(row => row.clubId === career.clubId)!;
   const next = nextLeagueRound(career), round = next[0]?.round;
   const involvesClub = (f: { homeId: string; awayId: string }) => f.homeId === career.clubId || f.awayId === career.clubId;
@@ -71,7 +71,7 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
   const [scope, setScope] = useState<CompetitionFilter>("league"), [club, setClub] = useState("");
   const [metric, setMetric] = useState<LeaderMetric>("points");
   const league = career.league!;
-  const scores = leagueScores(career), standings = leagueStandings(scores,career.careerId);
+  const scores = leagueScores(career), standings = leagueStandings(scores,career.standingsSeed ?? career.careerId);
   const preseason = preseasonCompetition(career.clubId,career.season,career.simulation?.results ?? [],career.world?.games);
   const ids = (a: string,b: string) => !club || a === club || b === club;
   const leagueGames = leagueFixtures(career.season,league.startDay,league.finalSeeds);

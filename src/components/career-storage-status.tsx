@@ -21,13 +21,14 @@ export function CareerStorageStatus({ state }: { state: CareerView }) {
     setExportError("");
     try {
       download(legacy ? exportLegacyCareer() : await exportIndexedDBCareer(),
-        legacy ? "sbl-povodne-ulozenie.json" : "sbl-kariera.json");
+        legacy ? "sbl-povodne-ulozenie.json" : "sbl-kariera.sblsave");
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "Export sa nepodaril.");
     }
   }
 
-  if (state.phase === "empty" || (state.phase === "ready" && (!state.migrated || dismissed))) return null;
+  if (state.phase === "empty") return null;
+  if (state.phase === "ready" && (!state.migrated || dismissed)) return <p role="status" className="mb-3 text-xs text-muted">Uložené</p>;
   if (state.phase === "initializing" || state.phase === "loading") return <p role="status" className="mb-5 text-muted">Načítavam kariéru…</p>;
   if (state.phase === "saving") return <p role="status" className="mb-5 text-muted">Ukladám kariéru…</p>;
 

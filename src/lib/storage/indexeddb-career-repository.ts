@@ -8,9 +8,9 @@ type ActiveRecord = { careerId: string; revision: number; payload: string };
 type BackupRecord = CareerBackup & { document: string };
 
 export type ProductionMarker = { sourceHash: string } & (
-  | { phase: "empty" }
+  | { phase: "empty" } | { phase: "idle" }
   | { phase: "copying"; careerId: string; revision: number }
-  | { phase: "active"; careerId: string; migrated: boolean }
+  | { phase: "active"; careerId: string; migrated: boolean; selectionId?: string }
 );
 
 const productionKey = "career";
@@ -75,8 +75,8 @@ function transaction<T>(db: IDBDatabase, stores: string[], mode: IDBTransactionM
   });
 }
 
-function metadata({ careerId, clubId, seasonId, revision, startedAt, updatedAt }: Head): CareerMetadata {
-  return { careerId, clubId, seasonId, revision, startedAt, updatedAt };
+function metadata({ careerId, clubId, seasonId, revision, startedAt, updatedAt, lastOpenedAt }: Head): CareerMetadata {
+  return { careerId, clubId, seasonId, revision, startedAt, updatedAt, lastOpenedAt };
 }
 
 function checkActive(head: Head | undefined, expected: number | null) {
@@ -179,7 +179,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
-  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "save" | "restore",
+  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "fresh" | "save" | "restore",
     production?: ProductionChange): Promise<CareerMetadata> {
     const db = await this.open();
     const { career } = snapshot;
@@ -189,7 +189,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
       const state = tx.objectStore("activeState");
       const persist = () => on(careers.get(career.careerId), (head: Head | undefined) => {
         checkActive(head, expected);
-        if (head?.deleted && production) throw new CareerStorageError("conflict");
+        if (head?.deleted && (production || kind === "fresh")) throw new CareerStorageError("conflict");
         if (head && (
           head.clubId !== career.clubId || head.startedAt !== career.startedAt
           || head.initialBudgetEur !== career.initialBudgetEur || head.seasonId !== career.season
@@ -204,7 +204,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
           checkRevision(revision);
           const payload = revision === career.revision ? snapshot.payload : JSON.stringify({ ...career, revision });
           const next: Head = { careerId: career.careerId, clubId: career.clubId, seasonId: career.season,
-            initialBudgetEur: career.initialBudgetEur, startedAt: career.startedAt, revision, updatedAt: new Date().toISOString() };
+            initialBudgetEur: career.initialBudgetEur, startedAt: career.startedAt, revision, updatedAt: new Date().toISOString(), lastOpenedAt: head?.lastOpenedAt };
           production?.guard();
           if (production?.next) tx.objectStore("production").put(production.next, productionKey);
           careers.put(next);
@@ -241,7 +241,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     return transaction(await this.open(), ["production"], "readonly", (tx, result, on) =>
       on(tx.objectStore("production").get(productionKey), (marker: ProductionMarker | undefined) => {
         if (marker !== undefined && (!marker || !/^[a-f0-9]{64}$/.test(marker.sourceHash) ||
-          (marker.phase !== "empty" && ((marker.phase !== "copying" && marker.phase !== "active")
+          (marker.phase !== "empty" && marker.phase !== "idle" && ((marker.phase !== "copying" && marker.phase !== "active")
             || typeof marker.careerId !== "string" || !marker.careerId
             || (marker.phase === "active" && typeof marker.migrated !== "boolean"))))) {
           throw new CareerStorageError("invalid-data");
@@ -292,7 +292,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     previousRevision: number | undefined, guard: () => void) {
     if (expected.phase === "active") checkRevision(previousRevision!);
     return this.write(makeSnapshot(career), null, "new", { expected, guard, previousRevision,
-      next: { phase: "active", sourceHash: expected.sourceHash, careerId: career.careerId, migrated: expected.phase === "active" && expected.migrated } });
+      next: { phase: "active", sourceHash: expected.sourceHash, careerId: career.careerId, migrated: expected.phase === "active" && expected.migrated, selectionId: crypto.randomUUID() } });
   }
 
   async saveProduction(career: CampaignCareer, revision: number, expected: Extract<ProductionMarker, { phase: "active" }>, guard: () => void) {
@@ -316,6 +316,11 @@ export class IndexedDBCareerRepository implements CareerRepository {
     return this.write(snapshot, expectedRevision, "save");
   }
 
+  async hasCareerIdentity(careerId: string): Promise<boolean> {
+    return transaction(await this.open(), ["careers"], "readonly", (tx, result, on) =>
+      on(tx.objectStore("careers").getKey(careerId), key => result(key !== undefined)));
+  }
+
   async listCareers(): Promise<CareerMetadata[]> {
     const db = await this.open();
     return transaction(db, ["careers"], "readonly", (tx, result, on) => {
@@ -324,11 +329,37 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
+  async selectProduction(careerId: string, revision: number, expected: Exclude<ProductionMarker, { phase: "copying" }>, guard: () => void) {
+    await transaction<void>(await this.open(), ["production", "careers"], "readwrite", (tx, result, on) => {
+      const production = tx.objectStore("production");
+      const careers = tx.objectStore("careers");
+      on(production.get(productionKey), marker => {
+        expectMarker(marker, expected);
+        on(careers.get(careerId), (head: Head | undefined) => {
+          if (!head || head.deleted) throw new CareerStorageError("not-found");
+          checkActive(head, revision);
+          guard();
+          careers.put({ ...head, lastOpenedAt: new Date().toISOString() });
+          production.put({ phase: "active", careerId, sourceHash: expected.sourceHash,
+            migrated: expected.phase === "active" && expected.migrated, selectionId: crypto.randomUUID() } satisfies ProductionMarker, productionKey);
+          result(undefined);
+        });
+      });
+    });
+  }
+
   async deleteCareer(careerId: string, expectedRevision: number): Promise<void> {
     checkRevision(expectedRevision);
     const db = await this.open();
-    await transaction<void>(db, activeStores, "readwrite", (tx, result, on) => {
+    await transaction<void>(db, [...activeStores, "production"], "readwrite", (tx, result, on) => {
       const careers = tx.objectStore("careers");
+      const production = tx.objectStore("production");
+      on(production.get(productionKey), (marker: ProductionMarker | undefined) => {
+        if (marker?.phase === "copying" && marker.careerId === careerId) throw new CareerStorageError("conflict");
+        if (marker?.phase === "active" && marker.careerId === careerId) {
+          production.put({ phase: "idle", sourceHash: marker.sourceHash } satisfies ProductionMarker, productionKey);
+        }
+      });
       on(careers.get(careerId), (head: Head | undefined) => {
         if (!head || head.deleted) throw new CareerStorageError("not-found");
         checkActive(head, expectedRevision);
@@ -348,6 +379,26 @@ export class IndexedDBCareerRepository implements CareerRepository {
     });
   }
 
+  async countBackups(): Promise<number> {
+    return transaction(await this.open(), ["backups"], "readonly", (tx, result, on) =>
+      on(tx.objectStore("backups").count(), result));
+  }
+
+  async listBackups(careerId?: string): Promise<CareerBackup[]> {
+    return transaction(await this.open(), ["backups"], "readonly", (tx, result, on) => {
+      const store = tx.objectStore("backups");
+      on(careerId ? store.index("byCareer").getAll(careerId) : store.getAll(), (records: BackupRecord[]) => {
+        result(records.map(({ document, backupId, careerId, revision, createdAt, virtualDay }) => {
+          // Older backups only recorded the virtual day inside their payload.
+          if (virtualDay === undefined) {
+            try { virtualDay = JSON.parse(JSON.parse(document).payload).calendar.day; } catch { /* Corrupt backups remain visible. */ }
+          }
+          return { backupId, careerId, revision, createdAt, virtualDay };
+        }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      });
+    });
+  }
+
   async createBackup(careerId: string, expectedRevision: number, checkpoint?: "league" | "postseason"): Promise<CareerBackup> {
     checkRevision(expectedRevision);
     const snapshot = await this.read(careerId);
@@ -356,7 +407,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     const document = await encodeTransfer(snapshot);
     const backupId = checkpoint ? JSON.stringify([careerId, expectedRevision, checkpoint])
       : Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-    const backup = { backupId, careerId, revision: expectedRevision, createdAt: new Date().toISOString() };
+    const backup = { backupId, careerId, revision: expectedRevision, createdAt: new Date().toISOString(), virtualDay: snapshot.career.calendar.day };
     const db = await this.open();
     return transaction(db, ["careers", "backups"], "readwrite", (tx, result, on) => {
       on(tx.objectStore("careers").get(careerId), (head: Head | undefined) => {
@@ -390,7 +441,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     return encodeTransfer(snapshot);
   }
 
-  async importCareer(document: string): Promise<CareerMetadata> {
-    return this.write(await decodeTransfer(document), null, "new");
+  async importCareer(document: string, freshOnly = false): Promise<CareerMetadata> {
+    return this.write(await decodeTransfer(document), null, freshOnly ? "fresh" : "new");
   }
 }

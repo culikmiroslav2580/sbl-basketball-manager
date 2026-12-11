@@ -28,6 +28,8 @@ export type CampaignCareer = {
   version: 3;
   mode: "campaign";
   careerId: string;
+  name?: string;
+  standingsSeed?: string;
   revision: number;
   clubId: string;
   season: string;
@@ -109,6 +111,8 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       || !string(data.catalogVersion) || !Array.isArray(data.contracts) || !data.contracts.every(validContract)
       || new Set(data.contracts.map((c) => c.playerId)).size !== data.contracts.length
       || !Array.isArray(data.transactions) || !Array.isArray(data.confirmedMatchday)) return null;
+    if ((data.name !== undefined && (!string(data.name) || data.name.length > 60 || data.name.trim() !== data.name))
+      || (data.standingsSeed !== undefined && !string(data.standingsSeed))) return null;
     const contracts = data.contracts as OwnedContract[];
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
     if (contracts.some(c => c.instance !== undefined && !validInstance(c.instance, instanceId(data.careerId as string, data.clubId as string, c.playerId)))) return null;

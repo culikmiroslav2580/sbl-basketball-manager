@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
+import { checkCareerManager } from "./career-manager-cases.mjs";
+import { checkCareerManagerUI } from "./career-manager-ui.mjs";
 import { checkMigrationCases } from "./storage-migration-cases.mjs";
 import { checkProductionStorageUI } from "./storage-production-ui.mjs";
 import { playoffDay } from "./audit-postseason.mjs";
@@ -96,7 +98,7 @@ function browserBundle(entries) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts"].map(name => resolve(root, name)));
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts"].map(name => resolve(root, name)));
 const fixtures = careerFixtures();
 const complete = fixtures.at(-1).expected;
 const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)
@@ -325,7 +327,12 @@ try {
   delete result.loaded;
   const migration = await page.evaluate(checkMigrationCases, { id, fixtures });
   console.log(JSON.stringify({ browser: browser.version(), ...result, migration }, null, 2));
-  if (process.env.SBL_PREVIEW_URL) await checkProductionStorageUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);
+  const { original, ...manager } = await page.evaluate(checkCareerManager, { id, complete });
+  console.log(JSON.stringify({ manager }));
+  if (process.env.SBL_PREVIEW_URL) {
+    await checkProductionStorageUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);
+    await checkCareerManagerUI(browser, process.env.SBL_PREVIEW_URL, original);
+  }
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

@@ -24,7 +24,7 @@ export type LeagueGame = {
   };
 };
 export type LeagueState = { version: 1; competitionId: string; engineVersion: string; startDay: number; nextRound: number; finalSeeds: string[]; games: LeagueGame[] };
-type LeagueCareer = Pick<CampaignCareer, "season" | "clubId" | "careerId" | "league">;
+type LeagueCareer = Pick<CampaignCareer, "season" | "clubId" | "careerId" | "standingsSeed" | "league">;
 
 export const line = (p: MatchPlayer): LeagueLine => [p.playerId,p.plannedMinutes,p.points,p.assists,p.rebounds,p.steals,p.blocks,p.turnovers,
   p.twoMade,p.twoAttempted,p.threeMade,p.threeAttempted,p.freeMade,p.freeAttempted,p.energyBefore,p.energyAfter];
@@ -40,7 +40,7 @@ export function seasonPhase(career: LeagueCareer): SeasonPhase {
   if (!league) return "preseason";
   if (league.nextRound <= firstRounds) return "first";
   if (league.nextRound <= totalRounds) return "final";
-  return qualification(leagueStandings(leagueScores(career), career.careerId).find(row => row.clubId === career.clubId)!.rank);
+  return qualification(leagueStandings(leagueScores(career), career.standingsSeed ?? career.careerId).find(row => row.clubId === career.clubId)!.rank);
 }
 
 export function nextLeagueRound(career: LeagueCareer) {

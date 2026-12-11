@@ -53,7 +53,7 @@ export function validLeague(career: CampaignCareer, league: LeagueState) {
   if (!validBoxScores(career,league.games.map((game,i) => ({game,fixture:fixtures[i]})))) return false;
   if (final) {
     const first = leagueScores(career, league).slice(0, firstRounds * gamesPerRound);
-    if (leagueStandings(first, career.careerId).some((row, index) => row.clubId !== league.finalSeeds[index])) return false;
+    if (leagueStandings(first, career.standingsSeed ?? career.careerId).some((row, index) => row.clubId !== league.finalSeeds[index])) return false;
   }
   return true;
 }

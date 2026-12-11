@@ -197,3 +197,7 @@ SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node
 ```
 
 [Personál](docs/COACHING_STAFF.md) · [Potenciál](docs/PLAYER_POTENTIAL.md) · [Výsledky kalibrácie](docs/COACHING_BALANCE_REPORT.md).
+
+## Správca kariér
+
+Na `/kariery` môžeš pomenovať, prepínať, kopírovať a zálohovať uložené kampane. Súbor `.sblsave` slúži na export a overený import medzi prehliadačmi. [Návod](docs/CAREER_MANAGER.md) · [Výsledky testov](docs/CAREER_MANAGER_TEST_REPORT.md)

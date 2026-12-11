@@ -51,3 +51,7 @@ Asynchrónne rozhranie pre kariéry má samostatný IndexedDB adaptér so siedmi
 ## Fáza 5.3.2 · Bezpečná migrácia kariéry
 
 Po potvrdení zatvorenia ostatných kariet sa existujúca kariéra skopíruje a overí pred aktiváciou IndexedDB. Prerušený prechod sa dá zopakovať. Konflikt so starým klientom pozastaví zápisy a umožní samostatne exportovať obe dostupné kópie. Nové kariéry a ďalšie zmeny sa ukladajú transakčne. [Migračný protokol](STORAGE_MIGRATION_PLAN.md) · [Overenie](STORAGE_MIGRATION_REPORT.md).
+
+## Fáza 5.3.3 · Správca kariér
+
+Správca na `/kariery` zobrazuje samostatné uloženia. Podporuje pomenovanie, prepínanie, kopírovanie, export a overený import súborov `.sblsave`, manuálne zálohy, obnovu a potvrdené vymazanie. [Správa kariér](CAREER_MANAGER.md) · [Overenie](CAREER_MANAGER_TEST_REPORT.md).

@@ -72,7 +72,7 @@ export class ProductionCareerStorage {
     const { source, marker } = await this.context();
     const sourceHash = await checksum(sourcePayload(source));
     if ((marker && marker.sourceHash !== sourceHash) || (!marker && source.fence !== null)
-      || (source.fence !== null && source.fence !== "1") || (marker?.phase === "active" && source.fence !== "1")) {
+      || (source.fence !== null && source.fence !== "1") || ((marker?.phase === "active" || marker?.phase === "idle") && source.fence !== "1")) {
       throw new CareerStorageError("legacy-conflict");
     }
     const guard = marker?.phase === "active" ? this.guardCutover(source) : this.guard(source);
@@ -93,6 +93,7 @@ export class ProductionCareerStorage {
       guard();
       return current;
     }
+    if (marker?.phase === "idle") return { phase: "empty" };
     if (source.campaign !== null || source.legacy !== null) {
       return { phase: "migration-required", resuming: marker?.phase === "copying" };
     }
@@ -147,7 +148,7 @@ export class ProductionCareerStorage {
     return { phase: "ready", career: copied, migrated: true };
   }
 
-  async create(clubId: string, expected: ExpectedCareer | null) {
+  async create(clubId: string, expected: ExpectedCareer | null, name?: string) {
     const { source, marker, sourceHash, guard } = await this.checkedContext();
     if (marker?.phase === "copying" || (!marker && (source.campaign !== null || source.legacy !== null))) {
       throw new CareerStorageError("conflict");
@@ -158,9 +159,25 @@ export class ProductionCareerStorage {
     const current = marker ?? { phase: "empty", sourceHash };
     if (!marker) await this.repository.beginProduction(current, guard);
     if (current.phase === "empty") this.fence(source);
-    const career = createCampaign(clubId);
+    const career = { ...createCampaign(clubId), ...(name ? { name } : {}) };
     await this.repository.createProduction(career, current, expected?.revision, this.guardCutover(source));
     guard();
+    return { phase: "ready", career, migrated: current.phase === "active" && current.migrated } as const;
+  }
+
+  async select(expected: ExpectedCareer) {
+    const { source, marker, sourceHash, guard } = await this.checkedContext();
+    if (marker?.phase === "copying" || (!marker && (source.campaign !== null || source.legacy !== null))) {
+      throw new CareerStorageError("conflict");
+    }
+    const current = marker ?? { phase: "empty", sourceHash };
+    if (!marker) await this.repository.beginProduction(current, guard);
+    if (current.phase === "empty") this.fence(source);
+    // Validate before activating so damaged slots cannot become the production pointer.
+    const career = await this.repository.loadCareer(expected.careerId);
+    if (!career || career.revision !== expected.revision) throw new CareerStorageError("conflict");
+    await this.repository.selectProduction(expected.careerId, expected.revision, current, this.guardCutover(source));
+    this.guardCutover(source)();
     return { phase: "ready", career, migrated: current.phase === "active" && current.migrated } as const;
   }
 
@@ -187,7 +204,7 @@ export class ProductionCareerStorage {
 
   async exportIndexedDB() {
     const marker = await this.repository.readProduction();
-    if (!marker || marker.phase === "empty") throw new CareerStorageError("not-found");
+    if (!marker || marker.phase === "empty" || marker.phase === "idle") throw new CareerStorageError("not-found");
     return this.repository.exportCareer(marker.careerId);
   }
 }
