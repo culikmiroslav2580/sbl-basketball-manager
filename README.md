@@ -213,3 +213,7 @@ Na `/hra/komercia` nastavíš vstupné, podpíšeš fiktívnych sponzorov a sled
 ## Prestupy a hráčske kontrakty
 
 Na `/hra/prestupy` môžeš ponúknuť hráčsku inštanciu externému trhu, rokovať o novej mzde alebo potvrdiť ukončenie. Profil zobrazuje vývoj hodnoty, zostávajúci kontrakt a prípadný odchod. Financie obsahujú prestupovú bilanciu. [Prestupy](docs/TRANSFER_SYSTEM.md) · [Kontrakty](docs/CONTRACT_MANAGEMENT.md) · [Oceňovanie](docs/PLAYER_VALUATION.md) · [Audit](docs/TRANSFER_BALANCE_REPORT.md)
+
+## Kalibrácia jednosezónnej ekonomiky
+
+Hodnota inštancie pri predaji výraznejšie reaguje na individuálny rozvoj. Pri domácom hráčovi sa zohľadňuje strategická hodnota nominácie. Súťažná fáza a sila dopytu ovplyvňujú vhodnú cenu vstupného. [Výsledky](docs/GLOBAL_ECONOMY_BALANCE_REPORT.md) · [Koeficienty](docs/ECONOMY_CONFIGURATION.md)

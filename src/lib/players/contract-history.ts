@@ -5,7 +5,7 @@ import type { OwnedContract } from "./types";
 import { instanceId } from "./instances";
 
 export type ValuePoint = [day: number, market: number, rights: number];
-export type MarketOffer = { id: string; created: number; expires: number; price: number; fee: number; market: number; rights: number };
+export type MarketOffer = { id: string; created: number; expires: number; price: number; fee: number; market: number; rights: number; rulesVersion?: 2; development?: number };
 export type ContractMarket = { history: ValuePoint[]; listed?: number; reviewed?: number; offer?: MarketOffer; offered?: number };
 export type Extension = { day: number; months: number; wage: number; fee: number };
 export type Departure = { contract: OwnedContract; day: number; reason: "sale" | "release" | "expired"; fee: number };

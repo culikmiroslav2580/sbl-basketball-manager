@@ -6,7 +6,7 @@ import { automaticRotation, emptyTactics, recommendStarters, saveTactics } from 
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay">;
+type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   const assessment = signingAssessment(career, player);
@@ -16,10 +16,10 @@ export function signPlayer<T extends SigningClub>(career: T, player: Player, sig
     instance: createInstance(career.careerId, career.clubId, player, generation),
     ...(generation ? { generation } : {}),
     playerId: player.id, fullName: player.fullName, signedAt,
-    signingFeeEUR: assessment.feeEUR, monthlyWageEUR: player.monthlyWageEUR,
+    signingFeeEUR: assessment.feeEUR, monthlyWageEUR: assessment.monthlyWageEUR,
     ...(player.weeklyWage !== undefined ? {weeklyWageEUR:player.weeklyWage} : {}),
     contractMonths: player.contractMonths, ratingModelVersion: player.modelVersion,
-    economyModelVersion: ECONOMY_MODEL_VERSION, catalogVersion: player.catalogVersion,
+    economyModelVersion: career.economyRules ? "sbl-economy-6.0.4" : ECONOMY_MODEL_VERSION, catalogVersion: player.catalogVersion,
     morale: player.morale, fitness: player.fitness, injuryStatus: player.injuryStatus === "injured" ? "injured" : "healthy",
   };
   return {

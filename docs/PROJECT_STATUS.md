@@ -71,3 +71,7 @@ Komerčný manažment na `/hra/komercia` spravuje fiktívnych sponzorov, vstupn�
 ## Fáza 6.0.3 · Prestupy, kontrakty a hodnota hráčov
 
 Prestupová kancelária na `/hra/prestupy` spravuje ponuky fiktívneho externého trhu, odchody a mzdové rokovania. Kluby vlastnia nezávislé inštancie. Pri predaji sa pôvodný kontrakt archivuje s progresom a štatistikami. Pri opätovnom podpise sa vytvorí nová generácia. Financie zobrazujú realizovanú prestupovú bilanciu a hodnotu aktívnej súpisky. [Prestupy](TRANSFER_SYSTEM.md) · [Kontrakty](CONTRACT_MANAGEMENT.md) · [Oceňovanie](PLAYER_VALUATION.md) · [Audit](TRANSFER_BALANCE_REPORT.md)
+
+## Fáza 6.0.4 · Jednosezónna ekonomika a hodnota domácich hráčov
+
+Nový podpis zohľadňuje strategickú hodnotu domácich hráčov. Pri prestupe dostáva väčšiu váhu skutočný rozvoj, podmienky pôvodných ponúk ostávajú zachované. Citlivosť na vstupné reaguje na formu, fanúšikov a fázu súťaže. Kalibrácia oddelila prestupovú maržu, mzdy, športový prínos a uvoľnené záväzky. [Audit](GLOBAL_ECONOMY_BALANCE_REPORT.md) · [Domáci hráči](DOMESTIC_PLAYER_VALUATION.md) · [Koeficienty](ECONOMY_CONFIGURATION.md)

@@ -36,10 +36,10 @@ export type GameWorld = {
   games: AILeagueResult[];
 };
 
-export function createWorld(career: Pick<CampaignCareer, "careerId" | "clubId" | "season" | "calendar" | "simulation">): GameWorld {
+export function createWorld(career: Pick<CampaignCareer, "careerId" | "clubId" | "season" | "calendar" | "simulation" | "economyRules">): GameWorld {
   return { version: 1, startsAfterRound: career.simulation?.results.length ?? 0, games: [],
     clubs: clubs.filter(club => club.id !== career.clubId).map((club, index) =>
-      createAI(career.careerId, club.id, career.season, index, career.calendar.day)) };
+      createAI(career.careerId, club.id, career.season, index, career.calendar.day, career.economyRules)) };
 }
 
 export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<string>): GameWorld {

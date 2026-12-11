@@ -1,3 +1,4 @@
+import { CURRENT_ECONOMY_RULES } from "../data/economy-calibration";
 import { COMMERCIAL as rules, sponsorCatalog, sponsorsById, sponsorStyles, type Sponsor } from "../data/commercial";
 import type { CampaignCareer } from "./career-state";
 import type { AIClub } from "./ai-manager";
@@ -13,7 +14,7 @@ import { financialSummary } from "./players/economy";
 import { instanceOverall } from "./players/instances";
 import { stableHash } from "./players/ratings";
 
-type Team = Pick<CampaignCareer, "clubId" | "contracts" | "commercial" | "development">;
+type Team = Pick<CampaignCareer, "clubId" | "contracts" | "commercial" | "development" | "economyRules">;
 
 function open<T extends Team>(team: T, day: number): T {
   return { ...team, commercial: { version: 1, startDay: day, price: rules.initialTicket, fans: rules.initialFans,
@@ -125,8 +126,10 @@ function starRating(team: Team) {
 
 function gateFor(team: Team, opponent: Team | undefined, id: string): Gate {
   const state = team.commercial!;
-  return [id, state.price, state.fans, opponent?.commercial?.reputation ?? rules.initialReputation, state.form,
+  const quote: Gate = [id, state.price, state.fans, opponent?.commercial?.reputation ?? rules.initialReputation, state.form,
     starRating(team), upgradeLevel(team.development, "arena")];
+  if (team.economyRules) quote.push(team.economyRules);
+  return quote;
 }
 
 function updateFans(team: Team, fixture: CommercialFixture, rank: number | undefined, homeGate?: Gate): CommercialState {
@@ -170,7 +173,7 @@ export function settleCommercialFixtures(previous: CampaignCareer, next: Campaig
 export function expectedGate(career: CampaignCareer, fixture: Pick<CommercialFixture, "id" | "homeId" | "awayId" | "phase" | "day">) {
   if (!career.commercial) return null;
   const opponent = career.world?.clubs.find(team => team.clubId === fixture.awayId);
-  return gateQuote(gateFor(career, opponent, fixture.id), { ...fixture, administrative: false, winner: "" }, career.commercial.promotions);
+  return gateQuote(gateFor({ ...career, economyRules: CURRENT_ECONOMY_RULES }, opponent, fixture.id), { ...fixture, administrative: false, winner: "" }, career.commercial.promotions);
 }
 
 export function nextHomeCommercialFixture(career: CampaignCareer) {

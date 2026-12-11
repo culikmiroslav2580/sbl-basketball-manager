@@ -7,7 +7,7 @@ import gameEligibility from "./game-eligibility.json";
 import { verifiedSeed } from "./verified-seed";
 import { workingRoster } from "./working-roster";
 import { matchPlayerAttributes } from "../../lib/players/match-attributes";
-import { quotePlayer } from "../../lib/players/economy";
+import { quotePlayer } from "../../lib/players/pricing";
 import type { Player, RawPlayer, Position } from "../../lib/players/types";
 
 export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.2";

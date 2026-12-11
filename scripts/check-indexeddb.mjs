@@ -120,7 +120,7 @@ for (const [name, metric] of Object.entries(${JSON.stringify(timings)})) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts"].map(name => resolve(root, name)));
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts", "../economy-version.ts"].map(name => resolve(root, name)));
 const fixtures = careerFixtures();
 const complete = fixtures.at(-1).expected;
 const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)

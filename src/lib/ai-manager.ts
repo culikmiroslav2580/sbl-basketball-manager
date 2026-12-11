@@ -1,3 +1,5 @@
+import { ECONOMY_CALIBRATION, type EconomyRules } from "../data/economy-calibration";
+import { playerSigningTerms } from "./players/domestic-value";
 import { INITIAL_BUDGET_EUR } from "../data/game-config";
 import { playerCatalog } from "../data/players/catalog";
 import type { CampaignCareer } from "./career-state";
@@ -25,7 +27,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay"> & {
+  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -33,8 +35,12 @@ export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "bu
 export const ROSTER_SIZE = 12;
 const archetypes = Object.keys(MANAGERS) as Archetype[];
 const foreign = (player: Player) => Number(gameForeignStatus(player) !== "domestic");
-const total = (p: Player) => p.marketValueEUR + p.monthlyWageEUR * p.contractMonths;
-const cheapest = [...playerCatalog].sort((a, b) => total(a) - total(b) || a.id.localeCompare(b.id));
+const total = (p: Player, economyRules?: EconomyRules) => {
+  const terms = playerSigningTerms({ economyRules }, p);
+  return terms.feeEUR + terms.monthlyWageEUR * p.contractMonths;
+};
+const cheapest = (version?: EconomyRules) => [...playerCatalog].sort((a, b) => total(a, version) - total(b, version) || a.id.localeCompare(b.id));
+const signingPools = { 1: cheapest(), 2: cheapest(2) };
 const catalogById = new Map(playerCatalog.map(p => [p.id, p]));
 const profile = (p: Player) => {
   const a = p.attributes;
@@ -54,13 +60,17 @@ function score(player: Player, club: AIClub, count: number) {
   const { archetype, risk, preference } = club.manager;
   const { offense, defense } = profiles.get(player.id)!;
   const fit = .53 * offense + .47 * defense;
-  const price = total(player) / 10000;
+  const price = total(player, club.economyRules) / 10000;
   const noise = stableHash(`${club.careerId}:${club.clubId}:${player.id}`) % 100 / 100 * (3 + preference / 25);
   const penalty = price * (1 - risk / 200);
   let rating: number;
   switch (archetype) {
     case "star": rating = player.overallRating - penalty * (count < 5 ? .25 : 4.1); break;
-    case "moneyball": rating = fit - 2.2 * penalty; break;
+    case "moneyball": {
+      const potential = club.economyRules && estimatePotential(player, player.overallRating);
+      rating = fit - 2.2 * penalty + (potential && potential[3] ? Math.max(0, potential[2] - player.overallRating) * ECONOMY_CALIBRATION.ai.moneyballPotential : 0);
+      break;
+    }
     case "youth": {
       const young = isDocumentedYoung(player);
       const potential = young && estimatePotential(player, player.overallRating);
@@ -92,11 +102,11 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
       const need = ROSTER_SIZE - count - 1;
       const chosen = ranking.find(p => {
         if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
-        let remaining = slots - foreign(p), cost = total(p), wages = p.monthlyWageEUR, found = 0;
-        for (const candidate of cheapest) {
+        let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
+        for (const candidate of signingPools[club.economyRules ?? 1]) {
           if (found === need) break;
           if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining) continue;
-          remaining -= foreign(candidate); cost += total(candidate); wages += candidate.monthlyWageEUR; found++;
+          remaining -= foreign(candidate); cost += total(candidate, club.economyRules); wages += playerSigningTerms(club, candidate).monthlyWageEUR; found++;
         }
         const buffer = team.manager.archetype === "budget" ? 210000 : 0;
         return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.budgetedMonthlyPayrollEUR <= room.monthlyWageCapacityEUR;
@@ -147,8 +157,8 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
   return { ...team, confirmedMatchday: ids, tactics: plan };
 }
 
-export function createAI(careerId: string, clubId: string, season: string, index: number, day: number): AIClub {
+export function createAI(careerId: string, clubId: string, season: string, index: number, day: number, economyRules?: EconomyRules): AIClub {
   return prepareAI({ careerId, clubId, season, revision: 0, budgetEur: INITIAL_BUDGET_EUR, initialBudgetEur: INITIAL_BUDGET_EUR,
     contracts: [], transactions: [], confirmedMatchday: [], tactics: emptyTactics(), teamEnergy: 90,
-    manager: managerFor(careerId, clubId, index) }, day);
+    manager: managerFor(careerId, clubId, index), ...(economyRules ? { economyRules } : {}) }, day);
 }

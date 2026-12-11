@@ -1,3 +1,4 @@
+import { ECONOMY_CALIBRATION, MARKET_RULES, type EconomyRules } from "../../data/economy-calibration";
 import { TRANSFERS as rules } from "../../data/transfers";
 import type { CampaignCareer } from "../career-state";
 import type { AIClub } from "../ai-manager";
@@ -14,7 +15,7 @@ import { stableHash } from "./ratings";
 import { playerWellbeing, unavailable } from "./wellbeing-state";
 
 type Team = Pick<CampaignCareer, "clubId" | "contracts" | "departed" | "transferStartDay" | "budgetEur" | "initialBudgetEur"
-  | "staff" | "payroll" | "confirmedMatchday" | "tactics">;
+  | "staff" | "economyRules" | "payroll" | "confirmedMatchday" | "tactics">;
 type Action = "list" | "withdraw" | "reject" | "accept" | "release" | "extend";
 
 function activated<T extends Team>(team: T, day: number): T {
@@ -33,7 +34,7 @@ const openMarket = (team: Team, day: number) => team.transferStartDay !== undefi
   && day <= GAME_START_DAY + rules.marketCloseDay;
 const idFor = (clubId: string, contract: OwnedContract, window: number) => JSON.stringify([clubId, contract.playerId, contract.generation ?? 0, window]);
 const opening = (team: Team, contract: OwnedContract) => playerTerms(team, contract, team.payroll?.startDay ?? team.transferStartDay ?? GAME_START_DAY)[0].start;
-export const transferFee = (gross: number) => Math.round(gross * rules.levy);
+const transferFee = (gross: number, version: 1 | EconomyRules) => Math.round(gross * MARKET_RULES[version].levy);
 export const extensionFee = (wage: number) => Math.round(wage * rules.extensionFeeRate);
 export const releaseFee = (team: Team, contract: OwnedContract, day: number) => contractEnd(team, contract, day) <= day ? 0
   : currentWage(team, contract, day) * rules.releaseMonths;
@@ -43,14 +44,18 @@ export function currentOffer(contract: OwnedContract, day: number) {
   return market?.listed !== undefined && market.offer && day >= market.offer.created && day <= market.offer.expires ? market.offer : undefined;
 }
 
-function offerPrice(clubId: string, row: OwnedContract, window: number, rights: number) {
-  const draw = (stableHash(`price:${idFor(clubId, row, window)}`) % 1000) / 999;
-  return Math.floor(Math.min(row.signingFeeEUR * rules.resaleCap, rights * (rules.minimumOfferFactor + draw * (rules.maximumOfferFactor - rules.minimumOfferFactor))));
+export function transferOfferEconomics(signingFee: number, rights: number, draw: number, development: number, version: 1 | EconomyRules) {
+  const config = MARKET_RULES[version];
+  const cap = version === 1 ? config.resaleCap : Math.min(config.resaleCap, ECONOMY_CALIBRATION.listedHoldingCap + development / 100);
+  const price = Math.floor(Math.min(signingFee * cap, rights * (config.offerMin + draw * (config.offerMax - config.offerMin))));
+  return { price, fee: transferFee(price, version), demand: Math.min(config.demandCap, config.demandBase + rights / config.demandDivisor) };
 }
 
-function marketDemand(clubId: string, row: OwnedContract, window: number, rights: number) {
-  const demand = Math.min(rules.maxDemand, rules.minDemand + rights / 180000);
-  return (stableHash(`demand:${idFor(clubId, row, window)}`) % 1000) / 1000 < demand;
+function quoteOffer(clubId: string, row: OwnedContract, window: number, rights: number, development: number, version: 1 | EconomyRules) {
+  const id = idFor(clubId, row, window);
+  const draw = (stableHash(`price:${id}`) % 1000) / 999;
+  const { price, fee, demand } = transferOfferEconomics(row.signingFeeEUR, rights, draw, development, version);
+  return { id, price, fee, requested: (stableHash(`demand:${id}`) % 1000) / 1000 < demand };
 }
 
 function updateMarket(team: Team, row: OwnedContract, day: number): OwnedContract {
@@ -64,11 +69,13 @@ function updateMarket(team: Team, row: OwnedContract, day: number): OwnedContrac
   const window = Math.floor((day - GAME_START_DAY) / rules.offerDays);
   if (market.listed !== undefined && market.listed < day && market.reviewed !== window && openMarket(team, day)) {
     const value = playerValuation(team, { ...row, market }, day);
-    const price = offerPrice(team.clubId, row, window, value.rights);
-    const requested = !unavailable(row) && price > 0 && marketDemand(team.clubId, row, window, value.rights);
+    const version = team.economyRules ?? 1;
+    const { id, price, fee, requested: interest } = quoteOffer(team.clubId, row, window, value.rights, value.development, version);
+    const requested = !unavailable(row) && price > 0 && interest;
     market = { ...market, reviewed: window, offered: (market.offered ?? 0) + Number(requested) };
-    if (requested) market.offer = { id: idFor(team.clubId, row, window), created: day,
-      expires: day + rules.offerLifetime, price, fee: transferFee(price), market: value.market, rights: value.rights };
+    if (requested) market.offer = { id, created: day,
+      expires: day + rules.offerLifetime, price, fee, market: value.market, rights: value.rights,
+      ...(version === 2 ? { rulesVersion: version, development: value.development } : {}) };
     else delete market.offer;
   }
   return market === row.market ? row : { ...row, market };
@@ -164,15 +171,34 @@ function daily<T extends Team>(team: T, day: number): T {
   return { ...next, contracts: next.contracts.map(row => updateMarket(next, row, day)) };
 }
 
+function rowSaleFloor(row: OwnedContract, development: number, floor: number, developedFloor: number) {
+  return row.signingFeeEUR * (development >= ECONOMY_CALIBRATION.ai.youthMinGain ? developedFloor : floor);
+}
+
 function automatic(club: AIClub, day: number): AIClub {
   let team = daily(club, day);
   if (!openMarket(team, day) || day % rules.offerDays !== 0) return team;
   const archetype = team.manager.archetype;
   const value = (row: OwnedContract) => row.instance ? instanceOverall(row.instance) : 60;
+  const policy = ECONOMY_CALIBRATION.ai;
+  const qualified = (row: OwnedContract) => {
+    const [, , , , , , , , minutes] = playerWellbeing(row);
+    const market = playerValuation(team, row, day);
+    if (archetype === "star" && (minutes >= policy.protectedMinutes || value(row) >= policy.starOVR)) return false;
+    return archetype !== "youth" || market.development >= policy.youthMinGain || minutes < policy.protectedMinutes / 2;
+  };
   const rank = (row: OwnedContract) => {
     const [, , , , , , , , minutes] = playerWellbeing(row);
     const quality = value(row), salary = currentWage(team, row, day);
-    const market = playerValuation(team, row, day).market;
+    const appraisal = playerValuation(team, row, day);
+    const market = appraisal.market;
+    if (team.economyRules && archetype === "youth") {
+      const headroom = row.instance?.potential?.[3] ? Math.max(0, row.instance.potential[2] - quality) : 0;
+      return appraisal.development * policy.youthRealization - headroom * policy.youthUpside - minutes * policy.rotationGain;
+    }
+    if (team.economyRules && archetype === "budget") return salary * Math.min(policy.budgetWageMonths, appraisal.remaining / 30) / 100 - minutes;
+    if (team.economyRules && archetype === "moneyball") return (market - row.signingFeeEUR + salary * 2) / 750 - minutes * policy.rotationGain;
+
     if (archetype === "budget") return 2 * salary / 120 + quality * -.4 - Math.max(0, minutes) * .8;
     if (archetype === "moneyball") return 1.4 * salary / 120 - market / 2500 - Math.max(0, minutes) * .7;
     const age = row.instance?.potential?.[3] ? row.instance.potential[2] - quality : 0;
@@ -183,10 +209,17 @@ function automatic(club: AIClub, day: number): AIClub {
       - (archetype === "youth" ? age * 1.6 : 0) - (tactic ?? 0) * .23;
   };
   if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => row.reason === "sale").length < rules.aiSales) {
-    const listed = team.contracts.find(row => row.market?.listed !== undefined);
+    let listed = team.contracts.find(row => row.market?.listed !== undefined);
+    if (team.economyRules && listed?.market?.listed !== undefined
+      && day - listed.market.listed >= rules.offerDays * policy.reviewWeeks && !currentOffer(listed, day)) {
+      team = act(team, listed, day, "withdraw");
+      listed = undefined;
+    }
     if (listed) {
       const offer = currentOffer(listed, day);
-      if (offer && contractActionQuote(team, listed, day).canAccept) {
+      const valueQuote = playerValuation(team, listed, day);
+      const floor = !team.economyRules ? 0 : rowSaleFloor(listed, valueQuote.development, policy.saleFloor, policy.highValueReserve);
+      if (offer && offer.price - offer.fee >= floor && contractActionQuote(team, listed, day).canAccept) {
         const projected = act(team, listed, day, "accept", offer.id);
         const foreign = projected.contracts.filter(row => gameForeignStatus(catalogById.get(row.playerId)!) !== "domestic").length;
         if ([...catalogById.values()].some(player => (foreign < MATCHDAY_RULES.maximumForeignPlayers || gameForeignStatus(player) === "domestic")
@@ -194,7 +227,7 @@ function automatic(club: AIClub, day: number): AIClub {
       }
     } else {
       const candidate = [...team.contracts].sort((a, b) => rank(b) - rank(a) || a.playerId.localeCompare(b.playerId))
-        .find(row => !unavailable(row) && contractActionQuote(team, row, day).canList && selectable(team, row));
+        .find(row => (!team.economyRules || qualified(row)) && !unavailable(row) && contractActionQuote(team, row, day).canList && selectable(team, row));
       if (candidate) team = act(team, candidate, day, "list");
     }
   }
@@ -238,12 +271,17 @@ const integer = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER) => Numb
 
 function validOffer(team: Team, row: OwnedContract, offer: MarketOffer, day: number) {
   const window = Math.floor((offer.created - GAME_START_DAY) / rules.offerDays);
-  return offer.id === idFor(team.clubId, row, window) && isGameDay(offer.created) && offer.created <= day
+  const version = offer.rulesVersion ?? 1;
+  if (version === 2 ? team.economyRules !== 2 || !integer(offer.development, 0, ECONOMY_CALIBRATION.developmentCap)
+    : offer.rulesVersion !== undefined || offer.development !== undefined) return false;
+  const premium = version === 2 ? ECONOMY_CALIBRATION.domestic.rights : 0;
+  const quote = quoteOffer(team.clubId, row, window, offer.rights, offer.development ?? 0, version);
+  return offer.id === quote.id && isGameDay(offer.created) && offer.created <= day
     && offer.created <= GAME_START_DAY + rules.marketCloseDay && row.market?.reviewed === window
     && offer.created > (row.market?.listed ?? Infinity) && offer.created >= opening(team, row) + rules.holdingDays
     && offer.expires === offer.created + rules.offerLifetime && integer(offer.market, 1)
-    && integer(offer.rights, 1, offer.market) && integer(offer.price, 1) && offerPrice(team.clubId, row, window, offer.rights) === offer.price
-    && offer.fee === transferFee(offer.price) && marketDemand(team.clubId, row, window, offer.rights);
+    && integer(offer.rights, 1, Math.round(offer.market * (1 + premium))) && integer(offer.price, 1) && quote.price === offer.price
+    && offer.fee === quote.fee && quote.requested;
 }
 
 export function validTransferState(team: Team & { payroll?: Payroll }, day: number, initial: number | undefined,
@@ -279,7 +317,7 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
     const market = row.market;
     if (market !== undefined && (!market || !Array.isArray(market.history) || market.history.length > 32
       || !market.history.every((point, i, all) => Array.isArray(point) && point.length === 3 && integer(point[0], initial, end)
-        && (!i || point[0] - all[i - 1][0] >= rules.valuationDays) && integer(point[1], 0) && integer(point[2], 0, point[1]))
+        && (!i || point[0] - all[i - 1][0] >= rules.valuationDays) && integer(point[1], 0) && integer(point[2], 0, Math.round(point[1] * (1 + (team.economyRules ? ECONOMY_CALIBRATION.domestic.rights : 0)))))
       || (market.listed !== undefined && !integer(market.listed, initial, end))
       || (market.reviewed !== undefined && !integer(market.reviewed, 0, Math.floor((end - GAME_START_DAY) / rules.offerDays)))
       || (market.offered !== undefined && !integer(market.offered, 0, 100))

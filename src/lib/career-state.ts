@@ -1,3 +1,4 @@
+import { type EconomyRuleState } from "../data/economy-calibration";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts, type Departure } from "./players/contract-history";
 import { commercialCompetition } from "./commercial-fixtures";
@@ -29,7 +30,7 @@ import type { OwnedContract, SigningTransaction } from "./players/types";
 export const CAMPAIGN_STORAGE_KEY = "sbl-manager:campaign:v2";
 export const LEGACY_STORAGE_KEY = "sbl-manager:demo-club:v1";
 
-export type CampaignCareer = {
+export type CampaignCareer = EconomyRuleState & {
   version: 3;
   mode: "campaign";
   careerId: string;
@@ -125,6 +126,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const contracts = data.contracts as OwnedContract[];
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
     const transferClub = data as unknown as CampaignCareer;
+    if (data.economyRules !== undefined && data.economyRules !== 2) return null;
     const transferDay = isObject(data.calendar) ? Number(data.calendar.day) : 0;
     if (!validTransferState(transferClub, transferDay, transferClub.transferStartDay, validContract)) return null;
     const historical = allContracts(transferClub);
@@ -163,11 +165,11 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const accounting = data as unknown as CampaignCareer;
     if (!validPayroll(accounting, day)) return null;
     const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
-    if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport))) return null;
+    if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules))) return null;
     const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;
     if (data.payroll === undefined && staff && data.budgetEur - staffTotals.staffCommittedWagesEUR - ECONOMY_CONFIG.operatingReserveEUR
       < contracts.reduce((sum, c) => sum + c.monthlyWageEUR * c.contractMonths, 0)) return null;
-    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay, transferClub.transferStartDay)) return null;
+    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay, transferClub.transferStartDay, transferClub.economyRules)) return null;
     if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub)) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;

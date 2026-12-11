@@ -19,3 +19,5 @@ Finančná kniha rozlišuje garantované sponzorské splátky, sponzorské bonus
 Pri prvej produkčnej zmene sa urobí bezpečnostná záloha existujúcej kariéry. Komerčné účtovanie zápasov začne až od nasledujúceho virtuálneho dňa. Financie, výsledky, zmluvy a hráčsky progres pôvodnej kariéry zostanú zachované. Obnova z pôvodnej zálohy opäť umožní otvoriť komerčné obdobie. Export, import a kópie prenášajú podpísané podmienky aj existujúce komerčné doklady.
 
 [Finančná kniha](FINANCIAL_LEDGER.md) · [Sponzori](SPONSORSHIP_SYSTEM.md)
+
+Fáza 6.0.4 pridáva citlivosť vstupného podľa formy, fanúšikov, rivality a fázy. Záznam domácej návštevnosti zachytí verziu výpočtu. Existujúce sponzorské podmienky, poplatky za marketing a merchandising používajú konfiguráciu fázy 6.0.2. [Izolované scenáre a výsledky](GLOBAL_ECONOMY_BALANCE_REPORT.md)

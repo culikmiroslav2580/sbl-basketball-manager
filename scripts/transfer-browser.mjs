@@ -3,6 +3,7 @@ import { load } from "./audit-league-season.mjs";
 import { offerFixture } from "./transfer-fixture.mjs";
 import { readCareer } from "./storage-production-ui.mjs";
 
+const { activateEconomyRules } = load("../src/lib/economy-version.ts");
 const { initializeCommercial } = load("../src/lib/commercial.ts");
 const { initializeAccounting } = load("../src/lib/payroll.ts");
 const { transactContract } = load("../src/lib/players/transfers.ts");
@@ -10,9 +11,9 @@ const { transactContract } = load("../src/lib/players/transfers.ts");
 export async function checkTransferStorage(page, name, startingCareer) {
   const legacy = initializeCommercial(initializeAccounting(startingCareer));
   const { career, candidate, offer, extended } = offerFixture();
-  const sold = transactContract(career, candidate.instance.id, "accept", offer.id);
+  const sold = transactContract(activateEconomyRules(career), candidate.instance.id, "accept", offer.id);
   const loaded = await page.evaluate(async ({ name, legacy, career, sold, extended, playerId, instanceId, offerId }) => {
-    const { IndexedDBCareerRepository, CareerManager, ProductionCareerStorage, initializeTransfers, advanceGameTime, transactContract } = globalThis.sblStorageTest;
+    const { IndexedDBCareerRepository, CareerManager, ProductionCareerStorage, activateEconomyRules, initializeTransfers, advanceGameTime, transactContract } = globalThis.sblStorageTest;
     const repo = new IndexedDBCareerRepository(name);
     const portable = new IndexedDBCareerRepository(name + "-portable");
     const memory = new Map();
@@ -25,7 +26,7 @@ export async function checkTransferStorage(page, name, startingCareer) {
       await repo.createCareer(legacy);
       await storage.select(legacy);
       await storage.mutate(legacy, current => advanceGameTime(current, "day"));
-      equal(await repo.loadCareer(legacy.careerId), advanceGameTime(initializeTransfers(legacy), "day"));
+      equal(await repo.loadCareer(legacy.careerId), advanceGameTime(initializeTransfers(activateEconomyRules(legacy)), "day"));
       const checkpoints = await manager.backups(legacy.careerId);
       if (checkpoints.length !== 1 || JSON.parse(checkpoints[0].backupId)[2] !== "transfers") throw new Error("Transfer checkpoint absent");
       await repo.createCareer(career);
@@ -45,6 +46,11 @@ export async function checkTransferStorage(page, name, startingCareer) {
       equal(await repo.loadCareer(career.careerId), career);
       await storage.mutate(career, sell);
       equal(await repo.loadCareer(sold.careerId), sold);
+      const oldRules = await manager.backups(sold.careerId);
+      if (!oldRules.some(record => record.backupId.startsWith("[") && JSON.parse(record.backupId)[2] === "economy")) {
+        throw new Error("Missing economy checkpoint");
+      }
+      equal(sold.departed.at(-1).contract.market.offer, career.contracts.find(row => row.instance.id === instanceId).market.offer);
       try {
         await storage.mutate(career, sell);
         throw new Error("Duplicate sale accepted");
@@ -69,7 +75,7 @@ export async function checkTransferStorage(page, name, startingCareer) {
 
 export async function checkTransferUI(browser, base) {
   const { career, candidate, offer } = offerFixture();
-  const sold = transactContract(career, candidate.instance.id, "accept", offer.id);
+  const sold = transactContract(activateEconomyRules(career), candidate.instance.id, "accept", offer.id);
   for (const width of [1440, 320, 375, 430]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {

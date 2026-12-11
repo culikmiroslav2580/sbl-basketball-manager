@@ -8,7 +8,7 @@ const load = createRequire(import.meta.url);
 load.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(readFileSync(filename, "utf8"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename);
 
-const { createCampaign, parseCampaign } = load("../src/lib/career-state.ts");
+const { createCampaign, createBaseCampaign, initializeWorld, parseCampaign } = load("../src/lib/career-state.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { signPlayer, confirmMatchday, repairMatchday } = load("../src/lib/players/campaign-actions.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
@@ -24,9 +24,10 @@ const { financialSummary } = load("../src/lib/players/economy.ts");
 
 export { load };
 
-export function preparedCareer(club, seed) {
-  let career = createCampaign(club, seed, "2026-09-24T00:00:00.000Z");
-  const source = career.world.clubs[0];
+export function preparedCareer(club, seed, economyRules, recruitArchetype) {
+  const started = "2026-09-24T00:00:00.000Z";
+  let career = economyRules ? initializeWorld({ ...createBaseCampaign(club, seed, started), economyRules }) : createCampaign(club, seed, started);
+  const source = recruitArchetype ? career.world.clubs.find(team => team.manager.archetype === recruitArchetype) : career.world.clubs[0];
   for (const contract of source.contracts) career = signPlayer(career, playerCatalog.find(player => player.id === contract.playerId));
   return { ...confirmMatchday(career, source.confirmedMatchday, playerCatalog), tactics: source.tactics };
 }

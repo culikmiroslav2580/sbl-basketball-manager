@@ -1,3 +1,4 @@
+import { ECONOMY_CALIBRATION, type EconomyRules } from "../data/economy-calibration";
 import { COMMERCIAL as rules, sponsorsById, type SponsorBonus, type Sponsor } from "../data/commercial";
 import { findClub } from "../data/clubs";
 import { MAX_UPGRADE_LEVEL } from "../data/club-upgrades";
@@ -10,7 +11,7 @@ export type SponsorContract = [sponsorId: string, signedDay: number, duration: n
 export function sponsorAgreement(offer: Sponsor, signed: number): SponsorContract {
   return [offer.id, signed, offer.duration, offer.recurringEUR, offer.winTarget, { ...offer.bonuses }];
 }
-export type Gate = [fixture: string, price: number, fans: number, reputationOfOpponent: number, form: number, star: number, arena: number];
+export type Gate = [fixture: string, price: number, fans: number, reputationOfOpponent: number, form: number, star: number, arena: number, economyRules?: EconomyRules];
 export type CommercialState = { version: 1; startDay: number; price: number; fans: number; reputation: number; form: number;
   sponsors: SponsorContract[]; promotions: number[]; gates: Gate[] };
 
@@ -26,13 +27,19 @@ export const promotionActive = (days: number[], day: number) => days.some(start 
 export const derby = (home: string, away: string) => !!findClub(home) && findClub(home)?.city === findClub(away)?.city;
 
 export function gateQuote(gate: Gate, fixture: Pick<CommercialFixture, "homeId" | "awayId" | "phase" | "winner" | "administrative" | "day">, promotions: number[]) {
-  const [, price, fans, opponent, form, star, arena] = gate;
+  const [, price, fans, opponent, form, star, arena, economyRules] = gate;
   const capacity = rules.capacity + arena * rules.arenaSeats;
   const marketing = promotionActive(promotions, fixture.day);
+  const config = ECONOMY_CALIBRATION.ticket;
+  const rivalry = derby(fixture.homeId, fixture.awayId);
+  const elasticity = !economyRules ? rules.elasticity : clamp(rules.elasticity
+    - (fans - config.fanNeutral) * config.fanScale - (form - config.formNeutral) * config.formScale
+    - (rivalry ? config.derbyDiscount : 0) - (fixture.phase === "preparation" || fixture.phase === "league" ? 0 : config.postseasonDiscount),
+    config.minimumElasticity, config.maximumElasticity);
   const demand = (fans * rules.fanDemand + (opponent - rules.initialReputation) * rules.opponentDemand
     + (form - rules.initialForm) * rules.formDemand)
-    * rules.phaseDemand[fixture.phase] * (derby(fixture.homeId, fixture.awayId) ? rules.derbyDemand : 1)
-    * (marketing ? rules.promotionDemand : 1) * Math.exp(-rules.elasticity * (price - rules.ticketReference));
+    * rules.phaseDemand[fixture.phase] * (rivalry ? rules.derbyDemand : 1)
+    * (marketing ? rules.promotionDemand : 1) * Math.exp(-elasticity * (price - rules.ticketReference));
   const attendance = fixture.administrative ? 0 : clamp(Math.round(demand), 0, capacity);
   const merch = rules.merchandise;
   const sells = attendance >= merch.minAttendance;
@@ -90,7 +97,7 @@ export function commercialNet(entries: CommercialEntry[]) {
   return entries.reduce((sum, row) => sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0);
 }
 
-export function validCommercial(state: CommercialState | undefined, day: number, start: number | undefined, clubId: string, sport: CommercialCompetition) {
+export function validCommercial(state: CommercialState | undefined, day: number, start: number | undefined, clubId: string, sport: CommercialCompetition, economyRules?: EconomyRules) {
   if (state === undefined) return start === undefined;
   if (!state || start === undefined || state.version !== 1 || state.startDay !== start || !isGameDay(start) || start > day
     || !validTicket(state.price) || !int(state.fans, rules.minFans, rules.maxFans)
@@ -113,7 +120,7 @@ export function validCommercial(state: CommercialState | undefined, day: number,
     return true;
   })) return false;
   const home = (sport.byClub.get(clubId) ?? []).filter(game => game.homeId === clubId && game.day > start);
-  return state.gates.length === home.length && state.gates.every((row, i) => Array.isArray(row) && row.length === 7
+  return state.gates.length === home.length && state.gates.every((row, i) => Array.isArray(row) && (row.length === 7 || row.length === 8 && row[7] === 2 && economyRules === 2)
     && row[0] === home[i].id && validTicket(row[1]) && int(row[2], rules.minFans, rules.maxFans)
     && int(row[3], rules.minReputation, rules.maxReputation) && int(row[4], 0, 100)
     && int(row[5], 1, 99) && int(row[6], 0, MAX_UPGRADE_LEVEL));
