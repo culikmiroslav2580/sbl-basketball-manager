@@ -15,3 +15,7 @@ Pred prvým zápisom existujúcej kariéry s výplatami vznikne revízne chráne
 Známy podpisový deň a dohodnutá dĺžka určia zostávajúcu časť zmluvy. Pre historické časové pečiatky bez preukázaného virtuálneho dňa, prípadne záznam s dátumom neskorším ako uložený virtuálny deň, začne mzdový rozpis od otváracieho dňa s celou dohodnutou dĺžkou. Pri overiteľných dátumoch už skončená zmluva nemá budúci nárok. Pôvodný záznam a termín podpisu sa vo všetkých prípadoch uchovajú. Starú zálohu možno obnoviť. Nasledujúca herná zmena opäť bezpečne otvorí účtovné obdobie.
 
 [Finančná kniha](FINANCIAL_LEDGER.md)
+
+## Výplaty na hranici sezóny
+
+Platné pracovné a hráčske zmluvy, rozpisy splátok a nedoplatky pokračujú cez letnú prestávku. Otvárací zostatok každého klubu je jeho skutočná hotovosť v okamihu uzávierky. [Letné účtovné obdobie](OFFSEASON_SYSTEM.md)

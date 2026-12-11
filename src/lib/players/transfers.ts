@@ -1,3 +1,4 @@
+import { seasonStart } from "../competition/season-period";
 import { ECONOMY_CALIBRATION, MARKET_RULES, type EconomyRules } from "../../data/economy-calibration";
 import { TRANSFERS as rules } from "../../data/transfers";
 import type { CampaignCareer } from "../career-state";
@@ -15,7 +16,7 @@ import { stableHash } from "./ratings";
 import { playerWellbeing, unavailable } from "./wellbeing-state";
 
 type Team = Pick<CampaignCareer, "clubId" | "contracts" | "departed" | "transferStartDay" | "budgetEur" | "initialBudgetEur"
-  | "staff" | "economyRules" | "payroll" | "confirmedMatchday" | "tactics">;
+  | "seasonOpening" | "seasonAccounting" | "staff" | "economyRules" | "payroll" | "confirmedMatchday" | "tactics">;
 type Action = "list" | "withdraw" | "reject" | "accept" | "release" | "extend";
 
 function activated<T extends Team>(team: T, day: number): T {
@@ -31,7 +32,7 @@ export function initializeTransfers(career: CampaignCareer): CampaignCareer {
 
 const key = (contract: OwnedContract) => contract.instance?.id ?? contract.playerId;
 const openMarket = (team: Team, day: number) => team.transferStartDay !== undefined && day >= team.transferStartDay
-  && day <= GAME_START_DAY + rules.marketCloseDay;
+  && day <= seasonStart(team) + rules.marketCloseDay;
 const idFor = (clubId: string, contract: OwnedContract, window: number) => JSON.stringify([clubId, contract.playerId, contract.generation ?? 0, window]);
 const opening = (team: Team, contract: OwnedContract) => playerTerms(team, contract, team.payroll?.startDay ?? team.transferStartDay ?? GAME_START_DAY)[0].start;
 const transferFee = (gross: number, version: 1 | EconomyRules) => Math.round(gross * MARKET_RULES[version].levy);
@@ -67,7 +68,8 @@ function updateMarket(team: Team, row: OwnedContract, day: number): OwnedContrac
     market = { ...market, history: [...market.history, [day, value, rights] as ValuePoint].slice(-32) };
   }
   const window = Math.floor((day - GAME_START_DAY) / rules.offerDays);
-  if (market.listed !== undefined && market.listed < day && market.reviewed !== window && openMarket(team, day)) {
+  if (market.listed !== undefined && market.listed < day && market.reviewed !== window && openMarket(team, day)
+    && (!team.seasonAccounting || !currentOffer(row, day))) {
     const value = playerValuation(team, { ...row, market }, day);
     const version = team.economyRules ?? 1;
     const { id, price, fee, requested: interest } = quoteOffer(team.clubId, row, window, value.rights, value.development, version);
@@ -110,8 +112,9 @@ export function contractActionQuote(team: Team, row: OwnedContract, day: number)
   const termEnd = contractEnd(team, row, day);
   const rate = value.request;
   const peak = contractBudgetWage(team, row, day);
+  const extensionsThisSeason = row.extensions?.filter(extension => extension.day > (team.seasonAccounting?.throughDay ?? 0)).length ?? 0;
   const extensionReady = openMarket(team, day) && row.instance !== undefined && termEnd > day && termEnd - day <= rules.extensionWindow
-    && (row.extensions?.length ?? 0) < rules.maxExtensions && finance.unpaidWagesEUR === 0;
+    && extensionsThisSeason < rules.maxExtensions && finance.unpaidWagesEUR === 0;
   const canExtendAt = (wage: number) => extensionReady && Number.isSafeInteger(wage) && wage >= rate
     && finance.uncommittedCashEUR >= wage * rules.extensionMonths + extensionFee(wage)
     && finance.budgetedMonthlyPayrollEUR + Math.max(0, wage - peak) <= finance.monthlyWageCapacityEUR;
@@ -167,7 +170,7 @@ function daily<T extends Team>(team: T, day: number): T {
   if (team.transferStartDay === undefined) return team;
   let next = team;
   for (const row of team.contracts) if (contractEnd(team, row, day) <= day) next = depart(next, row, day, "expired");
-  if (day > GAME_START_DAY + rules.marketCloseDay) return next;
+  if (day > seasonStart(team) + rules.marketCloseDay) return next;
   return { ...next, contracts: next.contracts.map(row => updateMarket(next, row, day)) };
 }
 
@@ -208,7 +211,7 @@ function automatic(club: AIClub, day: number): AIClub {
     return salary / 240 - quality * (archetype === "star" ? 1 : .65) - Math.max(0, minutes)
       - (archetype === "youth" ? age * 1.6 : 0) - (tactic ?? 0) * .23;
   };
-  if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => row.reason === "sale").length < rules.aiSales) {
+  if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => row.reason === "sale" && row.day > (team.seasonAccounting?.throughDay ?? -Infinity)).length < rules.aiSales) {
     let listed = team.contracts.find(row => row.market?.listed !== undefined);
     if (team.economyRules && listed?.market?.listed !== undefined
       && day - listed.market.listed >= rules.offerDays * policy.reviewWeeks && !currentOffer(listed, day)) {
@@ -232,7 +235,7 @@ function automatic(club: AIClub, day: number): AIClub {
     }
   }
   const candidate = [...team.contracts].sort((a, b) => rank(a) - rank(b)).find(row => {
-    if (row.market?.listed !== undefined || (row.extensions?.length ?? 0) > 0 || value(row) < (archetype === "budget" ? 79 : 74)) return false;
+    if (row.market?.listed !== undefined || row.extensions?.some(extension => extension.day > (team.seasonAccounting?.throughDay ?? 0)) || value(row) < (archetype === "budget" ? 79 : 74)) return false;
     const quote = contractActionQuote(team, row, day);
     return quote.canExtendAt(quote.request);
   });
@@ -277,7 +280,7 @@ function validOffer(team: Team, row: OwnedContract, offer: MarketOffer, day: num
   const premium = version === 2 ? ECONOMY_CALIBRATION.domestic.rights : 0;
   const quote = quoteOffer(team.clubId, row, window, offer.rights, offer.development ?? 0, version);
   return offer.id === quote.id && isGameDay(offer.created) && offer.created <= day
-    && offer.created <= GAME_START_DAY + rules.marketCloseDay && row.market?.reviewed === window
+    && offer.created <= seasonStart(team) + rules.marketCloseDay && row.market?.reviewed === window
     && offer.created > (row.market?.listed ?? Infinity) && offer.created >= opening(team, row) + rules.holdingDays
     && offer.expires === offer.created + rules.offerLifetime && integer(offer.market, 1)
     && integer(offer.rights, 1, Math.round(offer.market * (1 + premium))) && integer(offer.price, 1) && quote.price === offer.price
@@ -289,23 +292,23 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
   if (initial === undefined) return team.transferStartDay === undefined && team.departed === undefined
     && team.contracts.every(row => row.generation === undefined && row.extensions === undefined && row.market === undefined);
   if (team.transferStartDay !== initial || !isGameDay(initial) || initial > day || !team.payroll
-    || (team.departed !== undefined && (!Array.isArray(team.departed) || team.departed.length > 200))) return false;
+    || (team.departed !== undefined && !Array.isArray(team.departed))) return false;
   const archive = team.departed ?? [];
   if (!archive.every((row, i) => row && validContract(row.contract) && isGameDay(row.day) && row.day >= initial
     && row.day >= (archive[i - 1]?.day ?? initial) && row.day <= day
-    && ["sale", "release", "expired"].includes(row.reason) && (row.reason === "expired" || row.day <= GAME_START_DAY + rules.marketCloseDay))) return false;
+    && ["sale", "release", "expired"].includes(row.reason) && (row.reason === "expired" || row.day <= seasonStart(team) + rules.marketCloseDay))) return false;
   if (team.contracts.filter(row => row.market?.listed !== undefined).length > rules.listingLimit) return false;
   const byPlayer = new Map<string, number>();
   for (const row of [...archive.map(record => record.contract), ...team.contracts]) {
     const generation = byPlayer.get(row.playerId) ?? 0;
-    if ((row.generation ?? 0) !== generation || (row.generation !== undefined && !integer(row.generation, 1, 200))) return false;
+    if ((row.generation ?? 0) !== generation || (row.generation !== undefined && !integer(row.generation, 1))) return false;
     byPlayer.set(row.playerId, generation + 1);
     const end = archive.find(record => record.contract === row)?.day ?? day;
     const previous = archive.find(record => record.contract.playerId === row.playerId && (record.contract.generation ?? 0) === generation - 1);
     const started = contractualDay(row.signedAt);
     if (generation && (!previous || started === undefined || started > end || started - previous.day < rules.returnDays)) return false;
     if (row.extensions !== undefined) {
-      if (!Array.isArray(row.extensions) || row.extensions.length > rules.maxExtensions) return false;
+      if (!Array.isArray(row.extensions) || row.extensions.length > (team.seasonOpening?.ordinal ?? 1) * rules.maxExtensions) return false;
       for (const [i, extension] of row.extensions.entries()) {
         if (!extension || !isGameDay(extension.day) || extension.day < initial || extension.day > end
           || extension.months !== rules.extensionMonths || !integer(extension.wage, 1, 20_000)
@@ -320,7 +323,7 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
         && (!i || point[0] - all[i - 1][0] >= rules.valuationDays) && integer(point[1], 0) && integer(point[2], 0, Math.round(point[1] * (1 + (team.economyRules ? ECONOMY_CALIBRATION.domestic.rights : 0)))))
       || (market.listed !== undefined && !integer(market.listed, initial, end))
       || (market.reviewed !== undefined && !integer(market.reviewed, 0, Math.floor((end - GAME_START_DAY) / rules.offerDays)))
-      || (market.offered !== undefined && !integer(market.offered, 0, 100))
+      || (market.offered !== undefined && !integer(market.offered, 0, Math.ceil((end - GAME_START_DAY) / rules.offerDays) + 1))
       || (market.offer !== undefined && (!market.offer || !validOffer(team, row, market.offer, end))))) return false;
   }
   return archive.every(({ contract, day, reason, fee }) => {

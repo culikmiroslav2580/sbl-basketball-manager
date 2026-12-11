@@ -12,7 +12,7 @@ Prvé zmluvné obdobie pozná inštanciu podľa `[careerId, clubId, playerId]`. 
 
 V sekcii **História klubu** môže používateľ po finále zapečatiť sezónu. Repozitár zostaví manifest a porovná zrekonštruovaný stav s uloženou snímkou. Jedna transakcia znova overí revíziu, pridá dáta archívu, uloží kontrolnú zálohu pôvodnej revízie a pripne manifest k novej revízii. Pri nedostatku miesta alebo prerušení ostane pôvodná revízia dostupná. Pri opakovaní už úspešnej operácie sa overí príslušný archív a vráti pôvodný výsledok. Stará revízia po ďalších herných zmenách vyvolá konflikt.
 
-Aktualizácia databázy pridá kolekcie bez prepisu existujúceho JSON. Pred dokončením finále sa archív nevytvára. Aktuálny dokončený ročník ostáva k dispozícii pre existujúce obrazovky. Pri budúcom prechode bude repozitár môcť v tej istej transakčnej hranici pripnúť archív a zaregistrovať pripravený aktívny stav ďalšej sezóny. Bezpečné kroky pre jej generovanie, rozpočet, pokračovanie zmlúv a súťažný kalendár patria do samostatnej fázy. Obnova z inej sezóny už vie vymeniť rozsah aktívnych indexov.
+Aktualizácia databázy pridá kolekcie bez prepisu existujúceho JSON. Pred dokončením finále sa archív nevytvára. Fáza 6.1.2 pripína overený archív, nastavuje obnovovací bod a registruje ďalší ročník v jednej revízne chránenej transakcii. Obnova z inej sezóny vymení rozsah aktívnych indexov. [Protokol a kontinuita](SEASON_ROLLOVER.md)
 
 ## Uloženie a prenos
 

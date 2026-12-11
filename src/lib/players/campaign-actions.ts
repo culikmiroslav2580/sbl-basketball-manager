@@ -6,7 +6,7 @@ import { automaticRotation, emptyTactics, recommendStarters, saveTactics } from 
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules">;
+type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   const assessment = signingAssessment(career, player);

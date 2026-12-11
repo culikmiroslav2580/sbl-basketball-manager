@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
 import { measureSeasonArchives } from "./season-archive-stress.mjs";
+import { checkRolloverStorage, checkRolloverUI } from "./rollover-browser.mjs";
 import { checkSeasonArchives, checkSeasonArchiveUI } from "./season-archive-browser.mjs";
 import { checkTransferStorage, checkTransferUI } from "./transfer-browser.mjs";
 import { checkCommercialStorage, checkCommercialUI } from "./commercial-browser.mjs";
@@ -122,7 +123,7 @@ for (const [name, metric] of Object.entries(${JSON.stringify(timings)})) {
 }
 
 const root = fileURLToPath(new URL("../src/lib/storage/", import.meta.url));
-const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts", "../economy-version.ts", "season-archive.ts"].map(name => resolve(root, name)));
+const bundle = browserBundle(["indexeddb-career-repository.ts", "browser-storage.ts", "production-career.ts", "career-manager.ts", "career-copy.ts", "career-transfer.ts", "indexeddb-schema.ts", "../players/training.ts", "../payroll.ts", "../daily-events.ts", "../commercial.ts", "../players/transfers.ts", "../economy-version.ts", "season-archive.ts", "../competition/season-rollover.ts"].map(name => resolve(root, name)));
 const fixtures = careerFixtures();
 const complete = fixtures.at(-1).expected;
 const injuryEntries = [complete, ...complete.world.clubs].flatMap(team => team.contracts)
@@ -388,10 +389,12 @@ try {
   console.log(JSON.stringify({ manager }));
   console.log(JSON.stringify({ stressFailures: await checkStorageStressFailures(browser, origin, id + "-faults", complete, fixtures[0].expected) }));
   console.log(JSON.stringify({ archives: await page.evaluate(checkSeasonArchives, { id: id + "-archives", complete, fixtures: fixtures.slice(0,5) }) }));
+  await checkRolloverStorage(page, id + "-rollover", complete);
   await checkPayrollStorage(page, id + "-payroll", fixtures[0].expected);
   await checkCommercialStorage(page, id + "-commercial", fixtures[1].expected);
   await checkTransferStorage(page, id + "-transfers", fixtures[0].expected);
   if (process.env.SBL_PREVIEW_URL) {
+    await checkRolloverUI(browser, process.env.SBL_PREVIEW_URL, complete);
     await checkSeasonArchiveUI(browser, process.env.SBL_PREVIEW_URL, complete, fixtures[0].expected);
     await checkTransferUI(browser, process.env.SBL_PREVIEW_URL);
     await checkCommercialUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);

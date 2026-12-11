@@ -146,6 +146,11 @@ export async function saveCareer(clubId: string, expected: Expected | null, name
   await commit(() => storage.create(clubId, expected, name), { phase: "saving", career: view.phase === "ready" ? view.career : null });
 }
 
+export async function startNextSeason(expected: Expected) {
+  if (view.phase !== "ready") throw new CareerStorageError("conflict");
+  await commit(() => storage.rollover(expected), { phase: "saving", career: view.career });
+}
+
 export async function mutateCareer(expected: Expected, transform: (career: CampaignCareer) => CampaignCareer) {
   if (view.phase !== "ready") throw new CareerStorageError("conflict");
   await commit(() => storage.mutate(expected, transform), { phase: "saving", career: view.career });

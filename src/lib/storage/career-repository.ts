@@ -45,6 +45,7 @@ export class CareerStorageError extends Error {
 
 /** Writes accept a complete domain snapshot. A save advances exactly one revision. */
 export interface CareerRepository {
+  rolloverSeason(careerId: string, expectedRevision: number): Promise<CampaignCareer>;
   archiveSeason(careerId: string, expectedRevision: number): Promise<ArchiveManifest>;
   listSeasons(careerId: string): Promise<ArchiveManifest[]>;
   loadSeasonSummary(careerId: string, seasonId: string): Promise<ArchiveManifest | null>;

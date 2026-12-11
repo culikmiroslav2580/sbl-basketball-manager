@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { coachContractEnd } from "../lib/coaching-staff-state";
+import { gameDateLabel } from "../lib/game-calendar";
 import { COACHING_POSITIONS, COACHING_ROLES, coachCatalog, findCoach, type CoachingRole } from "../data/coaching-staff";
 import { formatBudget } from "../data/clubs";
 import { mutateCareer } from "../lib/career";
@@ -70,7 +72,7 @@ export function CoachingStaffScreen({ career }: { career: CampaignCareer }) {
           return <div key={position} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
             <dt className="font-bold text-primary">{COACHING_ROLES[position].name}</dt>
             <dd className="text-muted">{coach && contract
-              ? `${coach.name} · kvalita ${coach.quality} · ${formatBudget(contract[2])}/mes. · ${contract[3]} mes.` : "Voľná pozícia"}</dd>
+              ? `${coach.name} · kvalita ${coach.quality} · ${formatBudget(contract[2])}/mes. · do ${gameDateLabel(coachContractEnd(contract))}` : "Voľná pozícia"}</dd>
           </div>;
         })}
       </dl>

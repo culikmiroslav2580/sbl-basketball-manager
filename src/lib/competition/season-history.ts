@@ -42,3 +42,15 @@ export function seasonHistory(career: CampaignCareer) {
     awards: awards.flatMap(([key,label,player]) => player ? [{id:`${id}:award:${key}`,label,player,
       value: key.endsWith("mvp") ? performanceIndex(player) : key === "scoring" ? player.points/player.games : key === "rebounds" ? player.rebounds/player.games : player.assists/player.games}] : []) };
 }
+
+export function finalPlacements(history: NonNullable<ReturnType<typeof seasonHistory>>, standings: { clubId: string; rank: number }[]) {
+  const rank = new Map(standings.map(row => [row.clubId, row.rank]));
+  const finalists = [history.champion, history.runnerUp, history.third];
+  for (const stage of ["semifinal", "quarterfinal", "play-in"] as const) {
+    finalists.push(...history.series.filter(row => row.stage === stage)
+      .flatMap(row => row.teams).filter(id => !finalists.includes(id))
+      .filter((id, i, all) => all.indexOf(id) === i).sort((a, b) => rank.get(a)! - rank.get(b)!));
+  }
+  finalists.push(...standings.map(row => row.clubId).filter(id => !finalists.includes(id)));
+  return finalists.map((clubId, i) => ({ clubId, rank: i + 1 }));
+}

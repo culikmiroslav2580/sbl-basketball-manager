@@ -1,3 +1,4 @@
+import { allStaffContracts } from "./coaching-staff-state";
 import { allContracts } from "./players/contract-history";
 import { transferEntries } from "./players/transfers";
 import { commercialCompetition } from "./commercial-fixtures";
@@ -29,12 +30,13 @@ export type LedgerEntry = {
 export function financialLedgers(career: CampaignCareer) {
   const teams = [career, ...(career.world?.clubs ?? [])];
   const books = new Map(teams.map(team => [team.clubId, {
-    version: LEDGER_VERSION, openingCashEUR: team.payroll?.openingCashEUR ?? team.initialBudgetEur,
-    openingDay: team.payroll?.startDay ?? GAME_START_DAY, entries: [] as LedgerEntry[],
+    version: LEDGER_VERSION, openingCashEUR: team.seasonAccounting?.openingCashEUR ?? team.payroll?.openingCashEUR ?? team.initialBudgetEur,
+    openingDay: team.seasonAccounting ? team.seasonAccounting.throughDay + 1 : team.payroll?.startDay ?? GAME_START_DAY, entries: [] as LedgerEntry[],
   }]));
+  const closedThrough = career.seasonAccounting?.throughDay ?? -Infinity;
   function add(clubId: string, day: number, category: LedgerCategory, amountEUR: number, source: string,
     direction: LedgerEntry["direction"] = "expense", description: string = ledgerCategories[category]) {
-    if (!amountEUR) return;
+    if (!amountEUR || day <= closedThrough) return;
     books.get(clubId)?.entries.push({
       id: JSON.stringify([career.careerId, career.season, clubId, category, source]), day, clubId, seasonId: career.season,
       category, direction, amountEUR, source, description,
@@ -54,7 +56,8 @@ export function financialLedgers(career: CampaignCareer) {
     }
     for (const row of transferEntries(team)) add(clubId, row.day, row.category, Math.abs(row.amount), row.source,
       row.amount > 0 ? "income" : "expense", row.description);
-    for (const [id, fee, , , day] of team.staff?.hires ?? []) add(clubId, day, "staffSigning", fee, id);
+    for (const [id, fee, , , day] of allStaffContracts(team.staff))
+      add(clubId, day, "staffSigning", fee, team.seasonAccounting || team.staff?.expired ? `${id}:${day}` : id);
     for (const row of team.development?.purchases ?? []) add(clubId, row.gameDay ?? GAME_START_DAY, "upgrade",
       row.costEUR, `${row.upgradeId}:${row.level}`);
     for (const [day, players, staff] of team.payroll?.payments ?? []) {

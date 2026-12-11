@@ -37,7 +37,7 @@ export function SiteHeader({ campaign = false }: { campaign?: boolean }) {
             <>
               <SiteNavigation />
               <div className="flex items-center gap-6">
-                <span className="hidden border-l border-line pl-6 text-xs font-bold text-muted lg:block">SEZÓNA 2026/27</span>
+                <span className="hidden border-l border-line pl-6 text-xs font-bold text-muted lg:block">REŽIM KARIÉRY</span>
                 <Link href="/kampan" className="button-primary min-h-10 gap-3 px-4 py-3 text-[10px]">ZAČAŤ KARIÉRU<Icon name="arrow" className="size-4" /></Link>
               </div>
             </>

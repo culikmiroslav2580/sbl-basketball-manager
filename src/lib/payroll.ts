@@ -1,6 +1,6 @@
 import { allContracts, type Departure } from "./players/contract-history";
 import type { CampaignCareer } from "./career-state";
-import type { CoachingStaff } from "./coaching-staff-state";
+import { allStaffContracts, type CoachingStaff } from "./coaching-staff-state";
 import { isGameDay } from "./game-calendar";
 import type { OwnedContract } from "./players/types";
 
@@ -13,7 +13,7 @@ type Due = { day: number; amount: number };
 
 function dateAt(day: number) { return new Date(day * dayMs); }
 
-function monthDay(day: number, months: number, anniversary: boolean) {
+export function monthDay(day: number, months: number, anniversary: boolean) {
   const date = dateAt(day);
   const year = date.getUTCFullYear(), month = date.getUTCMonth() + months;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -57,7 +57,7 @@ export function contractBudgetWage(club: Dates, row: OwnedContract, day: number)
 function terms(club: PayrollClub, startDay: number): [Term[], Term[]] {
   return [[...club.contracts.flatMap(row => playerTerms(club, row, startDay)), ...(club.departed ?? []).flatMap(row =>
     playerTerms(club, row.contract, startDay).map(term => ({ ...term, cutoff: row.day })))],
-    (club.staff?.hires ?? []).map(([, , rate, months, start]) => ({ start, months, rate }))];
+    allStaffContracts(club.staff).map(([, , rate, months, start]) => ({ start, months, rate }))];
 }
 
 export function wageSchedule({ start, months, rate, cutoff }: Term, startDay: number): Due[] {

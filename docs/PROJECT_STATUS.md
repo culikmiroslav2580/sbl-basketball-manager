@@ -1,6 +1,6 @@
 # Stav projektu
 
-SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a výberom z 11 klubov. Nová kampaň začína s 750 000 € a prázdnou súpiskou.
+SBL Basketball Manager je lokálna viacsezónna basketbalová kariéra, ktorá začína sezónou 2026/27 a výberom z 11 klubov. Nová kampaň začína s 750 000 € a prázdnou súpiskou.
 
 - **Súpiska a trh** zahŕňajú 146 hráčov, 11 kapitánov, podpisy zmlúv, nomináciu, percentilový rating a históriu cien po kolách.
 - **Taktika a zápasy** zahŕňajú päťku na palubovke, lavičku, rotácie, tímovú a hráčsku energiu, simuláciu a prehrávanie uložených zápasových udalostí.
@@ -79,3 +79,7 @@ Nový podpis zohľadňuje strategickú hodnotu domácich hráčov. Pri prestupe 
 ## Fáza 6.1.1 · História klubu a archív sezóny
 
 Na `/hra/historia` možno archivovať ukončený ročník a otvárať jeho súhrn, tabuľku, ocenenia, financie a zápasy. Archív má vlastné nemenné rámce, revízne chránenú zálohu a prenosný export. [Architektúra](MULTI_SEASON_ARCHITECTURE.md) · [Schéma](SEASON_ARCHIVE_SCHEMA.md) · [Záťažový test](SEASON_ARCHIVE_TEST_REPORT.md)
+
+## Fáza 6.1.2 · Viacsezónna kariéra
+
+Po finále môže používateľ na `/hra/sezona` skontrolovať uzávierku a potvrdiť vstup do letnej prestávky. IndexedDB v jednej revízne chránenej transakcii pripojí nemenný archív, uloží obnovovací bod a aktivuje nový ročník. Všetkých 11 klubov prenáša skutočnú hotovosť, hráčske inštancie a platné zmluvy. Počas prestávky pokračujú mzdy, spracovanie končiacich zmlúv, tréning a rokovania až do štartu simulovanej prípravy. [Prechod](SEASON_ROLLOVER.md) · [Prestávka](OFFSEASON_SYSTEM.md) · [Výsledky](MULTI_SEASON_TEST_REPORT.md)

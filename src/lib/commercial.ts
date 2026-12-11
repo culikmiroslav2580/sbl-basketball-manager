@@ -9,12 +9,13 @@ import { clamp, commercialEntries, commercialNet, derby, gateQuote, promotionAct
 import { leagueFixtures } from "./competition/league-rules";
 import { postseasonView } from "./competition/postseason";
 import { preseasonSchedule } from "./competition/preseason";
+import { offseason, seasonStart } from "./competition/season-period";
 import { GAME_START_DAY } from "./game-calendar";
 import { financialSummary } from "./players/economy";
 import { instanceOverall } from "./players/instances";
 import { stableHash } from "./players/ratings";
 
-type Team = Pick<CampaignCareer, "clubId" | "contracts" | "commercial" | "development" | "economyRules">;
+type Team = Pick<CampaignCareer, "clubId" | "contracts" | "commercial" | "development" | "economyRules" | "seasonOpening" | "seasonAccounting">;
 
 function open<T extends Team>(team: T, day: number): T {
   return { ...team, commercial: { version: 1, startDay: day, price: rules.initialTicket, fans: rules.initialFans,
@@ -34,7 +35,7 @@ export function activeSponsors(state: CommercialState, day: number) {
 
 export function sponsorshipOffers(team: Team, day: number): Sponsor[] {
   const state = team.commercial;
-  if (!state || day > GAME_START_DAY + rules.offers.lastSigningDay) return [];
+  if (!state || day > seasonStart(team) + rules.offers.lastSigningDay) return [];
   const active = activeSponsors(state, day);
   const F = rules.offers;
   const target = clamp(Math.ceil((state.reputation * F.reputationFactor + state.fans / F.fanScale * F.fanFactor
@@ -73,7 +74,7 @@ type BudgetTeam = Team & Parameters<typeof financialSummary>[0];
 
 export function canPromote(team: BudgetTeam, day: number) {
   const state = team.commercial;
-  if (!state || day > GAME_START_DAY + rules.offers.lastSigningDay
+  if (!state || day > seasonStart(team) + rules.offers.lastSigningDay
     || day - (state.promotions.at(-1) ?? -Infinity) < rules.marketing.cooldown) return false;
   const finance = financialSummary(team);
   return finance.unpaidWagesEUR === 0 && finance.uncommittedCashEUR >= rules.marketing.cost;
@@ -111,7 +112,7 @@ export function runCommercialDay(career: CampaignCareer, day: number): CampaignC
       next = contract(next, offers.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))[0].id, day);
       offers = sponsorshipOffers(next, day);
     }
-    if (next.commercial!.form >= rules.marketing.aiForm && canPromote(next, day)
+    if (!offseason(next, day) && next.commercial!.form >= rules.marketing.aiForm && canPromote(next, day)
       && financialSummary(next).uncommittedCashEUR >= rules.marketing.aiMinCash) next = promote(next, day);
     return next;
   });

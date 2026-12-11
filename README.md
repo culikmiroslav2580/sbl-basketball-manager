@@ -1,7 +1,7 @@
 # SBL Basketball Manager
 
 Neoficiálny slovenský basketbalový manažér: Next.js App Router, TypeScript,
-Tailwind CSS. Lokálna kampaň so zápasovou simuláciou a ukladaním v prehliadači.
+Tailwind CSS. Lokálna viacsezónna kariéra so zápasovou simuláciou a ukladaním v prehliadači.
 Aktuálny prehľad je v [stave projektu](docs/PROJECT_STATUS.md).
 
 ## Vývoj a kontrola
@@ -13,6 +13,7 @@ npm run lint
 npx tsc --noEmit
 npm run build
 npm run test
+npm run test:storage-browser
 ```
 
 Po produkčnom builde: `npm run start -- --port 3100`.
@@ -221,3 +222,7 @@ Hodnota inštancie pri predaji výraznejšie reaguje na individuálny rozvoj. Pr
 ## História klubu
 
 V sekcii `/hra/historia` možno po finále archivovať dokončený ročník. Archív poskytuje tabuľku, výsledné umiestnenie, ocenenia, finančné súhrny a jednotlivé zápasy. Správca kariér zahŕňa publikované archívy do prenosného súboru `.sblsave`. [Architektúra](docs/MULTI_SEASON_ARCHITECTURE.md) · [Merania](docs/SEASON_ARCHIVE_TEST_REPORT.md)
+
+## Prechod do ďalšieho ročníka
+
+Sekcia `/hra/sezona` ponúka uzávierku, pokračovanie do letnej prestávky a odpočet do prípravy. Nasledujúce ročníky majú simulované rozpisy. Kluby pokračujú so svojou hotovosťou, zmluvami a hráčmi. Počas prestávky bežia pomerné výplaty, regenerácia aj tréning. Minulé ročníky a prehrávania nájdete na `/hra/historia`. [Prechod sezóny](docs/SEASON_ROLLOVER.md) · [Letná prestávka](docs/OFFSEASON_SYSTEM.md) · [Overenie](docs/MULTI_SEASON_TEST_REPORT.md)

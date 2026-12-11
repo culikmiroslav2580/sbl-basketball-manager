@@ -57,6 +57,7 @@ function Postseason({career}:{career: CampaignCareer}) {
     </>}
     {history && <section className="game-panel mt-5 p-5 sm:p-7">
       <h2 className="text-xl font-extrabold text-white">Tvoj klub · {clubName(history.clubId)}</h2>
+      <Link href="/hra/sezona" className="button-primary mt-4">Súhrn sezóny a pokračovanie</Link>
       <p className="mt-3 text-sm text-primary">{history.rank}. miesto po základnej časti · {history.reached ? playoffLabels[history.reached] : "Koniec po základnej časti"} · {history.wins} výhier a {history.losses} prehier vrátane prípravy</p>
       <h3 className="mt-5 font-bold text-white">Najproduktívnejší hráči klubu</h3>
       <ul className="mt-2 space-y-2 text-sm text-muted">{history.ownLeaders.map(row => <li key={row.id}>{playerName(row.playerId)} · {row.points} bodov · {row.games} zápasov</li>)}</ul>

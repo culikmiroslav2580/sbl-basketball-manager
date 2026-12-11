@@ -1,7 +1,7 @@
 import { COACHING, type Coach, findCoach } from "../data/coaching-staff";
 import { financialSummary } from "./players/economy";
 import { isGameDay } from "./game-calendar";
-import type { CoachContract, CoachingStaff } from "./coaching-staff-state";
+import { coachContractEnd, type CoachContract, type CoachingStaff } from "./coaching-staff-state";
 
 type StaffClub = Parameters<typeof financialSummary>[0] & { revision: number };
 
@@ -25,6 +25,15 @@ export function hireCoach<T extends StaffClub>(club: T, coachId: string, day: nu
   const quote = assessCoach(club, coach);
   if (!quote.allowed) throw new Error(quote.reasons.join(" "));
   const contract: CoachContract = [coach.id, coach.signingFeeEUR, coach.monthlyWageEUR, coach.contractMonths, day];
-  const staff: CoachingStaff = { version: COACHING.catalogVersion, hires: [...(club.staff?.hires ?? []), contract] };
+  const staff: CoachingStaff = { ...club.staff, version: COACHING.catalogVersion, hires: [...(club.staff?.hires ?? []), contract] };
   return { ...club, staff, budgetEur: club.budgetEur - coach.signingFeeEUR, revision: club.revision + 1 };
+}
+
+export function expireStaff<T extends { staff?: CoachingStaff }>(club: T, day: number): T {
+  const staff = club.staff;
+  if (!staff) return club;
+  const ended = staff.hires.filter(row => coachContractEnd(row) <= day);
+  if (!ended.length) return club;
+  return { ...club, staff: { ...staff, hires: staff.hires.filter(row => !ended.includes(row)),
+    expired: [...(staff.expired ?? []), ...ended] } };
 }

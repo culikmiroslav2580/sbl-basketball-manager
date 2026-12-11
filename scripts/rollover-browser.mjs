@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { load } from "./audit-league-season.mjs";
+import { orderPlayers, playCurrent } from "./audit-season-rollover.mjs";
+import { readCareer } from "./storage-production-ui.mjs";
+
+const { rollSeason } = load("../src/lib/competition/season-rollover.ts");
+const { advanceGameTime } = load("../src/lib/daily-events.ts");
+
+export async function checkRolloverStorage(page, name, complete) {
+  // A separate closed second season supplies a reference for two real repository transitions.
+  const second = playCurrent(orderPlayers(advanceGameTime(rollSeason(complete),"event")));
+  const outcome = await page.evaluate(async ({ name, complete, second }) => {
+    const { IndexedDBCareerRepository, CareerManager, ProductionCareerStorage, rollSeason, decodeTransfer } = globalThis.sblStorageTest;
+    const repo = new IndexedDBCareerRepository(name);
+    const rival = new IndexedDBCareerRepository(name);
+    const clean = new IndexedDBCareerRepository(name + "-portable");
+    const manager = new CareerManager(repo);
+    const memory = new Map();
+    const storage = new ProductionCareerStorage(repo,{getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value)});
+    function ok(value, label) { if (!value) throw new Error(label); }
+    const equal = (actual, expected, label) => ok(JSON.stringify(actual) === JSON.stringify(expected),label);
+    async function rejects(work, code) {
+      try { await work; } catch (error) { ok(error.code === code,`expected ${code}, got ${error.code}`); return; }
+      throw new Error(`expected ${code}`);
+    }
+    const key = complete.careerId;
+    try {
+      await repo.createCareer(complete);
+      await storage.select(complete);
+      const put = IDBObjectStore.prototype.put;
+      for (const fault of ["quota","aborted"]) {
+        IDBObjectStore.prototype.put = function (...args) {
+          if (this.name === "activeState" && fault === "quota") throw new DOMException("rollover quota","QuotaExceededError");
+          const request = put.apply(this,args);
+          if (this.name === "activeState" && fault === "aborted") {
+            request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+          }
+          return request;
+        };
+        try { await rejects(storage.rollover(complete),fault); } finally { IDBObjectStore.prototype.put=put; }
+        equal(await repo.loadCareer(key),complete,"failed transition retained active state");
+        equal(await repo.listSeasons(key),[],"no orphan visible archive");
+        equal(await manager.backups(key),[],"no partial checkpoint");
+      }
+      await rejects(repo.rolloverSeason(key,complete.revision-1),"conflict");
+      const sealed = await repo.archiveSeason(key,complete.revision);
+      const reached = await repo.loadCareer(key);
+      const races = await Promise.allSettled([storage.rollover(reached),rival.rolloverSeason(key,reached.revision)]);
+      ok(races.some(row=>row.status==="fulfilled") && races.every(row=>row.status==="fulfilled" || row.reason.code==="conflict"),"two writers");
+      const summer = (await storage.load()).career;
+      equal(await repo.rolloverSeason(key,reached.revision),summer,"idempotent retry");
+      equal((await repo.listSeasons(key)).map(row=>row.digest),[sealed.digest],"manual archive reused");
+      const firstReplay = await repo.loadHistoricalMatch(key,complete.season,complete.simulation.results[0].fixtureId);
+      equal(firstReplay.result,complete.simulation.results[0],"frozen playback");
+      const previousSnapshot = await repo.exportCareer(key);
+      const adjustment = { ...second, revision:summer.revision+1,
+        seasonAccounting:{...second.seasonAccounting,sourceRevision:reached.revision},
+        world:{...second.world,clubs:second.world.clubs.map(team=>({...team,
+          seasonAccounting:{...team.seasonAccounting,sourceRevision:reached.revision}}))} };
+      // The completed fixture was simulated above with the same opening state.
+      await repo.saveCareer(adjustment,summer.revision);
+      await rejects(repo.rolloverSeason(key,reached.revision),"conflict");
+      const third = (await storage.rollover(adjustment)).career;
+      equal(third,rollSeason(adjustment),"next rollover matches pure domain result");
+      const exported = await repo.exportCareer(key);
+      const document = await decodeTransfer(exported);
+      equal(document.archives.length,2,"portable file has both seasons");
+      await clean.importCareer(exported);
+      equal(await clean.loadCareer(key),third,"portable live state");
+      equal(await clean.loadSeason(key,complete.season),complete,"portable oldest archive");
+      equal(await clean.loadSeason(key,second.season),adjustment,"portable latest archive");
+      const copy = await manager.duplicate(third,"Kópia ročníkov");
+      ok((await repo.listSeasons(copy.careerId)).length===2,"copy kept both archive refs");
+      const copied = await repo.loadSeason(copy.careerId,complete.season);
+      ok(JSON.parse(copied.contracts[0].instance.id)[0]===copy.careerId,"copy rebound archived instance");
+      const checkpoint = (await manager.backups(key)).find(row=>row.revision===adjustment.revision);
+      const restored = await manager.restore(third,checkpoint.backupId);
+      equal(restored.seasonId,adjustment.season,"restore reinstates previous active season");
+      equal(await repo.loadCareer(key),{...adjustment,revision:restored.revision},"restored exact closure");
+      equal((await repo.listSeasons(key)).length,1,"restored earlier archive set");
+      ok(JSON.parse(previousSnapshot).version===2,"summer portable document version");
+      return { attached: document.archives.length, liveSeason: third.season, size: new Blob([exported]).size };
+    } finally { await Promise.all([repo.close(),rival.close(),clean.close()]); }
+  },{ name, complete, second });
+  console.log(JSON.stringify({ rollover:outcome }));
+}
+
+export async function checkRolloverUI(browser, base, complete) {
+  for (const width of [1440,320,375,430]) {
+    const context=await browser.newContext({viewport:{width,height:900}});
+    try {
+      const page=await context.newPage();
+      await page.goto(base);
+      await page.evaluate(value=>localStorage.setItem("sbl-manager:campaign:v2",JSON.stringify(value)),complete);
+      await page.goto(base+"/hra/sezona");
+      await page.getByRole("checkbox",{name:/Zatvoril som všetky ostatné karty/}).check();
+      await page.getByRole("button",{name:"Migrovať kariéru"}).click();
+      await page.getByRole("heading",{name:"Ukončenie sezóny"}).waitFor();
+      await page.getByRole("button",{name:"Pokračovať do ďalšej sezóny"}).click();
+      await page.getByRole("button",{name:"Potvrdiť prechod"}).click();
+      await page.getByRole("heading",{name:"Letná prestávka"}).waitFor();
+      assert.equal((await readCareer(page)).payload.seasonAccounting.openingCashEUR,complete.budgetEur);
+      await page.reload();
+      await page.getByRole("heading",{name:"Letná prestávka"}).waitFor();
+      await page.getByRole("button",{name:"Do začiatku prípravy"}).click();
+      await page.getByRole("heading",{name:"Aktuálna sezóna"}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.goto(base+"/hra/historia");
+      await page.getByRole("button",{name:"Otvoriť sezónu 2026/27"}).click();
+      await page.getByRole("heading",{name:"Konečná ligová tabuľka"}).waitFor();
+      await page.getByRole("combobox",{name:"Zápas",exact:true}).selectOption({index:1});
+      await page.getByRole("region",{name:"Historický zápas"}).waitFor();
+      console.log(`PASS rollover UI ${width}px`);
+    } finally { await context.close(); }
+  }
+}

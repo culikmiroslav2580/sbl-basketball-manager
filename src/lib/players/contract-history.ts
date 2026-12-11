@@ -1,5 +1,5 @@
 import { TRANSFERS as rules } from "../../data/transfers";
-import { GAME_START_DAY } from "../game-calendar";
+import { seasonStart, type SeasonPeriod } from "../competition/season-period";
 import type { CampaignCareer } from "../career-state";
 import type { OwnedContract } from "./types";
 import { instanceId } from "./instances";
@@ -24,7 +24,7 @@ export function instanceOnDay(career: Pick<CampaignCareer, "careerId" | "clubId"
   const old = team?.departed?.find(row => row.contract.playerId === playerId && row.day >= day && began(row.contract));
   return instanceId(career.careerId, clubId, playerId, old?.contract.generation);
 }
-export function canSignAgain(team: { departed?: Departure[] }, playerId: string, day: number | undefined) {
+export function canSignAgain(team: SeasonPeriod & { departed?: Departure[] }, playerId: string, day: number | undefined) {
   const prior = team.departed?.findLast(row => row.contract.playerId === playerId);
-  return !prior || (day !== undefined && day - prior.day >= rules.returnDays && day <= GAME_START_DAY + rules.marketCloseDay);
+  return !prior || (day !== undefined && day - prior.day >= rules.returnDays && day <= seasonStart(team) + rules.marketCloseDay);
 }

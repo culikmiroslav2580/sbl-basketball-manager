@@ -30,7 +30,7 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   const validation = career.tactics ? validateTactics(career.tactics, career, catalog) : null;
   const injuryDefault = cannotField(career.contracts, catalog)
     && ((career.contracts.some(unavailable) && !cannotField(career.contracts, catalog, true))
-      || (career.departed?.some(row => row.reason === "expired") ?? false));
+      || !!career.seasonAccounting || (career.departed?.some(row => row.reason === "expired") ?? false));
   if (!injuryDefault) {
     if (!validation) errors.push("Najprv ulož platnú taktiku a rotácie.");
     else errors.push(...validation.errors);

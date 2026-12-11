@@ -10,3 +10,7 @@ Prestupová kancelária zobrazuje dohodnutú mesačnú mzdu, počet zostávajúc
 Finančná kniha má samostatné kategórie pre hrubý predaj, prestupový poplatok, odstupné a podpis predĺženia. Aktívna súpiska má informačnú hodnotu vo finančnom prehľade. Hotovosť sa mení pri realizovaných transakciách.
 
 [Účtovná kniha](FINANCIAL_LEDGER.md) · [Výplaty](PAYROLL_SYSTEM.md)
+
+## Kontrakty medzi ročníkmi
+
+Uzávierka nemení dohodnuté podmienky. Koniec a začiatok predĺženia sa riadia virtuálnymi dátumami. Pri odchode zostáva historická generácia v archíve aj v evidencii kontraktov. [Pravidlá prestávky](OFFSEASON_SYSTEM.md)

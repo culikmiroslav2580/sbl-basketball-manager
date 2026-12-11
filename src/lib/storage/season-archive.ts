@@ -5,7 +5,7 @@ import { commercialCompetition } from "../commercial-fixtures";
 import { leagueStandings } from "../competition/league-rules";
 import { leagueScores } from "../competition/league-state";
 import { postseasonView } from "../competition/postseason";
-import { seasonHistory } from "../competition/season-history";
+import { finalPlacements, seasonHistory } from "../competition/season-history";
 import { careerSeason, validSeasonOpening, type SeasonIdentity } from "../competition/season-identity";
 import { playerStatistics, type CompetitionFilter } from "../competition/statistics";
 import { isGameDay } from "../game-calendar";
@@ -54,20 +54,13 @@ function frozenData(career: CampaignCareer) {
   if (!post?.champion || !history || !career.league || !career.postseason) throw invalid();
   const identity = careerSeason(career, post.played.at(-1)!.fixture.day);
   const standings = leagueStandings(leagueScores(career), career.standingsSeed ?? career.careerId);
-  const finalists = [history.champion, history.runnerUp, history.third];
-  for (const stage of ["semifinal", "quarterfinal", "play-in"] as const) {
-    finalists.push(...history.series.filter(row => row.stage === stage)
-      .flatMap(row => row.teams).filter(id => !finalists.includes(id))
-      .filter((id, i, all) => all.indexOf(id) === i).sort((a, b) => post.rank.get(a)! - post.rank.get(b)!));
-  }
-  finalists.push(...standings.map(row => row.clubId).filter(id => !finalists.includes(id)));
-  const placements = finalists.map((clubId, i) => ({ clubId, rank: i + 1 }));
+  const placements = finalPlacements(history, standings);
   const books = financialLedgers(career);
   const finances = [career, ...(career.world?.clubs ?? [])].map(team => {
     const ledger = books.get(team.clubId)!;
     const total = (direction: "income" | "expense") => ledger.entries
       .reduce((sum, entry) => sum + (entry.direction === direction ? entry.amountEUR : 0), 0);
-    return { clubId: team.clubId, fundsAtStart: team.initialBudgetEur, ...financialSummary(team),
+    return { clubId: team.clubId, fundsAtStart: team.seasonAccounting?.openingCashEUR ?? team.initialBudgetEur, ...financialSummary(team),
       income: total("income"), expenses: total("expense") };
   });
   const own = finances[0];

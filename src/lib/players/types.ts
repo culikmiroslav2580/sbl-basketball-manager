@@ -75,6 +75,7 @@ export type Player = RawPlayer & {
 export type OwnedContract = {
   instance?: PlayerInstance;
   generation?: number;
+  seasonOVR?: number;
   market?: ContractMarket;
   extensions?: Extension[];
   playerId: string;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { findClub } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
 import { calendarDay, gameDate, gameDateLabel, GAME_START_DAY, MAX_GAME_DAY, monthGrid, shiftMonth } from "../lib/game-calendar";
+import { offseason } from "../lib/competition/season-period";
 import { CalendarControls } from "./calendar-controls";
 
 function dayDetails(career: CampaignCareer, day: number) {
@@ -39,13 +40,14 @@ const weekdays = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"];
 
 export function GameCalendarView({ career }: { career: CampaignCareer }) {
   const today = career.calendar.day;
+  const firstDay = career.seasonAccounting ? career.seasonAccounting.throughDay + 1 : GAME_START_DAY;
   const [view, setView] = useState<number | null>(null);
   const month = view ?? shiftMonth(today, 0);
   const cells = monthGrid(month);
   const label = gameDateLabel(month, { month: "long", year: "numeric" });
   return <>
     <header>
-      <p className="eyebrow text-accent-light">{career.league ? "TIPOS SBL" : "Prípravná séria"} · {career.season}</p>
+      <p className="eyebrow text-accent-light">{offseason(career, today) ? "Letná prestávka" : career.league ? "TIPOS SBL" : "Prípravná séria"} · {career.season}</p>
       <h1 className="section-title mt-3">Herný kalendár</h1>
     </header>
     <CalendarControls career={career} />
@@ -53,7 +55,7 @@ export function GameCalendarView({ career }: { career: CampaignCareer }) {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <h2 className="text-xl font-extrabold capitalize text-white sm:text-2xl" aria-live="polite">{label}</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="min-h-10 border border-line px-3 text-primary disabled:opacity-40" aria-label="Predchádzajúci mesiac" disabled={month <= shiftMonth(GAME_START_DAY, 0)} onClick={() => setView(shiftMonth(month, -1))}>←</button>
+          <button type="button" className="min-h-10 border border-line px-3 text-primary disabled:opacity-40" aria-label="Predchádzajúci mesiac" disabled={month <= shiftMonth(firstDay, 0)} onClick={() => setView(shiftMonth(month, -1))}>←</button>
           <button type="button" className="min-h-10 border border-line px-3 text-xs font-bold text-primary" onClick={() => setView(null)}>Aktuálny mesiac</button>
           <button type="button" className="min-h-10 border border-line px-3 text-primary disabled:opacity-40" aria-label="Nasledujúci mesiac" disabled={month >= shiftMonth(MAX_GAME_DAY, 0)} onClick={() => setView(shiftMonth(month, 1))}>→</button>
         </div>
@@ -68,7 +70,7 @@ export function GameCalendarView({ career }: { career: CampaignCareer }) {
             return <td key={index} aria-current={day === today ? "date" : undefined} className={`h-12 border align-top sm:h-24 ${day === today ? "border-accent bg-accent/10" : "border-line bg-surface"}`}>
               <div className="p-1 text-center sm:p-2 sm:text-left">
                 <time dateTime={gameDate(day)} className="text-xs font-extrabold text-primary">{Number(gameDate(day).slice(-2))}</time>
-                {day >= GAME_START_DAY && <><span className={`mx-auto mt-1 block size-1.5 rounded-full sm:hidden ${result ? "bg-success" : fixture ? "bg-accent-light" : "bg-muted"}`} /><span className="mt-1 block break-words text-[10px] text-muted max-sm:sr-only">{title}{detail && <small className="mt-1 block text-[9px] text-primary">{detail}</small>}</span></>}
+                {day >= firstDay && <><span className={`mx-auto mt-1 block size-1.5 rounded-full sm:hidden ${result ? "bg-success" : fixture ? "bg-accent-light" : "bg-muted"}`} /><span className="mt-1 block break-words text-[10px] text-muted max-sm:sr-only">{title}{detail && <small className="mt-1 block text-[9px] text-primary">{detail}</small>}</span></>}
               </div>
             </td>;
           })}

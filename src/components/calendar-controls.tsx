@@ -6,6 +6,7 @@ import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { advanceGameTime, advanceTarget, type AdvanceMode } from "../lib/daily-events";
 import { gameDate, gameDateLabel, nextScheduledMatch } from "../lib/game-calendar";
+import { offseason } from "../lib/competition/season-period";
 import { nextLeagueRound } from "../lib/competition/league-state";
 import { postseasonDayId, postseasonView } from "../lib/competition/postseason";
 import { byeId } from "../lib/competition/league-play";
@@ -16,6 +17,7 @@ import { recoveryRates } from "../lib/simulation/energy";
 export function CalendarControls({ career, disabled = false }: { career: CampaignCareer; disabled?: boolean }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const summer = offseason(career, career.calendar.day);
   const event = advanceTarget(career, "event");
   const tomorrow = advanceTarget(career, "day");
   const next = nextScheduledMatch(career);
@@ -42,7 +44,7 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button-primary" disabled={pending || disabled || tomorrow === null} onClick={() => advance("day")}>Pokračovať o deň</button>
-        {(next || career.league && event !== null) && <button type="button" className="button-secondary" disabled={pending || disabled || event === null} onClick={() => advance("event")}>{career.league ? "Do najbližšieho kola" : "Do najbližšieho zápasu"}</button>}
+        {(next || career.league && event !== null) && <button type="button" className="button-secondary" disabled={pending || disabled || event === null} onClick={() => advance("event")}>{summer ? "Do začiatku prípravy" : career.league ? "Do najbližšieho kola" : "Do najbližšieho zápasu"}</button>}
       </div>
     </div>
     <p className="mt-3 text-xs leading-6 text-muted">Pri posune dňa až +{recovery.team} energie pre tím a +{recovery.player} pre hráča.</p>

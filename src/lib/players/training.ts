@@ -1,3 +1,4 @@
+import { offseason, seasonStart } from "../competition/season-period";
 import { COACHING } from "../../data/coaching-staff";
 import { playerCatalog } from "../../data/players/catalog";
 import { coachingEffects, combineCoaching } from "../coaching-effects";
@@ -6,7 +7,7 @@ import { DEVELOPMENT_CONFIG as config, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIE
   type TrainingAttribute } from "../../data/player-development";
 import type { CampaignCareer } from "../career-state";
 import { upgradeLevel } from "../club-bonuses";
-import { GAME_START_DAY, MAX_ENERGY } from "../game-calendar";
+import { MAX_ENERGY } from "../game-calendar";
 import type { MatchPlayer } from "../simulation/types";
 import { instanceAttribute, instanceOverall, type PlayerInstance } from "./instances";
 import { afterTraining, restPlayer } from "./wellbeing";
@@ -92,14 +93,16 @@ export function trainingFacilities(development: CampaignCareer["development"]) {
 }
 
 export function trainContracts(
-  team: Pick<CampaignCareer, "contracts" | "development" | "staff">,
+  team: Pick<CampaignCareer, "contracts" | "development" | "staff" | "seasonOpening" | "seasonAccounting">,
   day: number,
   matchDay: boolean,
   choose = (contract: OwnedContract) => contract.instance?.development?.training?.assignment,
 ) {
-  if (day > GAME_START_DAY + config.seasonTrainingDays) return team.contracts;
+  if (day > seasonStart(team) + config.seasonTrainingDays) return team.contracts;
   // Epoch day zero was Thursday.
-  const scheduled = !matchDay && config.weekdays.includes((day + 4) % 7);
+  const summer = offseason(team, day);
+  const weekday = (day + 4) % 7;
+  const scheduled = !matchDay && (summer ? weekday === 1 || weekday === 4 : config.weekdays.includes(weekday));
   const facility = trainingFacilities(team.development);
   const coaches = coachingEffects(team.staff);
   const effects = COACHING.effects;
@@ -114,7 +117,7 @@ export function trainContracts(
       return restPlayer(fitness === contract.fitness ? contract : { ...contract, fitness });
     }
     if (!scheduled || unavailable(contract)) return contract;
-    const intensity = returning(contract, day) ? "low" : assignment.intensity;
+    const intensity = summer || returning(contract, day) ? "low" : assignment.intensity;
     const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount));
     if (fitness < config.minPostWorkoutFitness) return contract;

@@ -185,6 +185,14 @@ export class ProductionCareerStorage {
     return { phase: "ready", career, migrated: current.phase === "active" && current.migrated } as const;
   }
 
+  async rollover(expected: ExpectedCareer) {
+    const { marker, guard } = await this.checkedContext();
+    if (marker?.phase !== "active" || marker.careerId !== expected.careerId) throw new CareerStorageError("conflict");
+    const career = await this.repository.rolloverSeason(expected.careerId, expected.revision, { expected: marker, guard });
+    guard();
+    return { phase: "ready", career, migrated: marker.migrated } as const;
+  }
+
   async mutate(expected: ExpectedCareer, transform: (career: CampaignCareer) => CampaignCareer) {
     const { marker, guard } = await this.checkedContext();
     if (marker?.phase !== "active" || marker.careerId !== expected.careerId) throw new CareerStorageError("conflict");

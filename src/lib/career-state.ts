@@ -1,4 +1,6 @@
-import { validSeasonOpening, type SeasonOpening } from "./competition/season-identity";
+import { validPeriod, type SeasonPeriod } from "./competition/season-period";
+import { financialLedgers } from "./financial-ledger";
+import { validSeasonOpening } from "./competition/season-identity";
 import { type EconomyRuleState } from "../data/economy-calibration";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts, type Departure } from "./players/contract-history";
@@ -31,7 +33,7 @@ import type { OwnedContract, SigningTransaction } from "./players/types";
 export const CAMPAIGN_STORAGE_KEY = "sbl-manager:campaign:v2";
 export const LEGACY_STORAGE_KEY = "sbl-manager:demo-club:v1";
 
-export type CampaignCareer = EconomyRuleState & {
+export type CampaignCareer = EconomyRuleState & SeasonPeriod & {
   version: 3;
   mode: "campaign";
   careerId: string;
@@ -40,7 +42,6 @@ export type CampaignCareer = EconomyRuleState & {
   revision: number;
   clubId: string;
   season: string;
-  seasonOpening?: SeasonOpening;
   budgetEur: number;
   payroll?: Payroll;
   commercial?: CommercialState;
@@ -103,6 +104,7 @@ function string(value: unknown): value is string { return typeof value === "stri
 export function validContract(value: unknown): value is OwnedContract {
   if (!isObject(value)) return false;
   return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
+    && (value.seasonOVR === undefined || (typeof value.seasonOVR === "number" && Number.isInteger(value.seasonOVR) && value.seasonOVR >= 1 && value.seasonOVR <= 99))
     && (value.weeklyWageEUR === undefined || money(value.weeklyWageEUR))
     && money(value.signingFeeEUR) && money(value.monthlyWageEUR)
     && typeof value.contractMonths === "number" && Number.isInteger(value.contractMonths) && value.contractMonths >= 1 && value.contractMonths <= 60
@@ -162,21 +164,32 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     }
     const opening = data.seasonOpening;
     if (opening !== undefined && (!validSeasonOpening(opening)
-      || !isObject(data.calendar) || Number(data.calendar.day) < opening.startDay
+      || !isObject(data.calendar) || (data.seasonAccounting === undefined && Number(data.calendar.day) < opening.startDay)
       || !Array.isArray(data.calendar.matchDays) || data.calendar.matchDays.some(day => day < opening.startDay))) return null;
     const day = isObject(data.calendar) && typeof data.calendar.day === "number" ? data.calendar.day : 0;
+    if (data.seasonAccounting !== undefined && (!validPeriod(data.seasonAccounting, day, transferClub.seasonOpening)
+      || data.economyRules !== 2 || !data.world || !data.payroll || !data.commercial || transferClub.seasonAccounting!.sourceRevision >= transferClub.revision
+      || transferClub.season !== `${transferClub.seasonOpening!.startYear}/${String(transferClub.seasonOpening!.endYear).slice(-2)}`
+      || (day < transferClub.seasonOpening!.startDay && (simulationResults.length > 0 || data.league !== undefined || data.postseason !== undefined)))) return null;
     const staff = data.staff;
     if (staff !== undefined && !validStaff(staff, data.initialBudgetEur, day)) return null;
     const staffTotals = staffFinances(staff, data.initialBudgetEur);
     const accounting = data as unknown as CampaignCareer;
     if (!validPayroll(accounting, day)) return null;
     const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
-    if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules))) return null;
+    if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules, accounting))) return null;
     const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;
     if (data.payroll === undefined && staff && data.budgetEur - staffTotals.staffCommittedWagesEUR - ECONOMY_CONFIG.operatingReserveEUR
       < contracts.reduce((sum, c) => sum + c.monthlyWageEUR * c.contractMonths, 0)) return null;
-    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay, transferClub.transferStartDay, transferClub.economyRules)) return null;
-    if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub)) return null;
+    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay, transferClub.transferStartDay, transferClub.economyRules, transferClub)) return null;
+    if (accounting.seasonAccounting) {
+      const ledger = financialLedgers(accounting);
+      if ([accounting, ...accounting.world!.clubs].some(team => {
+        const book = ledger.get(team.clubId)!;
+        return team.budgetEur !== book.openingCashEUR + book.entries.reduce((sum, row) =>
+          sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0);
+      })) return null;
+    } else if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub)) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;
       const lastPurchase = development?.purchases.at(-1);
@@ -185,7 +198,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       if (data.condition.updatedAt !== latestTime) return null;
       if (data.condition.kind === "upgrade" && (!lastPurchase || data.condition.updatedAt !== lastPurchase.purchasedAt || data.condition.teamEnergy !== lastPurchase.teamEnergyAfter)) return null;
       if (data.condition.kind === "match" && (!simulation || data.condition.updatedAt !== simulation.energyUpdatedAt || data.condition.teamEnergy !== simulation.teamEnergy)) return null;
-    } else if (development) return null;
+    } else if (development?.purchases.some(p => (p.gameDay ?? 0) > (accounting.seasonAccounting?.throughDay ?? -1))) return null;
     const career = data as unknown as Omit<CampaignCareer, "calendar">;
     if (data.calendar === undefined) {
       if (data.world !== undefined) return null;

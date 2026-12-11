@@ -1,3 +1,5 @@
+import { offseason, seasonStart } from "./competition/season-period";
+import { expireStaff } from "./coaching-staff";
 import { runTransferDay } from "./players/transfers";
 import { runCommercialDay } from "./commercial";
 import { payClub } from "./payroll";
@@ -14,7 +16,7 @@ import { recoveryRates } from "./simulation/energy";
 type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 
 const dailyEvents: readonly DailyEvent[] = [
-  (career, day) => payClub(career, day),
+  (career, day) => expireStaff(payClub(career, day), day),
   runCommercialDay,
   runTransferDay,
   (career, day) => {
@@ -43,6 +45,7 @@ export function processGameDay(career: CampaignCareer, day: number) {
   if (day <= career.calendar.day) return career;
   if (day !== career.calendar.day + 1) throw new Error("Herné dni musíš spracovať postupne.");
   const fixture = mandatoryFixture(career);
+  if (career.postseason && !fixture) throw new Error("Najprv potvrď prechod do ďalšej sezóny.");
   if (fixture && fixture.day < day) throw new Error("Najprv spracuj povinný zápas alebo voľné ligové kolo.");
   const processed = dailyEvents.reduce((state, event) => event(state, day), career);
   return { ...processed, calendar: { ...processed.calendar, day } };
@@ -68,5 +71,5 @@ export function advanceTarget(career: CampaignCareer, mode: AdvanceMode) {
   const today = career.calendar.day;
   if (career.postseason && !fixture) return null;
   if (fixture?.day === today || today === MAX_GAME_DAY) return null;
-  return mode === "day" ? today + 1 : fixture?.day ?? null;
+  return mode === "day" ? today + 1 : offseason(career, today) ? seasonStart(career) : fixture?.day ?? null;
 }

@@ -1,3 +1,4 @@
+import { offseason } from "../competition/season-period";
 import { findClub } from "../../data/clubs";
 import { playerCatalog } from "../../data/players/catalog";
 import type { CampaignCareer } from "../career-state";
@@ -24,7 +25,7 @@ export function careerSummary(career: CampaignCareer, bytes: number) {
     careerId: career.careerId, revision: career.revision, season: career.season, day: career.calendar.day,
     budget: career.budgetEur, players: career.contracts.length, bytes, position,
     overall: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null,
-    phase: postseason?.champion ? "Ukončená sezóna" : postseason ? "Play-off" : !career.league ? "Príprava"
+    phase: offseason(career, career.calendar.day) ? "Letná prestávka" : postseason?.champion ? "Ukončená sezóna" : postseason ? "Play-off" : !career.league ? "Príprava"
       : career.league.nextRound > totalRounds ? "Ukončená základná časť" : "Základná časť" };
 }
 

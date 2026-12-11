@@ -27,7 +27,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
+  | "seasonAccounting" | "seasonOpening" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -99,7 +99,8 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
     for (let count = team.contracts.length; count < ROSTER_SIZE; count++) {
       const room = financialSummary(team);
       const ranking = count < 5 ? first : bench;
-      const need = ROSTER_SIZE - count - 1;
+      const emergency = !!club.seasonAccounting && count < MATCHDAY_RULES.minimumPlayers;
+      const need = (emergency ? MATCHDAY_RULES.minimumPlayers : ROSTER_SIZE) - count - 1;
       const chosen = ranking.find(p => {
         if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
         let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
@@ -108,7 +109,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
           if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining) continue;
           remaining -= foreign(candidate); cost += total(candidate, club.economyRules); wages += playerSigningTerms(club, candidate).monthlyWageEUR; found++;
         }
-        const buffer = team.manager.archetype === "budget" ? 210000 : 0;
+        const buffer = !emergency && team.manager.archetype === "budget" ? 210000 : 0;
         return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.budgetedMonthlyPayrollEUR <= room.monthlyWageCapacityEUR;
       });
       if (!chosen) break;

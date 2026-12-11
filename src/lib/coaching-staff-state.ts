@@ -1,13 +1,17 @@
+import { monthDay } from "./payroll";
 import { COACHING, COACHING_POSITIONS, findCoach } from "../data/coaching-staff";
 
 /** The signed terms also serve as the single fee receipt. */
 export type CoachContract = [coachId: string, signingFeeEUR: number, monthlyWageEUR: number, months: number, signedDay: number];
-export type CoachingStaff = { version: 1; hires: CoachContract[] };
+export type CoachingStaff = { version: 1; hires: CoachContract[]; expired?: CoachContract[] };
+
+export const coachContractEnd = (row: CoachContract) => monthDay(row[4], row[3], true);
+export const allStaffContracts = (staff?: CoachingStaff) => [...(staff?.expired ?? []), ...(staff?.hires ?? [])];
 
 export function staffFinances(staff: CoachingStaff | undefined, initialBudgetEur: number) {
   const hires = staff?.hires ?? [];
   return {
-    staffSigningFeesEUR: hires.reduce((total, row) => total + row[1], 0),
+    staffSigningFeesEUR: allStaffContracts(staff).reduce((total, row) => total + row[1], 0),
     staffMonthlyPayrollEUR: hires.reduce((total, row) => total + row[2], 0),
     staffCommittedWagesEUR: hires.reduce((total, row) => total + row[2] * row[3], 0),
     staffMonthlyCapacityEUR: Math.floor(initialBudgetEur * COACHING.pricing.annualWageBudgetShare / 12),
@@ -15,19 +19,25 @@ export function staffFinances(staff: CoachingStaff | undefined, initialBudgetEur
 }
 
 export function validStaff(value: unknown, initialBudgetEur: number, day: number): value is CoachingStaff {
-  if (!value || typeof value !== "object" || !("version" in value) || value.version !== COACHING.catalogVersion
-    || !("hires" in value) || !Array.isArray(value.hires) || value.hires.length < 1 || value.hires.length > COACHING_POSITIONS.length) return false;
-  const roles = new Set<string>();
-  let lastDay = 0;
-  let payroll = 0;
-  for (const row of value.hires) {
+  if (!value || typeof value !== "object") return false;
+  const staff = value as CoachingStaff;
+  if (staff.version !== COACHING.catalogVersion || !Array.isArray(staff.hires)
+    || staff.hires.length > COACHING_POSITIONS.length || (staff.expired !== undefined && !Array.isArray(staff.expired))
+    || !allStaffContracts(staff).length) return false;
+  const terms = new Map<string, number>();
+  const rows = allStaffContracts(staff);
+  if (!rows.every(row => {
     if (!Array.isArray(row) || row.length !== 5 || typeof row[0] !== "string") return false;
     const coach = findCoach(row[0]);
-    if (!coach || roles.has(coach.role) || row[1] !== coach.signingFeeEUR || row[2] !== coach.monthlyWageEUR
-      || row[3] !== coach.contractMonths || !Number.isSafeInteger(row[4]) || row[4] < lastDay || row[4] > day) return false;
-    roles.add(coach.role);
-    lastDay = row[4];
-    payroll += row[2];
+    return !!coach && row[1] === coach.signingFeeEUR && row[2] === coach.monthlyWageEUR
+      && row[3] === coach.contractMonths && Number.isSafeInteger(row[4]) && row[4] >= 0 && row[4] <= day;
+  })) return false;
+  for (const row of rows.sort((a, b) => a[4] - b[4])) {
+    const role = findCoach(row[0])!.role;
+    if ((terms.get(role) ?? 0) > row[4]) return false;
+    terms.set(role, coachContractEnd(row));
   }
-  return payroll <= staffFinances(undefined, initialBudgetEur).staffMonthlyCapacityEUR;
+  const activeRoles = new Set(staff.hires.map(row => findCoach(row[0])!.role));
+  return activeRoles.size === staff.hires.length && (staff.expired ?? []).every(row => coachContractEnd(row) <= day)
+    && staffFinances(staff, initialBudgetEur).staffMonthlyPayrollEUR <= staffFinances(undefined, initialBudgetEur).staffMonthlyCapacityEUR;
 }

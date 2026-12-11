@@ -1,7 +1,7 @@
 import { COACHING, coachCatalog, findCoach, type CoachingRole } from "../data/coaching-staff";
 import type { AIClub, Archetype } from "./ai-manager";
 import { assessCoach, hireCoach } from "./coaching-staff";
-import { GAME_START_DAY } from "./game-calendar";
+import { offseason, seasonStart } from "./competition/season-period";
 
 const policy: Record<Archetype, { priorities: readonly CoachingRole[]; quality: number; buffer: number }> = {
   star: { priorities: ["head", "shooting", "physio", "fitness"], quality: 87, buffer: 35000 },
@@ -14,7 +14,7 @@ const policy: Record<Archetype, { priorities: readonly CoachingRole[]; quality: 
 };
 
 export function hireAIStaff(club: AIClub, day: number) {
-  const offset = day - GAME_START_DAY;
+  const offset = offseason(club, day) ? day - club.seasonAccounting!.throughDay : day - seasonStart(club);
   if (offset < COACHING.ai.firstDay || offset > COACHING.ai.lastDay
     || (offset - COACHING.ai.firstDay) % COACHING.ai.decisionInterval !== 0) return club;
   const { priorities, quality, buffer } = policy[club.manager.archetype];

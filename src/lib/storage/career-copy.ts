@@ -10,7 +10,7 @@ export function copyCareer(source: CampaignCareer, name: string, careerId = cryp
   const rebind = (contract: OwnedContract): OwnedContract => contract.instance
     ? { ...contract, instance: { ...contract.instance, id: newId(contract.instance.id) } } : contract;
   const copy = {
-    ...source, careerId, name, revision: 0, standingsSeed: source.standingsSeed ?? source.careerId,
+    ...source, careerId, name, revision: source.seasonAccounting ? source.revision : 0, standingsSeed: source.standingsSeed ?? source.careerId,
     contracts: source.contracts.map(rebind),
     departed: source.departed?.map(row => ({ ...row, contract: rebind(row.contract) })),
     world: source.world && { ...source.world, clubs: source.world.clubs.map(team => ({

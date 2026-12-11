@@ -36,3 +36,7 @@ npm run start -- --port 3100
 ```
 
 Prehliadačová kontrola používa `scripts/check-simulation-ui.mjs` a dočasný Playwright podľa README. Kontroluje posun z dashboardu, kalendár, povinný zápas, návrat z iného mesiaca, zmenu systémového času, reload, dve otvorené karty, migráciu aj zlyhanie zápisu zálohy.
+
+## Kalendár ďalších ročníkov
+
+Príprava aj súťažný program sa viažu na identitu aktuálneho ročníka. Po potvrdení uzávierky kalendár spracuje letnú prestávku deň po dni. [Letná prestávka](OFFSEASON_SYSTEM.md)

@@ -25,3 +25,7 @@ Staré AI výsledky prípravy môžu byť iba modelované skóre. Pri starších
 Fáza 4.0 rozširuje existujúci save voliteľným `league` blokom. Pred prvým zápisom ligového stavu sa presný pôvodný obsah uloží do `sbl-manager:backup:league-v1:<careerId>`. Existujúce migračné zálohy, kontrola revízie a Web Locks ostávajú v platnosti. Výsledky kola, hotovosť, zostavy a energia sa zapisujú spolu. Ak vznikne chyba kvóty alebo sa nepodarí uložiť zálohu, aktívne uloženie zostane čitateľné.
 
 Rozpis sa generuje zo začiatku sezóny a uloženého nasadenia tretej série. Zápisy držia skóre a kompaktné hráčske riadky. Pri zápasoch používateľa ukladajú aj udalosti prehrávania s odkazmi na tieto riadky. Staré zápasy sa zachovajú. Pre ďalšie sezóny je vhodný verziovaný archív v IndexedDB s transakčným zápisom zápasov, indexom sezóny a kontrolou migrácie. Pred zmenou treba otestovať obnovu z kompletnej zálohy a kvóty rôznych prehliadačov.
+
+## Simulované budúce ročníky
+
+Každý ďalší ročník používa rovnaký formát s vlastným rozpisom a identitou. Historické rozpisy a prehrávania sa načítavajú z archívu. [Prechod sezóny](SEASON_ROLLOVER.md)

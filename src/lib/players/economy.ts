@@ -1,3 +1,4 @@
+import type { SeasonPeriod } from "../competition/season-period";
 import { type EconomyRuleState } from "../../data/economy-calibration";
 import { playerSigningTerms } from "./domestic-value";
 import { allContracts, canSignAgain, type Departure } from "./contract-history";
@@ -17,7 +18,7 @@ export const ECONOMY_CONFIG = {
 
 export { quotePlayer } from "./pricing";
 
-export function financialSummary(career: EconomyRuleState & { budgetEur: number; initialBudgetEur: number; contracts: OwnedContract[]; development?: ClubDevelopment; economy?: ClubEconomy; staff?: CoachingStaff; payroll?: Payroll; departed?: Departure[]; transferStartDay?: number; calendar?: { day: number } }) {
+export function financialSummary(career: EconomyRuleState & SeasonPeriod & { budgetEur: number; initialBudgetEur: number; contracts: OwnedContract[]; development?: ClubDevelopment; economy?: ClubEconomy; staff?: CoachingStaff; payroll?: Payroll; departed?: Departure[]; transferStartDay?: number; calendar?: { day: number } }) {
   const payroll = payrollSummary(career);
   const monthlyPayrollEUR = payroll?.active[0] ?? career.contracts.reduce((sum, c) => sum + c.monthlyWageEUR, 0);
   const committedWagesEUR = payroll?.remaining[0] ?? career.contracts.reduce((sum, c) => sum + c.monthlyWageEUR * c.contractMonths, 0);

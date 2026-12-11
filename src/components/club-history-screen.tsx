@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { findClub, formatBudget } from "../data/clubs";
 import { careerManager, manageCareers } from "../lib/career";
@@ -82,6 +83,10 @@ function ClubHistory({ career }: { career: CampaignCareer }) {
   return <>
     <header className="arena-hero arena-backdrop p-5 sm:p-8"><h1 className="section-title text-white">História klubu</h1>
       <p className="mt-3 text-sm text-muted">{clubName(career.clubId)}</p></header>
+    <section className="game-panel mt-5 p-4 sm:p-6">
+      <h2 className="text-lg font-bold text-white">Aktuálny ročník {career.season}</h2>
+      <Link href="/hra/sezona" className="button-secondary mt-3">Otvoriť aktuálnu sezónu</Link>
+    </section>
     {error && <p role="alert" className="mt-4 text-sm text-accent-light">{error}</p>}
     <section className="game-panel mt-5 p-4 sm:p-6" aria-label="Archivované sezóny">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold text-white">Sezóny</h2>

@@ -1,3 +1,4 @@
+import { followsSeason, rollSeason } from "../competition/season-rollover";
 import { leagueMatchReport } from "../competition/league-play";
 import type { LeagueGame } from "../competition/league-state";
 import type { CampaignCareer } from "../career-state";
@@ -188,7 +189,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
     return stored && { ...snapshotFrom(stored.head, stored.record), refs: stored.head.archives ?? [] };
   }
 
-  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "fresh" | "save" | "restore",
+  private async write(snapshot: CareerSnapshot, expected: number | null, kind: "new" | "fresh" | "save" | "restore" | "rollover",
     production?: ProductionChange, publication?: Publication): Promise<CareerMetadata> {
     const db = await this.open();
     const { career } = snapshot;
@@ -203,7 +204,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
         if (head?.deleted && (production || kind === "fresh")) throw new CareerStorageError("conflict");
         if (head && (
           head.clubId !== career.clubId || head.startedAt !== career.startedAt
-          || head.initialBudgetEur !== career.initialBudgetEur || (head.seasonId !== career.season && kind !== "restore")
+          || head.initialBudgetEur !== career.initialBudgetEur || (head.seasonId !== career.season && kind !== "restore" && kind !== "rollover")
         )) throw new CareerStorageError("invalid-data");
         on(state.get(career.careerId), (active: ActiveRecord | undefined) => {
           if (head && !head.deleted ? !active || active.revision !== head.revision : active !== undefined) {
@@ -343,6 +344,7 @@ export class IndexedDBCareerRepository implements CareerRepository {
   }
 
   async createCareer(career: CampaignCareer): Promise<CareerMetadata> {
+    if (career.seasonAccounting) throw new CareerStorageError("invalid-data");
     return this.write(makeSnapshot(career), null, "new");
   }
 
@@ -498,6 +500,9 @@ export class IndexedDBCareerRepository implements CareerRepository {
   async importCareer(document: string, freshOnly = false): Promise<CareerMetadata> {
     const snapshot = await decodeTransfer(document);
     const refs = snapshot.archives.map(pack => archiveRef(pack.manifest));
+    if (snapshot.career.seasonAccounting && !refs.some(ref => ref.seasonId === snapshot.career.seasonAccounting!.previousSeasonId)) {
+      throw new CareerStorageError("invalid-data");
+    }
     // A deleted slot may retain immutable bodies for a prior local backup.
     for (const pack of snapshot.archives) {
       const ref = archiveRef(pack.manifest);
@@ -600,6 +605,46 @@ export class IndexedDBCareerRepository implements CareerRepository {
       report = leagueMatchReport(JSON.parse(core), fixture, result as LeagueGame, data.playerNames);
     }
     return { fixture, result, report };
+  }
+
+  async rolloverSeason(careerId: string, expectedRevision: number, production?: ProductionChange) {
+    checkRevision(expectedRevision);
+    const snapshot = await this.read(careerId);
+    if (!snapshot) throw new CareerStorageError("not-found");
+    const { career, refs } = snapshot;
+    if (career.revision !== expectedRevision) {
+      if (career.seasonAccounting?.sourceRevision === expectedRevision && career.revision === expectedRevision + 1) {
+        const ref = refs.find(ref => ref.seasonId === career.seasonAccounting!.previousSeasonId);
+        if (ref && followsSeason(career, (await this.readArchived(careerId, ref)).career)) return career;
+      }
+      throw new CareerStorageError("conflict");
+    }
+    const next = makeSnapshot(rollSeason(career));
+    const prior = refs.find(ref => ref.seasonId === career.season);
+    let sealed: ArchivePackage;
+    if (prior) {
+      const { pack, career: frozen } = await this.readArchived(careerId, prior);
+      const comparable = ({ name, revision, ...state }: CampaignCareer) => { void name; void revision; return state; };
+      if (JSON.stringify(comparable(frozen)) === JSON.stringify(comparable(career))) sealed = pack;
+      else {
+        const sporting = (state: CampaignCareer) => [state.season, state.simulation, state.world?.games, state.league, state.postseason];
+        if (JSON.stringify(sporting(frozen)) !== JSON.stringify(sporting(career))) throw new CareerStorageError("conflict");
+        // Operations after an earlier manual archive are included in the closing revision.
+        // Old content remains reachable from backups that reference it.
+        sealed = await makeSeasonArchive(career);
+      }
+    } else sealed = await makeSeasonArchive(career);
+    const predecessor = readSnapshot(await restoreSeasonState(sealed)).career;
+    if (!followsSeason(next.career, predecessor)) throw new CareerStorageError("invalid-data");
+    const document = await encodeTransfer(snapshot);
+    const checkpoint = { backupId: JSON.stringify([careerId, expectedRevision, "rollover"]), careerId,
+      revision: expectedRevision, virtualDay: career.calendar.day, createdAt: new Date().toISOString(), document,
+      ...(refs.length ? { archiveRefs: refs, archiveRefChecksum: await this.backupChecksum(document, refs) } : {}) };
+    await this.write(next, expectedRevision, "rollover", production, {
+      refs: [...refs.filter(ref => ref.seasonId !== career.season), archiveRef(sealed.manifest)],
+      packs: prior?.digest === sealed.manifest.digest ? [] : [sealed], checkpoint,
+    });
+    return next.career;
   }
 
   async archiveSeason(careerId: string, expectedRevision: number) {

@@ -15,3 +15,7 @@ Sponzorské bonusy počítajú len splnenia po dni podpisu a najneskôr v posled
 AI vidí rovnaký katalóg, ceny, podmienky a dostupné sloty. Budget uprednostňuje garanciu. Star viac váži odmeny. Moneyball porovnáva garantované platby a bonusy so stálymi váhami očakávanej návratnosti. Ďalšie archetypy sa líšia váhami aj cenami vstupeniek. Žiadny archetyp nemení hodnotu dohodnutého kontraktu.
 
 [Účtovanie a fanúšikovia](COMMERCIAL_ECONOMY.md) · [Kalibrácia](COMMERCIAL_BALANCE_REPORT.md)
+
+## Sponzorské zmluvy medzi ročníkmi
+
+Garantované platby a evidované bonusy platných zmlúv pokračujú cez hranicu ročníka. Sezónny reset výsledkov umožňuje vyhodnotiť nové športové udalosti bez opakovania už vyplateného bonusu. [Pravidlá prestávky](OFFSEASON_SYSTEM.md)

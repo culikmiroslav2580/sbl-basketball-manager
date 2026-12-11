@@ -1,3 +1,4 @@
+import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts } from "./players/contract-history";
 import type { CommercialCompetition } from "./commercial-fixtures";
@@ -59,15 +60,21 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
   const byId = new Map(world.clubs.map(team => [team?.clubId, team]));
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
-    return team && team.economyRules === economyRules && validClub(team, careerId, season, day, payrollStart, transferStart)
-      && (sport ? validCommercial(team.commercial, day, commercialStart, team.clubId, sport, economyRules) : team.commercial === undefined);
+    return team && team.economyRules === economyRules
+      && (period?.seasonAccounting ? validPeriod(team.seasonAccounting, day, team.seasonOpening)
+        && JSON.stringify(team.seasonOpening) === JSON.stringify(period.seasonOpening)
+        && team.seasonAccounting.previousSeasonId === period.seasonAccounting.previousSeasonId
+        && team.seasonAccounting.sourceRevision === period.seasonAccounting.sourceRevision
+        && team.seasonAccounting.throughDay === period.seasonAccounting.throughDay : !team.seasonAccounting)
+      && validClub(team, careerId, season, day, payrollStart, transferStart)
+      && (sport ? validCommercial(team.commercial, day, commercialStart, team.clubId, sport, economyRules, team) : team.commercial === undefined);
   })) return false;
 
   const fixtures = new Map(preseasonSchedule(clubId, season).filter(game =>
@@ -97,7 +104,7 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   if (tournament.complete && world.startsAfterRound < results.length) {
     for (const row of tournament.standings) if (row.club.id !== clubId) add(row.club.id, CLUB_ECONOMY.placementEUR[row.rank - 1]);
   }
-  return world.clubs.every(team => {
+  return !!period?.seasonAccounting || world.clubs.every(team => {
     const finance = financialSummary(team);
     const commerce = team.commercial && sport ? commercialNet(commercialEntries(team.commercial, team.clubId, day, sport)) : 0;
     return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll) + commerce + transferNet(team);

@@ -1,8 +1,9 @@
+import { seasonStart, type SeasonPeriod } from "./competition/season-period";
 import { ECONOMY_CALIBRATION, type EconomyRules } from "../data/economy-calibration";
 import { COMMERCIAL as rules, sponsorsById, type SponsorBonus, type Sponsor } from "../data/commercial";
 import { findClub } from "../data/clubs";
 import { MAX_UPGRADE_LEVEL } from "../data/club-upgrades";
-import { GAME_START_DAY, isGameDay } from "./game-calendar";
+import { isGameDay } from "./game-calendar";
 import type { CommercialCompetition, CommercialFixture } from "./commercial-fixtures";
 
 export type SponsorContract = [sponsorId: string, signedDay: number, duration: number, guarantee: number,
@@ -13,7 +14,9 @@ export function sponsorAgreement(offer: Sponsor, signed: number): SponsorContrac
 }
 export type Gate = [fixture: string, price: number, fans: number, reputationOfOpponent: number, form: number, star: number, arena: number, economyRules?: EconomyRules];
 export type CommercialState = { version: 1; startDay: number; price: number; fans: number; reputation: number; form: number;
-  sponsors: SponsorContract[]; promotions: number[]; gates: Gate[] };
+  sponsors: SponsorContract[]; promotions: number[]; gates: Gate[];
+  openingAudience?: [fans: number, reputation: number];
+  carry?: Record<string, { wins: number; paid: SponsorBonus[] }> };
 
 export type CommercialEntry = {
   day: number; source: string; category: "sponsorGuarantee" | "sponsorBonus" | "tickets" | "merchandise" | "marketing";
@@ -57,6 +60,24 @@ export function sponsorCashAtDay(state: CommercialState, day: number) {
   }, 0);
 }
 
+const agreementKey = (row: SponsorContract) => `${row[0]}:${row[1]}`;
+const bonusKinds = ["wins", "playoffs", "final", "title"] as const;
+
+export function carryCommercial(state: CommercialState, clubId: string, day: number, sport: CommercialCompetition): CommercialState {
+  const sponsors = state.sponsors.filter(([, signed, duration]) => signed + duration > day);
+  const receipts = new Set(commercialEntries(state, clubId, day, sport).filter(row => row.category === "sponsorBonus").map(row => row.source));
+  const carry = Object.fromEntries(sponsors.map(row => {
+    const target = row[4];
+    const key = agreementKey(row);
+    const previous = state.carry?.[key];
+    const currentWins = (sport.byClub.get(clubId) ?? []).filter(match =>
+      match.phase === "league" && match.day > row[1] && match.day <= day && match.winner === clubId).length;
+    return [key, { wins: Math.min(target, (previous?.wins ?? 0) + currentWins),
+      paid: bonusKinds.filter(bonus => previous?.paid.includes(bonus) || receipts.has(`${key}:${bonus}`)) }];
+  }));
+  return { ...state, sponsors, carry, openingAudience: [state.fans, state.reputation], gates: [], promotions: state.promotions.filter(start => day - start < rules.marketing.cooldown) };
+}
+
 export function commercialEntries(state: CommercialState, clubId: string, through: number, sport: CommercialCompetition) {
   const rows: CommercialEntry[] = [];
   const matches = sport.byClub.get(clubId) ?? [];
@@ -64,7 +85,9 @@ export function commercialEntries(state: CommercialState, clubId: string, throug
     direction: CommercialEntry["direction"] = "income") {
     if (amountEUR) rows.push({ day, source, category, amountEUR, direction, description });
   }
-  for (const [id, signed, duration, guarantee, winTarget, bonuses] of state.sponsors) {
+  for (const contract of state.sponsors) {
+    const [id, signed, duration, guarantee, winTarget, bonuses] = contract;
+    const carry = state.carry?.[agreementKey(contract)];
     const sponsor = sponsorsById.get(id)!;
     for (let day = signed + rules.offers.rotation; day <= Math.min(through, signed + duration); day += rules.offers.rotation) {
       add(day, `${id}:${signed}:${day}`, "sponsorGuarantee", guarantee, sponsor.name);
@@ -72,12 +95,12 @@ export function commercialEntries(state: CommercialState, clubId: string, throug
     const wins = matches.filter(game => game.phase === "league" && game.winner === clubId
       && game.day > signed && game.day <= signed + duration);
     const achievements: [SponsorBonus, number | undefined, string][] = [
-      ["wins", wins[winTarget - 1]?.day, "Ligové víťazstvá"],
+      ["wins", wins[winTarget - 1 - (carry?.wins ?? 0)]?.day, "Ligové víťazstvá"],
       ["playoffs", matches.find(game => game.phase === "quarterfinal")?.day, "Postup do play-off"],
       ["final", matches.find(game => game.phase === "final")?.day, "Účasť vo finále"],
       ["title", sport.champion === clubId ? sport.championshipDay : undefined, "Majstrovský titul"],
     ];
-    for (const [bonus, day, label] of achievements) if (day !== undefined && day > signed && day <= Math.min(through, signed + duration)) {
+    for (const [bonus, day, label] of achievements) if (!carry?.paid.includes(bonus) && day !== undefined && day > signed && day <= Math.min(through, signed + duration)) {
       add(day, `${id}:${signed}:${bonus}`, "sponsorBonus", bonuses[bonus], `${sponsor.name} · ${label}`);
     }
   }
@@ -97,13 +120,13 @@ export function commercialNet(entries: CommercialEntry[]) {
   return entries.reduce((sum, row) => sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0);
 }
 
-export function validCommercial(state: CommercialState | undefined, day: number, start: number | undefined, clubId: string, sport: CommercialCompetition, economyRules?: EconomyRules) {
+export function validCommercial(state: CommercialState | undefined, day: number, start: number | undefined, clubId: string, sport: CommercialCompetition, economyRules?: EconomyRules, period: SeasonPeriod = {}) {
   if (state === undefined) return start === undefined;
   if (!state || start === undefined || state.version !== 1 || state.startDay !== start || !isGameDay(start) || start > day
     || !validTicket(state.price) || !int(state.fans, rules.minFans, rules.maxFans)
     || !int(state.reputation, rules.minReputation, rules.maxReputation) || !int(state.form, 0, 100)
     || !Array.isArray(state.sponsors) || !Array.isArray(state.promotions) || !Array.isArray(state.gates)) return false;
-  const cutoff = Math.min(day, GAME_START_DAY + rules.offers.lastSigningDay);
+  const cutoff = Math.min(day, seasonStart(period) + rules.offers.lastSigningDay);
   if (!state.promotions.every((value, i, all) => int(value, start, cutoff)
     && (i === 0 || value - all[i - 1] >= rules.marketing.cooldown))) return false;
   const recorded: SponsorContract[] = [];
@@ -119,6 +142,18 @@ export function validCommercial(state: CommercialState | undefined, day: number,
     recorded.push(row);
     return true;
   })) return false;
+  if (state.openingAudience !== undefined && (!period.seasonAccounting || !Array.isArray(state.openingAudience)
+    || state.openingAudience.length !== 2 || !int(state.openingAudience[0], rules.minFans, rules.maxFans)
+    || !int(state.openingAudience[1], rules.minReputation, rules.maxReputation))) return false;
+  if (state.carry !== undefined) {
+    if (!period.seasonAccounting || !state.carry || typeof state.carry !== "object" || Array.isArray(state.carry)
+      || !Object.entries(state.carry).every(([key, progress]) => {
+        const agreement = state.sponsors.find(row => agreementKey(row) === key);
+        return !!agreement && agreement[1] <= period.seasonAccounting!.throughDay && progress
+          && int(progress.wins, 0, agreement[4]) && Array.isArray(progress.paid) && new Set(progress.paid).size === progress.paid.length
+          && progress.paid.every(bonus => bonusKinds.includes(bonus) && agreement[5][bonus] > 0);
+      })) return false;
+  }
   const home = (sport.byClub.get(clubId) ?? []).filter(game => game.homeId === clubId && game.day > start);
   return state.gates.length === home.length && state.gates.every((row, i) => Array.isArray(row) && (row.length === 7 || row.length === 8 && row[7] === 2 && economyRules === 2)
     && row[0] === home[i].id && validTicket(row[1]) && int(row[2], rules.minFans, rules.maxFans)
