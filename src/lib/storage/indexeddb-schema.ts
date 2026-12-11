@@ -1,3 +1,5 @@
+import { commercialCompetition } from "../commercial-fixtures";
+import { commercialEntries } from "../commercial-state";
 import { postseasonView } from "../competition/postseason";
 import type { CampaignCareer } from "../career-state";
 
@@ -69,6 +71,17 @@ export function projectCareer(career: CampaignCareer): Record<ProjectionStore, o
   financialRecords.push(...matchArchives.filter(({ phase }) => phase !== "preparation").map(({ fixtureId }) => ({
     ...scope, fixtureId, recordId: `competition:${fixtureId}`, kind: "competition-result",
   })));
+  if (career.commercial) {
+    const sport = commercialCompetition(career);
+    for (const team of teams) if (team.commercial) {
+      for (const entry of commercialEntries(team.commercial, team.clubId, career.calendar.day, sport)) {
+        const fixtureId = entry.category === "tickets" ? entry.source
+          : entry.category === "merchandise" ? entry.source.slice(0, entry.source.lastIndexOf(":")) : undefined;
+        financialRecords.push({ ...scope, clubId: team.clubId, ...(fixtureId ? { fixtureId } : {}),
+          recordId: JSON.stringify([team.clubId, entry.category, entry.source]), kind: entry.category });
+      }
+    }
+  }
   const seasonArchives = [{
     ...scope, completed: Boolean(postseason?.champion), champion: postseason?.champion ?? null, fixtures: matchArchives.length,
   }];

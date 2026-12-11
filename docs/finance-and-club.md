@@ -11,7 +11,7 @@ Prehľad používa výlučne existujúci `financialSummary` a uložené kontrakt
 - využitie mzdového stropu, záväzky každého hráča, zmluvná dĺžka a dátum podpisu,
 - história jednorazových podpisových výdavkov a upozornenie pri nedostatočnom krytí rezerv.
 
-Rezervované mzdy sa neodpočítavajú druhýkrát a nepredstierajú vyplatené náklady. Staršie kariéry si ponechajú svoj pôvodný rozpočet aj ceny zmlúv. Dátumy podpisov sa zobrazujú podľa Europe/Prague. Stránka neúčtuje výplaty, nevytvára príjmy ani neposúva čas. Vstupenky a sponzori zatiaľ nie sú zavedené. Investície do klubu majú samostatný zoznam dokladov a rozpočtovú položku.
+Rezervované mzdy sa neodpočítavajú druhýkrát a nepredstierajú vyplatené náklady. Staršie kariéry si ponechajú svoj pôvodný rozpočet aj ceny zmlúv. Dátumy podpisov sa zobrazujú podľa Europe/Prague. Stránka neúčtuje výplaty, nevytvára príjmy ani neposúva čas. Od fázy 6.0.2 vstupné, sponzorov a predaj spravuje [komerčný manažment](COMMERCIAL_ECONOMY.md). Investície do klubu majú samostatný zoznam dokladov a rozpočtovú položku.
 
 ## Klub
 

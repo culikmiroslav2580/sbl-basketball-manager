@@ -25,7 +25,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll"> & {
+  | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;

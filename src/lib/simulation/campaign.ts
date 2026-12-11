@@ -1,3 +1,4 @@
+import { settleCommercialFixtures } from "../commercial";
 import { processMarketRound, recalculateMarketCatalog } from "../players/market-rounds";
 import { settleNewMatch } from "../club-economy";
 import { playerCatalog } from "../../data/players/catalog";
@@ -37,8 +38,8 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
 }
 /** Called only inside mutateCareer's existing write lock and revision guard. */
 export function playNextMatch(career: CampaignCareer, expectedFixtureId: string, catalog: Player[]): CampaignCareer {
-  if (career.postseason) return playPostseasonDay(career, expectedFixtureId, catalog);
-  if (career.league) return playLeagueRound(career, expectedFixtureId, catalog);
+  if (career.postseason) return settleCommercialFixtures(career, playPostseasonDay(career, expectedFixtureId, catalog));
+  if (career.league) return settleCommercialFixtures(career, playLeagueRound(career, expectedFixtureId, catalog));
   const ready = matchReadiness(career, catalog);
   if (!ready.fixture || ready.fixture.fixtureId !== expectedFixtureId) throw new Error("Zápas už bol odohraný alebo sa zmenil. Načítaj aktuálny program.");
   if (!ready.valid) throw new Error(ready.errors.join(" "));
@@ -70,11 +71,11 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
         + CLUB_ECONOMY.placementEUR[standings.find(row => row.club.id === club.clubId)!.rank - 1] })) };
     }
   }
-  return {
+  return settleCommercialFixtures(career, {
     ...career, ...(world ? { world } : {}), calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch({ ...career, world }, result), revision: career.revision + 1,
     playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
     contracts: afterMatch({ ...career, contracts }, result.players, day, fixture.fixtureId, result.ownScore > result.opponentScore, !!administrative),
     ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),
     simulation: { version: 1, energyUpdatedAt: now, nextMatchAt: result.availableAt, teamEnergy: teamEnergyAfter, results: [...(career.simulation?.results ?? []), result] },
-  };
+  });
 }

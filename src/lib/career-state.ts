@@ -1,3 +1,5 @@
+import { commercialCompetition } from "./commercial-fixtures";
+import { commercialEntries, commercialNet, validCommercial, type CommercialState } from "./commercial-state";
 import { paidWages, validPayroll, type Payroll } from "./payroll";
 import { staffFinances, validStaff, type CoachingStaff } from "./coaching-staff-state";
 import { ECONOMY_CONFIG } from "./players/economy";
@@ -36,6 +38,7 @@ export type CampaignCareer = {
   season: string;
   budgetEur: number;
   payroll?: Payroll;
+  commercial?: CommercialState;
   initialBudgetEur: number;
   startedAt: string;
   catalogVersion: string;
@@ -150,10 +153,13 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const staffTotals = staffFinances(staff, data.initialBudgetEur);
     const accounting = data as unknown as CampaignCareer;
     if (!validPayroll(accounting, day)) return null;
+    const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
+    if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport))) return null;
+    const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;
     if (data.payroll === undefined && staff && data.budgetEur - staffTotals.staffCommittedWagesEUR - ECONOMY_CONFIG.operatingReserveEUR
       < contracts.reduce((sum, c) => sum + c.monthlyWageEUR * c.contractMonths, 0)) return null;
-    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay)) return null;
-    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll)) return null;
+    if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay)) return null;
+    if (data.budgetEur !== data.initialBudgetEur - contracts.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;
       const lastPurchase = development?.purchases.at(-1);

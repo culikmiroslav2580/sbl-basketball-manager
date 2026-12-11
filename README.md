@@ -205,3 +205,7 @@ Na `/kariery` môžeš pomenovať, prepínať, kopírovať a zálohovať uložen
 ## Klubové účtovníctvo
 
 Financie na `/hra/financie` zobrazujú skutočné virtuálne výplaty, zostávajúce záväzky, mesačné výsledky a filtrovateľnú účtovnú knihu. Používateľ aj AI používajú rovnaké mzdové pravidlá. [Finančná kniha](docs/FINANCIAL_LEDGER.md) · [Výplaty](docs/PAYROLL_SYSTEM.md) · [Sezónny audit](docs/PAYROLL_BALANCE_REPORT.md)
+
+## Komerčný manažment
+
+Na `/hra/komercia` nastavíš vstupné, podpíšeš fiktívnych sponzorov a sleduješ herných fanúšikov, domáce tržby, merchandising aj náklady na marketing. Položky sa zobrazujú v spoločnej účtovnej knihe. [Komerčná ekonomika](docs/COMMERCIAL_ECONOMY.md) · [Kalibrácia](docs/COMMERCIAL_BALANCE_REPORT.md)

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { load, repairInjuryLineup } from "./audit-league-season.mjs";
 import { readCareer } from "./storage-production-ui.mjs";
 
+const { initializeCommercial } = load("../src/lib/commercial.ts");
 const { initializeAccounting } = load("../src/lib/payroll.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
 const { nextScheduledMatch, gameDate } = load("../src/lib/game-calendar.ts");
@@ -18,7 +19,7 @@ export function payrollFixture(career) {
     legacy = playNextMatch(repairInjuryLineup(legacy), nextScheduledMatch(legacy).fixtureId, playerCatalog);
   }
   assert.equal(gameDate(legacy.calendar.day), "2026-09-30");
-  return { legacy, expected: advanceGameTime(initializeAccounting(legacy), "day") };
+  return { legacy, expected: advanceGameTime(initializeCommercial(initializeAccounting(legacy)), "day") };
 }
 
 export async function checkPayrollStorage(page, name, startingCareer) {

@@ -1,3 +1,5 @@
+import { commercialCompetition } from "./commercial-fixtures";
+import { commercialEntries } from "./commercial-state";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import type { CampaignCareer } from "./career-state";
 import { leagueScores } from "./competition/league-state";
@@ -12,7 +14,7 @@ export const ledgerCategories = {
   playerWages: "Mzdy hráčov", staffWages: "Mzdy personálu",
   upgrade: "Klubové vylepšenia", matchIncome: "Zápasové príjmy",
   matchCost: "Zápasové náklady", competitionPrize: "Súťažné odmeny",
-  sponsorship: "Sponzori", tickets: "Vstupenky", merchandise: "Merchandising", playerSale: "Predaj hráča",
+  sponsorGuarantee: "Garantované sponzorské príjmy", sponsorBonus: "Sponzorské bonusy", marketing: "Marketingové náklady", tickets: "Vstupenky", merchandise: "Merchandising", playerSale: "Predaj hráča",
 } as const;
 
 export type LedgerCategory = keyof typeof ledgerCategories;
@@ -93,6 +95,14 @@ export function financialLedgers(career: CampaignCareer) {
     const won = game.homeScore > game.awayScore;
     match(game.homeId, game.day, game.id, won, true);
     match(game.awayId, game.day, game.id, !won, false);
+  }
+  if (career.commercial) {
+    const sport = commercialCompetition(career);
+    for (const team of teams) if (team.commercial) {
+      for (const row of commercialEntries(team.commercial, team.clubId, career.calendar.day, sport)) {
+        add(team.clubId, row.day, row.category, row.amountEUR, row.source, row.direction, row.description);
+      }
+    }
   }
   for (const book of books.values()) book.entries.sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
   return books;

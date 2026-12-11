@@ -1,3 +1,5 @@
+import type { CommercialCompetition } from "./commercial-fixtures";
+import { commercialEntries, commercialNet, validCommercial } from "./commercial-state";
 import { paidWages, validPayroll } from "./payroll";
 import { validStaff } from "./coaching-staff-state";
 import { clubs } from "../data/clubs";
@@ -53,14 +55,15 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
   const byId = new Map(world.clubs.map(team => [team?.clubId, team]));
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
-    return team && validClub(team, careerId, season, day, payrollStart);
+    return team && validClub(team, careerId, season, day, payrollStart)
+      && (sport ? validCommercial(team.commercial, day, commercialStart, team.clubId, sport) : team.commercial === undefined);
   })) return false;
 
   const fixtures = new Map(preseasonSchedule(clubId, season).filter(game =>
@@ -92,6 +95,7 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   }
   return world.clubs.every(team => {
     const finance = financialSummary(team);
-    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll);
+    const commerce = team.commercial && sport ? commercialNet(commercialEntries(team.commercial, team.clubId, day, sport)) : 0;
+    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll) + commerce;
   });
 }

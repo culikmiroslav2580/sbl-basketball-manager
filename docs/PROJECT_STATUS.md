@@ -63,3 +63,7 @@ Chromium overilo objem 1, 5, 10, 20 a 50 dokončených sezón uložených ako sa
 ## Fáza 6.0.1 · Účtovníctvo a výplaty
 
 Používateľ a všetky AI kluby zúčtovávajú výplaty podľa virtuálneho kalendára. Spoločná finančná kniha prepája existujúce doklady so skutočnými platbami a zobrazuje cash flow, rezervy a dlhy. [Kniha](FINANCIAL_LEDGER.md) · [Výplaty](PAYROLL_SYSTEM.md) · [Audit](PAYROLL_BALANCE_REPORT.md).
+
+## Fáza 6.0.2 · Sponzori, fanúšikovia a predaj
+
+Komerčný manažment na `/hra/komercia` spravuje fiktívnych sponzorov, vstupné, hernú návštevnosť, predaj a marketing. Účtovanie je spoločné pre používateľa a AI a nadväzuje na existujúce mzdy a súťažné doklady. [Sponzori](SPONSORSHIP_SYSTEM.md) · [Komerčná ekonomika](COMMERCIAL_ECONOMY.md) · [Audit](COMMERCIAL_BALANCE_REPORT.md)
