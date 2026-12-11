@@ -10,6 +10,7 @@ export function assessCoach(club: Parameters<typeof financialSummary>[0], coach:
   const commitment = coach.monthlyWageEUR * coach.contractMonths;
   const freeAfterEUR = finance.uncommittedCashEUR - coach.signingFeeEUR - commitment;
   const reasons: string[] = [];
+  if (finance.unpaidWagesEUR > 0) reasons.push("Klub musí najskôr vyrovnať dlžné mzdy.");
   if (club.staff?.hires.some(([id]) => findCoach(id)?.role === coach.role)) reasons.push("Táto pozícia je už obsadená.");
   if (finance.staffMonthlyPayrollEUR + coach.monthlyWageEUR > finance.staffMonthlyCapacityEUR)
     reasons.push("Podpis by prekročil samostatný mzdový strop personálu.");

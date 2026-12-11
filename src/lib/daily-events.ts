@@ -1,3 +1,4 @@
+import { payClub } from "./payroll";
 import type { CampaignCareer } from "./career-state";
 import { MAX_ENERGY, MAX_GAME_DAY, nextScheduledMatch } from "./game-calendar";
 import { postseasonView } from "./competition/postseason";
@@ -11,6 +12,7 @@ import { recoveryRates } from "./simulation/energy";
 type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 
 const dailyEvents: readonly DailyEvent[] = [
+  (career, day) => payClub(career, day),
   (career, day) => {
     const playing = matchClubs(career, day);
     const recovery = recoveryRates(career, playing.has(career.clubId));

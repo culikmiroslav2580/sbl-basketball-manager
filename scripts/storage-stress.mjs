@@ -1,5 +1,5 @@
 export async function measureStorageScenario({ name, complete, count, repeats }) {
-  const { IndexedDBCareerRepository, ProductionCareerStorage, CareerManager, copyCareer, assignTraining, makeSnapshot, encodeTransfer, checksum } =
+  const { IndexedDBCareerRepository, ProductionCareerStorage, CareerManager, copyCareer, assignTraining, makeSnapshot, encodeTransfer, checksum, initializeAccounting } =
     globalThis.sblStorageTest;
   const repo = new IndexedDBCareerRepository(name);
   const production = new ProductionCareerStorage(repo, localStorage);
@@ -12,7 +12,7 @@ export async function measureStorageScenario({ name, complete, count, repeats })
   let payloadBytes = 0;
   let target;
   for (let index = 0; index < count; index++) {
-    const career = copyCareer(complete, `Stress ${index}`, careerId(index));
+    const career = initializeAccounting(copyCareer(complete, `Stress ${index}`, careerId(index)));
     const payload = JSON.stringify(career);
     payloadBytes += bytes(payload);
     population.set(career.careerId, await checksum(payload));

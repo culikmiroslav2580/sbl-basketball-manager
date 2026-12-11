@@ -50,6 +50,10 @@ export function projectCareer(career: CampaignCareer): Record<ProjectionStore, o
   ];
   type FinancialIndex = typeof scope & { clubId?: string; fixtureId?: string; recordId: string; kind: string };
   const financialRecords: FinancialIndex[] = teams.flatMap(team => [
+    ...(team.payroll?.payments ?? []).flatMap(([day, players, staff]) => ([
+      ["player-wages", players], ["staff-wages", staff],
+    ] as const).flatMap(([kind, amount]) => amount ? [{ ...scope, clubId: team.clubId,
+      recordId: `${team.clubId}:${kind}:${day}`, kind }] : [])),
     ...team.contracts.map(({ playerId }) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:player:${playerId}`, kind: "player-signing" })),
     ...(team.staff?.hires ?? []).map(([coachId]) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:coach:${coachId}`, kind: "coach-signing" })),
     ...(team.development?.purchases ?? []).map(({ upgradeId, level }) =>

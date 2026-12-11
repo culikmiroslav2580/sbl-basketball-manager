@@ -19,7 +19,7 @@ Hlavný tréner podporuje pripravenosť tímu cez existujúcu energiu a morálku
 
 Poplatok a mzda rastú kvadraticky s kvalitou nad 30. Koeficient špecializácie upravuje sumu pred zaokrúhlením. Všetky ponuky v tejto sezóne majú trvanie 12 mesiacov. Napríklad šesť trénerov kvality 39 stojí spolu 4 350 € pri podpise a 705 € mesačne. Samostatný mesačný strop personálu je desatina počiatočného rozpočtu rozpočítaná na 12 mesiacov, teda 6 250 € pri štarte so 750 000 €.
 
-Zmluva eviduje jednorazovo zaplatený poplatok a celú mzdovú rezervu. Pri ďalšom podpise hráča, trénera alebo nákupe zázemia sa kontroluje hotovosť po odpočítaní rezerv hráčov, personálu a prevádzky. Podpis trénera nemení hráčsky mzdový strop. Rezervované mzdy ostávajú v hotovosti až do prípadnej budúcej implementácie výplat. V tejto fáze bežné plynutie dňa sumy nemení.
+Zmluva eviduje jednorazovo zaplatený poplatok a celú mzdovú rezervu. Pri ďalšom podpise hráča, trénera alebo nákupe zázemia sa kontroluje hotovosť po odpočítaní rezerv hráčov, personálu a prevádzky. Podpis trénera nemení hráčsky mzdový strop. Od fázy 6.0.1 výplaty znižujú hotovosť aj zostávajúcu rezervu podľa virtuálneho kalendára. [Výplaty](PAYROLL_SYSTEM.md)
 
 AI používa rovnaké ceny a kontrolu dostupnosti pozície, stropu a rezerv ako používateľ. Rozhoduje v osemdenných intervaloch od 70. do 150. dňa od začiatku sezóny. Obranný a ofenzívny manažér preferujú vlastnú špecializáciu. Youth Developer vyhľadáva doložených mladých hráčov a najprv najíma ich rozvojového trénera. Budget Manager volí lacnejšie ponuky a drží väčšiu hotovostnú rezervu. Ostatné priority sú v `src/lib/ai-coaching.ts`.
 

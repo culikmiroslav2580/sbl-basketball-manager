@@ -14,7 +14,7 @@ SBL Basketball Manager je lokálna basketbalová kariéra so sezónou 2026/27 a 
 
 Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profilom. Pri chýbajúcich údajoch sa zobrazuje predbežné hodnotenie alebo prázdny stav. Herný potenciál sa zobrazuje ako simulované rozpätie podľa dostupných dokladov. Podrobnosti sú v [hráčskom systéme](player-system.md) a [prehľade chýbajúcich dát](player-data-gaps.md).
 
-Kariéra sa ukladá lokálne v prehliadači. Od fázy 5.3.2 je primárnym úložiskom IndexedDB. Migrácia ponechá pôvodné localStorage údaje aj zálohy. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné rezervy. Prevádzka hry zatiaľ používa rezervovanie miezd, lokálnu štatistickú snímku a perzistentných AI súperov.
+Kariéra sa ukladá lokálne v prehliadači. Od fázy 5.3.2 je primárnym úložiskom IndexedDB. Migrácia ponechá pôvodné localStorage údaje aj zálohy. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné mzdy. Od fázy 6.0.1 výplaty spracúva virtuálny kalendár pre používateľa aj AI.
 
 ## Fáza 4.0 · Základná časť
 
@@ -42,7 +42,7 @@ Každá inštancia má vlastnú formu, morálku a limitovanú históriu zdravia.
 
 ## Fáza 5.2 · Personál a potenciál
 
-Používateľ aj AI môžu zamestnať simulovaných trénerov za rovnakých finančných podmienok. Personál podporuje prípravu, tréning, regeneráciu a morálku. Mzdy zostávajú rezervované. [Herný potenciál](PLAYER_POTENTIAL.md) ovplyvňuje náročnosť individuálneho rozvoja. Klubové karty rozlišujú katalógovú súpisku od zmluvných hráčov kariéry.
+Používateľ aj AI môžu zamestnať simulovaných trénerov za rovnakých finančných podmienok. Personál podporuje prípravu, tréning, regeneráciu a morálku. Fáza 6.0.1 doplnila výplaty z mzdovej rezervy. [Herný potenciál](PLAYER_POTENTIAL.md) ovplyvňuje náročnosť individuálneho rozvoja. Klubové karty rozlišujú katalógovú súpisku od zmluvných hráčov kariéry.
 
 ## Fáza 5.3.1 · Architektúra IndexedDB
 
@@ -59,3 +59,7 @@ Správca na `/kariery` zobrazuje samostatné uloženia. Podporuje pomenovanie, p
 ## Fáza 5.3.4 · Záťažové overenie úložiska
 
 Chromium overilo objem 1, 5, 10, 20 a 50 dokončených sezón uložených ako samostatné kariéry. Porovnanie indexov pri zápise odstránilo zbytočné prepisovanie nezmenených záznamov. [Merania a integrita](STORAGE_STRESS_TEST_REPORT.md) · [Plán úložiska pre viac sezón](MULTI_SEASON_STORAGE_PLAN.md).
+
+## Fáza 6.0.1 · Účtovníctvo a výplaty
+
+Používateľ a všetky AI kluby zúčtovávajú výplaty podľa virtuálneho kalendára. Spoločná finančná kniha prepája existujúce doklady so skutočnými platbami a zobrazuje cash flow, rezervy a dlhy. [Kniha](FINANCIAL_LEDGER.md) · [Výplaty](PAYROLL_SYSTEM.md) · [Audit](PAYROLL_BALANCE_REPORT.md).

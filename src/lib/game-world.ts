@@ -1,3 +1,4 @@
+import { payClub } from "./payroll";
 import { hireAIStaff } from "./ai-coaching";
 import { clubs } from "../data/clubs";
 import { playerCatalog } from "../data/players/catalog";
@@ -43,7 +44,7 @@ export function createWorld(career: Pick<CampaignCareer, "careerId" | "clubId" |
 
 export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<string>): GameWorld {
   return { ...world, clubs: world.clubs.map(team => {
-    const club = hireAIStaff(team, day);
+    const club = hireAIStaff(payClub(team, day), day);
     const recovery = recoveryRates(club, playing.has(club.clubId));
     const contracts = recoverPlayers(club, day, recovery.player);
     const trained = trainContracts({ ...club, contracts }, day, playing.has(club.clubId), aiTrainingPlan(club, day));

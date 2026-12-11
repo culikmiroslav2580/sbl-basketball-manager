@@ -9,6 +9,7 @@ export function assessUpgrade(career: CampaignCareer, id: UpgradeId) {
   const price = upgradePrice(id, targetLevel);
   const energy = energySnapshot(career), finance = financialSummary(career);
   const reasons: string[] = [];
+  if (finance.unpaidWagesEUR > 0) reasons.push("Klub musí najskôr vyrovnať dlžné mzdy.");
   if (level >= MAX_UPGRADE_LEVEL) reasons.push("Dosiahol si maximálny stupeň.");
   if (finance.cashEUR < price.costEUR) reasons.push("Nemáš dostatok hotovosti.");
   if (finance.uncommittedCashEUR < price.costEUR) reasons.push("Po nákupe by nezostala rezerva na zmluvné mzdy a prevádzku.");

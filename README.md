@@ -201,3 +201,7 @@ SBL_PLAYWRIGHT_MODULE=/tmp/sbl-browser-qa/node_modules/playwright/index.mjs node
 ## Správca kariér
 
 Na `/kariery` môžeš pomenovať, prepínať, kopírovať a zálohovať uložené kampane. Súbor `.sblsave` slúži na export a overený import medzi prehliadačmi. [Návod](docs/CAREER_MANAGER.md) · [Výsledky testov](docs/CAREER_MANAGER_TEST_REPORT.md)
+
+## Klubové účtovníctvo
+
+Financie na `/hra/financie` zobrazujú skutočné virtuálne výplaty, zostávajúce záväzky, mesačné výsledky a filtrovateľnú účtovnú knihu. Používateľ aj AI používajú rovnaké mzdové pravidlá. [Finančná kniha](docs/FINANCIAL_LEDGER.md) · [Výplaty](docs/PAYROLL_SYSTEM.md) · [Sezónny audit](docs/PAYROLL_BALANCE_REPORT.md)

@@ -1,3 +1,4 @@
+import { paidWages, validPayroll } from "./payroll";
 import { validStaff } from "./coaching-staff-state";
 import { clubs } from "../data/clubs";
 import { playerCatalog } from "../data/players/catalog";
@@ -19,7 +20,7 @@ import type { MatchResult } from "./simulation/types";
 const integer = (value: unknown, min: number, max: number) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 
-function validClub(team: AIClub, careerId: string, season: string, day: number) {
+function validClub(team: AIClub, careerId: string, season: string, day: number, payrollStart?: number) {
   if (!team || team.careerId !== careerId || team.season !== season || team.initialBudgetEur !== INITIAL_BUDGET_EUR
     || !integer(team.budgetEur, 0, Number.MAX_SAFE_INTEGER) || !integer(team.revision, 0, Number.MAX_SAFE_INTEGER)
     || !integer(team.teamEnergy, 0, 99) || !team.manager || !Object.hasOwn(MANAGERS, team.manager.archetype)
@@ -32,8 +33,9 @@ function validClub(team: AIClub, careerId: string, season: string, day: number) 
   if (!team.contracts.every(c => validContract(c) && validInstance(c.instance, instanceId(careerId, team.clubId, c.playerId))
     && team.transactions.filter(t => t?.type === "signing" && t.playerId === c.playerId
       && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length === 1)) return false;
+  if (!validPayroll(team, day, payrollStart) || (payrollStart === undefined && team.payroll !== undefined)) return false;
   const finance = financialSummary(team);
-  return finance.monthlyPayrollEUR <= finance.monthlyWageCapacityEUR && finance.uncommittedCashEUR >= 0
+  return finance.monthlyPayrollEUR <= finance.monthlyWageCapacityEUR && (team.payroll !== undefined || finance.uncommittedCashEUR >= 0)
     && isTacticsPlan(team.tactics) && (validateTactics(team.tactics, team, playerCatalog).valid
       || !team.confirmedMatchday.length && !team.tactics.rotation.length
         && Object.values(team.tactics.starters).every(id => !id)
@@ -51,14 +53,14 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
   const byId = new Map(world.clubs.map(team => [team?.clubId, team]));
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
-    return team && validClub(team, careerId, season, day);
+    return team && validClub(team, careerId, season, day, payrollStart);
   })) return false;
 
   const fixtures = new Map(preseasonSchedule(clubId, season).filter(game =>
@@ -90,6 +92,6 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   }
   return world.clubs.every(team => {
     const finance = financialSummary(team);
-    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0);
+    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll);
   });
 }

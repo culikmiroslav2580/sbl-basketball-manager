@@ -1,3 +1,4 @@
+import { initializeAccounting } from "../payroll";
 import { CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY, createCampaign, initializeWorld, legacyCampaign,
   parseCampaign, type CampaignCareer } from "../career-state";
 import { CareerStorageError } from "./career-repository";
@@ -159,7 +160,7 @@ export class ProductionCareerStorage {
     const current = marker ?? { phase: "empty", sourceHash };
     if (!marker) await this.repository.beginProduction(current, guard);
     if (current.phase === "empty") this.fence(source);
-    const career = { ...createCampaign(clubId), ...(name ? { name } : {}) };
+    const career = { ...initializeAccounting(createCampaign(clubId)), ...(name ? { name } : {}) };
     await this.repository.createProduction(career, current, expected?.revision, this.guardCutover(source));
     guard();
     return { phase: "ready", career, migrated: current.phase === "active" && current.migrated } as const;
@@ -186,8 +187,9 @@ export class ProductionCareerStorage {
     if (marker?.phase !== "active" || marker.careerId !== expected.careerId) throw new CareerStorageError("conflict");
     const { career } = await this.active(marker);
     if (career.revision !== expected.revision) throw new CareerStorageError("conflict");
-    const next = transform(initializeWorld(career));
-    if ((next.league && !career.league) || (next.postseason && !career.postseason)) {
+    const next = transform(initializeAccounting(initializeWorld(career)));
+    if (!career.payroll) await this.repository.createBackup(career.careerId, career.revision, "payroll");
+    else if ((next.league && !career.league) || (next.postseason && !career.postseason)) {
       await this.repository.createBackup(career.careerId, career.revision, next.postseason && !career.postseason ? "postseason" : "league");
     }
     await this.repository.saveProduction(next, career.revision, marker, guard);
