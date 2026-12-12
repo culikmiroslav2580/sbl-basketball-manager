@@ -101,3 +101,9 @@ Od prvého ďalšieho ročníka pripája kariéra vlastné deterministické koho
 Kancelária na `/hra/skauting` spravuje 24 fiktívnych skautov, tri platené úrovne reportov a zoznam sledovaných hráčov. Trh a nábor AI používajú odhady vlastného klubu. Reporty sa dokončujú vo virtuálnom kalendári a prenášajú sa v uloženiach kariéry. Izolovaná vzorka 12 000 talentov a 45 párovaných sezón sú v kalibračnom reporte.
 
 [Systém skautingu](SCOUTING_SYSTEM.md) · [Informačný model](SCOUTING_INFORMATION_MODEL.md) · [Kalibrácia](SCOUTING_BALANCE_REPORT.md)
+
+## Fáza 7.3 · Mládežnícka akadémia
+
+Akadémia na `/hra/akademia` spravuje fiktívnych odchovancov vlastného klubu, individuálne plány, časované skautské reporty, náklady a prehľad pripravenosti. Výstavba využíva doterajšie klubové vylepšenie. Prevádzka sa účtuje v existujúcej finančnej knihe.
+
+[Pravidlá akadémie](YOUTH_ACADEMY.md) · [Kalibrácia](ACADEMY_BALANCE_REPORT.md)

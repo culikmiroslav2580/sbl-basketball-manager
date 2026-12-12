@@ -19,7 +19,7 @@ export function recoveryRates(career: Pick<CampaignCareer, "development" | "staf
     player: DAILY_PLAYER_RECOVERY + Math.min(COACHING.effects.totalPersonalRecoveryBonus, bonus + staff.personalRecovery) };
 }
 
-export function energySnapshot(career: CampaignCareer) {
+export function energySnapshot(career: Pick<CampaignCareer, "calendar" | "contracts">) {
   return {
     team: career.calendar.teamEnergy,
     players: Object.fromEntries(career.contracts.map(contract => [contract.playerId, contract.fitness])),

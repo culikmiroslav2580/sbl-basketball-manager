@@ -13,7 +13,8 @@ export async function checkRolloverStorage(page, name, complete) {
   // A separate closed second season supplies a reference for two real repository transitions.
   const {watch,orderReport,hireScout}=load("../src/lib/scouting.ts");
   const {scouts}=load("../src/data/scouts.ts");
-  const summerState=rollSeason(complete);
+  const {purchaseUpgrade}=load("../src/lib/club-development.ts");
+  const summerState=purchaseUpgrade(rollSeason(complete),"academy",0);
   const target=careerCatalog(summerState).find(p=>p.generated);
   const start=summerState.calendar.day;
   const signed=hireScout(summerState,scouts[0].id,start);
@@ -90,6 +91,9 @@ export async function checkRolloverStorage(page, name, complete) {
       const copied = await repo.loadSeason(copy.careerId,complete.season);
       ok(JSON.parse(copied.contracts[0].instance.id)[0]===copy.careerId,"copy rebound archived instance");
       const copyNext = await repo.loadSeason(copy.careerId,second.season);
+      const youth = copyNext.academy.intakes[0].players[0];
+      ok(JSON.parse(youth.instance.id)[0]===copy.careerId,"youth rebound in copied archive");
+      equal(youth.instance.development,adjustment.academy.intakes[0].players[0].instance.development,"copied youth development");
       const oldProspect = [...copyNext.contracts,...(copyNext.departed??[]).map(row=>row.contract)].find(row=>row.playerId===prospectId);
       ok(copyNext.generation.seed===adjustment.generation.seed && JSON.parse(oldProspect.instance.id)[0]===copy.careerId,"generation namespace and signed prospect survive copy");
       const checkpoint = (await manager.backups(key)).find(row=>row.revision===adjustment.revision);
@@ -121,8 +125,20 @@ export async function checkRolloverUI(browser, base, complete) {
       assert.equal((await readCareer(page)).payload.seasonAccounting.openingCashEUR,complete.budgetEur);
       await page.reload();
       await page.getByRole("heading",{name:"Letná prestávka"}).waitFor();
+      await page.goto(base+"/hra/akademia");
+      await page.getByRole("heading",{name:"Mládežnícka akadémia"}).waitFor();
+      await page.getByRole("button",{name:/ZOBRAZIŤ VYLEPŠENIE/}).click();
+      await page.getByRole("button",{name:"POTVRDIŤ VYLEPŠENIE"}).click();
+      await page.getByText(/stupeň 1 je zakúpený/).waitFor();
+      await page.goto(base+"/hra/sezona");
       await page.getByRole("button",{name:"Do začiatku prípravy"}).click();
       await page.getByRole("heading",{name:"Aktuálna sezóna"}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.goto(base+"/hra/akademia");
+      await page.getByText("1 / 5 · 4 / 4 talentov").waitFor();
+      await page.getByLabel("Tréningový plán").first().selectOption("shooting");
+      await page.getByText("Uložené.",{exact:true}).waitFor();
+      assert.equal((await readCareer(page)).payload.academy.intakes[0].players[0].instance.development.training.assignment.plan,"shooting");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.goto(base+"/hra/historia");
       await page.getByRole("button",{name:"Otvoriť sezónu 2026/27"}).click();
@@ -164,7 +180,7 @@ export async function checkRolloverUI(browser, base, complete) {
       await page.getByRole("button",{name:/Objednať report/}).click();
       await page.getByText(/Report bude hotový/).waitFor();
       assert.equal((await readCareer(page)).payload.scouting.shortlist[0].note,"Test");
-      console.log(`PASS scouting, rollover, generation and lifecycle UI ${width}px`);
+      console.log(`PASS academy, scouting, rollover, generation and lifecycle UI ${width}px`);
     } finally { await context.close(); }
   }
 }

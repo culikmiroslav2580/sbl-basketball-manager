@@ -1,3 +1,4 @@
+import { academyRoster } from "./youth-academy";
 import { findScout, scoutSlots, type Scout } from "../data/scouts";
 import type { CampaignCareer } from "./career-state";
 import {
@@ -60,6 +61,7 @@ type Team = Pick<
   | "season"
   | "staff"
   | "scouting"
+  | "academy"
   | "contracts"
   | "budgetEur"
   | "initialBudgetEur"
@@ -85,7 +87,7 @@ export function acknowledge(team: CampaignCareer) {
   };
 }
 function target(team: Team, id: string) {
-  const player = careerCatalog(team).find((p) => p.id === id);
+  const player = id.startsWith("youth1:") ? academyRoster(team, true).find(row=>row.profile.id === id)?.profile : careerCatalog(team).find((p) => p.id === id);
   if (!player) throw new Error("Hráč nie je v tejto kariére.");
   return player;
 }
@@ -233,6 +235,7 @@ export function orderReport<T extends Team>(
   day: number,
 ): T {
   target(team, id);
+  if (id.startsWith("youth1:") && !academyRoster(team).some(row=>row.profile.id===id)) throw new Error("Talent už nie je v akadémii.");
   const state = office(team),
     contract = activeScouts(team).find((row) => row[0] === scoutId);
   if (
@@ -303,6 +306,7 @@ export function watch(
   note = "",
   priority = 1,
 ) {
+  if (id.startsWith("youth1:")) throw new Error("Zoznam sledovaných je určený pre hráčsky trh.");
   const player = marketCatalog(team, [target(team, id)])[0],
     state = office(team);
   if (
@@ -362,7 +366,7 @@ export function validScouting(team: Team, day: number) {
     counts = new Map<string, number>();
   for (const t of state.tasks) {
     const scout = findScout(t.scoutId),
-      player = catalog.get(t.playerId);
+      player = catalog.get(t.playerId) ?? academyRoster(team, true).find(row=>row.profile.id===t.playerId)?.profile;
     if (
       !scout ||
       !player ||

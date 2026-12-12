@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { load, preparedCareer, preseason } from "../scripts/audit-league-season.mjs";
+import { load, preparedCareer } from "../scripts/audit-league-season.mjs";
 
 const { COACHING, COACHING_POSITIONS, coachCatalog, coachQuote, findCoach } = load("../src/data/coaching-staff.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
@@ -115,8 +115,8 @@ test("the six roles act through training, recovery and morale instead of changin
 });
 
 test("AI priorities use the same signing and reserve checks and take effect on virtual days", () => {
-  const career = preseason(fixture());
-  const club = career.world.clubs[0];
+  const original = fixture().world.clubs[0];
+  const club = { ...original, budgetEur: original.budgetEur + 120000 };
   const ambition = (archetype) => ({ ...club, manager: { ...club.manager, archetype } });
   const firstDecision = day + COACHING.ai.firstDay;
   assert.equal(hireAIStaff(club, firstDecision - 1), club);

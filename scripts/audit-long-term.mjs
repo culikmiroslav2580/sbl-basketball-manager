@@ -54,6 +54,13 @@ function scoutCamp(game,tier) {
   }
   return game;
 }
+const { academyLevel, academyRoster, academyCosts, academyReadiness }=load("../src/lib/youth-academy.ts");
+
+function manageAcademy(career, limit) {
+  if (limit === undefined || academyLevel(career)>=limit) return career;
+  const quote=assessUpgrade(career,"academy");
+  return quote.allowed && quote.cashAfter>130000 ? purchaseUpgrade(career,"academy",quote.level) : career;
+}
 const policies = ["reserve","star","development","moneyball","investment","reckless"];
 const teams = career => [career, ...career.world.clubs];
 const countBytes = data => Buffer.byteLength(JSON.stringify(data));
@@ -243,8 +250,20 @@ async function run(job, out) {
         return game;
       }
       career=manage(career,policy,"recruit");
-      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manage(game,policy,"round") : game});
+      career=manageAcademy(career,job.academy);
+      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manageAcademy(manage(game,policy,"round"),job.academy) : game});
       const result=seasonRow(career,year,injured,minimum);
+      if(job.academy!==undefined) {
+        result.academies=teams(career).map(team=>{
+          const all=academyRoster(team,true);
+          const active=all.filter(row=>row.left===undefined);
+          return {club:team.clubId,manager:team.manager?.archetype??"user",level:academyLevel(team),
+            operations:academyCosts(team),capital:team.development?.purchases.filter(p=>p.upgradeId==="academy").reduce((n,p)=>n+p.costEUR,0)??0,
+            active:active.length,admitted:all.length,left:all.length-active.length,domestic:all.filter(row=>row.profile.nationality==="SVK").length,
+            ready:active.filter(row=>academyReadiness(row.profile,row.instance,career.calendar.day)).length,
+            meanOVRGain:mean(active.map(row=>instanceOverall(row.instance)-row.instance.baseOVR))};
+        });
+      }
       if(job.tier!==undefined) {
         const scouts=allStaffContracts(career.staff).filter(row=>findScout(row[0]));
         result.cost=taskCosts(career)+scouts.reduce((n,[,fee,rate,months,start])=>n+fee+wageSchedule({rate,months,start},career.payroll.startDay).filter(r=>r.day<=career.calendar.day).reduce((a,r)=>a+r.amount,0),0);
@@ -287,6 +306,9 @@ if(isMainThread) {
   if(process.env.SBL_SCOUT_AUDIT) jobs.splice(0,jobs.length,...["development","moneyball","star"].flatMap((policy,index)=>[0,1,2].map(tier=>({
     id:policy+"-"+tier,club:leagueClubIds[index],policy,tier,count:5,seed:"sbl-scout-"+policy
   }))));
+  if(process.env.SBL_ACADEMY_AUDIT) jobs.splice(0,jobs.length,...["reserve","development","moneyball"].map((policy,index)=>({
+    id:policy,club:leagueClubIds[index],policy,academy:[1,5,3][index],count:5,seed:"sbl-academy-"+policy
+  })));
   await mkdir(out,{recursive:true});
   const queue=jobs.filter(job=>!process.env.SBL_LONG_ONLY || process.env.SBL_LONG_ONLY.split(",").includes(job.id));
   const results=[];

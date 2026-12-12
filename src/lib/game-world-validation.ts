@@ -1,3 +1,4 @@
+import { academyCosts, validAcademy } from "./youth-academy";
 import { taskCosts, validScouting } from "./scouting";
 import { careerCatalog, validGeneratedContract, type GenerationContext } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
@@ -37,7 +38,7 @@ function validClub(team: AIClub, careerId: string, season: string, day: number, 
     || !Array.isArray(team.transactions)
     || !Array.isArray(team.confirmedMatchday) || (team.development && !isClubDevelopment(team.development))
     || (team.staff !== undefined && !validStaff(team.staff, team.initialBudgetEur, day))) return false;
-  if (!validScouting(team,day) || !team.contracts.every(validContract) || !validTransferState(team, day, transferStart, validContract)) return false;
+  if (!validAcademy(team, day) || !validScouting(team,day) || !team.contracts.every(validContract) || !validTransferState(team, day, transferStart, validContract)) return false;
   const historical = allContracts(team);
   if (team.transactions.length !== historical.length || !historical.every(c => validInstance(c.instance, instanceId(careerId, team.clubId, c.playerId, c.generation))
     && team.transactions.filter(t => t?.type === "signing" && t.playerId === c.playerId
@@ -112,6 +113,6 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   return !!period?.seasonAccounting || world.clubs.every(team => {
     const finance = financialSummary(team);
     const commerce = team.commercial && sport ? commercialNet(commercialEntries(team.commercial, team.clubId, day, sport)) : 0;
-    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll) + commerce + transferNet(team) - taskCosts(team);
+    return team.budgetEur === INITIAL_BUDGET_EUR - finance.totalSigningFeesEUR - finance.staffSigningFeesEUR - finance.totalUpgradeCostsEUR + income.get(team.clubId)! + (leagueIncome.get(team.clubId) ?? 0) - paidWages(team.payroll) + commerce + transferNet(team) - taskCosts(team) - academyCosts(team);
   });
 }

@@ -1,3 +1,4 @@
+import { operatingCost } from "./youth-academy";
 import { allStaffContracts } from "./coaching-staff-state";
 import { allContracts } from "./players/contract-history";
 import { transferEntries } from "./players/transfers";
@@ -13,7 +14,7 @@ import { contractualDay } from "./payroll";
 
 export const LEDGER_VERSION = 1;
 export const ledgerCategories = {
-  scouting: "Skautský report", playerSigning: "Podpis hráča", staffSigning: "Podpis člena personálu",
+  academyOperations: "Prevádzka akadémie", scouting: "Skautský report", playerSigning: "Podpis hráča", staffSigning: "Podpis člena personálu",
   playerWages: "Mzdy hráčov", staffWages: "Mzdy personálu",
   upgrade: "Klubové vylepšenia", matchIncome: "Zápasové príjmy",
   matchCost: "Zápasové náklady", competitionPrize: "Súťažné odmeny",
@@ -56,6 +57,7 @@ export function financialLedgers(career: CampaignCareer) {
     }
     for (const row of transferEntries(team)) add(clubId, row.day, row.category, Math.abs(row.amount), row.source,
       row.amount > 0 ? "income" : "expense", row.description);
+    for (const [day, level] of team.academy?.payments ?? []) add(clubId, day, "academyOperations", operatingCost(level), String(day));
     for (const task of team.scouting?.tasks ?? []) add(clubId,task.start,"scouting",task.cost,task.id);
     for (const [id, fee, , , day] of allStaffContracts(team.staff))
       add(clubId, day, "staffSigning", fee, team.seasonAccounting || team.staff?.expired ? `${id}:${day}` : id);

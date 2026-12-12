@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { academyRoster } from "../lib/youth-academy";
 import { useState } from "react";
 import { formatBudget as euro } from "../data/clubs";
 import { scouts, findScout, scoutSlots } from "../data/scouts";
@@ -181,12 +182,13 @@ export function ScoutingScreen({ career }: { career: Career }) {
   const terms = allStaffContracts(career.staff).filter((row) =>
     findScout(row[0]),
   );
+  const lookup = (id: string) => resolveCatalogPlayer(id) ?? academyRoster(career,true).find(row=>row.profile.id === id)?.profile;
   const name = (id: string) => (
     <Link
       className="font-bold text-primary hover:underline"
-      href={`/hra/hraci/${id}`}
+      href={id.startsWith("youth1:") ? "/hra/akademia" : `/hra/hraci/${id}`}
     >
-      {resolveCatalogPlayer(id)?.fullName} →
+      {lookup(id)?.fullName} →
     </Link>
   );
   return (
@@ -302,7 +304,7 @@ export function ScoutingScreen({ career }: { career: Career }) {
             }))
               .filter((x) => x.key !== "potential")
               .sort((a, b) => b.value - a.value);
-            const player = resolveCatalogPlayer(t.playerId);
+            const player = lookup(t.playerId);
             const average = (...keys: (typeof ATTRIBUTE_KEYS)[number][]) =>
               keys.reduce(
                 (sum, key) => sum + r.attributes[ATTRIBUTE_KEYS.indexOf(key)],

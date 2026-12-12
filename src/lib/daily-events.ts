@@ -1,3 +1,4 @@
+import { academyDay } from "./youth-academy";
 import { completeReports, trackPrices } from "./scouting";
 import { offseason, seasonStart } from "./competition/season-period";
 import { expireStaff } from "./coaching-staff";
@@ -22,6 +23,7 @@ const dailyEvents: readonly DailyEvent[] = [
   completeReports,
   runCommercialDay,
   runTransferDay,
+  academyDay,
   (career, day) => {
     const playing = matchClubs(career, day);
     const recovery = recoveryRates(career, playing.has(career.clubId));

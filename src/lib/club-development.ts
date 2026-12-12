@@ -4,7 +4,10 @@ import { upgradeLevel } from "./club-bonuses";
 import { financialSummary } from "./players/economy";
 import { gameActionTime } from "./game-calendar";
 import { energySnapshot } from "./simulation/energy";
-export function assessUpgrade(career: CampaignCareer, id: UpgradeId) {
+
+type UpgradeClub = Parameters<typeof financialSummary>[0] & Pick<CampaignCareer, "calendar" | "condition" | "simulation" | "revision">;
+
+export function assessUpgrade(career: UpgradeClub, id: UpgradeId) {
   const level = upgradeLevel(career.development, id), targetLevel = level + 1;
   const price = upgradePrice(id, targetLevel);
   const energy = energySnapshot(career), finance = financialSummary(career);
@@ -16,7 +19,7 @@ export function assessUpgrade(career: CampaignCareer, id: UpgradeId) {
   if (energy.team < price.energyCost) reasons.push("Tím nemá dostatok energie. Posuň herný deň.");
   return { level, targetLevel, ...price, energy, cashAfter: career.budgetEur - price.costEUR, energyAfter: energy.team - price.energyCost, allowed: reasons.length === 0, reasons };
 }
-export function purchaseUpgrade(career: CampaignCareer, id: UpgradeId, expectedLevel: number): CampaignCareer {
+export function purchaseUpgrade<T extends UpgradeClub>(career: T, id: UpgradeId, expectedLevel: number): T {
   const quote = assessUpgrade(career, id);
   if (quote.level !== expectedLevel) throw new Error("Stupeň vylepšenia sa zmenil. Otvor aktuálnu ponuku.");
   if (!quote.allowed) throw new Error(quote.reasons.join(" "));

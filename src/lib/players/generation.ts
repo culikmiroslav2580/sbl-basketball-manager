@@ -1,3 +1,4 @@
+import { ACADEMY } from "../../data/youth-academy";
 import { playerCatalog } from "../../data/players/catalog";
 import { quotePlayer } from "./pricing";
 import { positionOverall, RATING_MODEL_VERSION, stableHash } from "./ratings";
@@ -58,6 +59,21 @@ export function generatedProfile(id: string): Player | undefined {
   const [,seed,yearText,slotText] = match;
   const year=Number(yearText), slot=Number(slotText);
   if (year<2027 || year>9998 || slot>=12 || String(slot)!==slotText) return undefined;
+  return fictionalProfile(id, seed, year, slot);
+}
+
+export function youthProfile(seed: string, clubId: string, seasonYear: number, entryDate: string, slot: number, level: number) {
+  const id = `youth1:${seed}:${clubId}:${seasonYear}:${slot}`;
+  const key = `${id}:${entryDate}:${level}`;
+  const cached = profileCache.get(key);
+  if (cached) return cached;
+  const profile = fictionalProfile(id, seed, seasonYear, slot, { entryDate, level });
+  if (profileCache.size>=8192) profileCache.clear();
+  profileCache.set(key, profile);
+  return profile;
+}
+
+function fictionalProfile(id: string, seed: string, year: number, slot: number, youth?: { entryDate: string; level: number }): Player {
   let state = stableHash(id);
   const random = () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -74,7 +90,10 @@ export function generatedProfile(id: string): Player | undefined {
   const archetype = pick(options[position]);
   const strengths: Partial<Record<AttributeKey, number>> = ARCHETYPES[archetype];
   const sampleQuality = random();
-  const [,minimum,maximum] = GENERATION.quality.find(([limit])=>sampleQuality<limit)!;
+  const [,minimum,maximum] = youth
+    ? (sampleQuality < .04 + .025 * (youth.level - 1) ? [1, 58, 64]
+      : sampleQuality < .25 + .05 * (youth.level - 1) ? [1, 50, 57] : [1, 42, 49])
+    : GENERATION.quality.find(([limit])=>sampleQuality<limit)!;
   const target = integer(minimum,maximum);
   const attributes = Object.fromEntries(ATTRIBUTE_KEYS.map((key): [AttributeKey,GameAttribute]=>[key,{value:target+integer(-5,5)+positionBias(key,position)+(strengths[key]??0),
     basis:"estimate", evidence:[], explanation:"Modelový atribút fiktívneho hráča."}])) as Record<AttributeKey,GameAttribute>;
@@ -87,19 +106,23 @@ export function generatedProfile(id: string): Player | undefined {
   const [,lower,upper] = GENERATION.potential[band];
   const potential = Math.min(96,overallRating+integer(lower,upper));
   attributes.potential.value=potential;
-  const age=pick(GENERATION.ages), month=integer(1,9), day=integer(1,23);
-  const birthDate=`${year-age}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
-  const nationality = random()<GENERATION.domesticShare ? "SVK" : pick(GENERATION.nations);
+  const age=pick(youth ? ACADEMY.ages : GENERATION.ages), month=integer(1,9), day=integer(1,23);
+  const birthday = `${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  const birthYear = youth ? Number(youth.entryDate.slice(0,4)) - age - Number(birthday > youth.entryDate.slice(5)) : year-age;
+  const birthDate=`${birthYear}-${birthday}`;
+  const nationality = random()<(youth ? ACADEMY.domesticShare : GENERATION.domesticShare) ? "SVK" : pick(GENERATION.nations);
   const season=`${year}/${String(year+1).slice(-2)}`;
   const profile: Player={ id, fullName:`${pick(firstNames)} ${pick(lastNames)}`, birthDate, nationality, positions,
     foreignPlayerStatus:{status:nationality==="SVK"?"domestic":"foreign",sourceReferenceId:null}, heightCm:null,realWorldClubId:null,
     season,sourceReferences:[],stats:nullStats,statsContext:null,notes:["Fiktívna herná identita. Meno, národnosť aj dátum narodenia sú modelové údaje."],
     generated:{version:GENERATION.version,entryYear:year,archetype,potentialBand:band,ceiling:potential},
-    modelVersion:RATING_MODEL_VERSION,catalogVersion:"generated-v1",ratingAsOf:`${year}-09-24`,
+    modelVersion:RATING_MODEL_VERSION,catalogVersion:youth ? "youth-v1" : "generated-v1",ratingAsOf:`${year}-09-24`,
     attributes,overallRating,potential,...quotePlayer({overallRating,potential,birthDate,positions}),
     morale:65,fitness:90,injuryStatus:"healthy" };
-  if (profileCache.size>=8192) profileCache.clear();
-  profileCache.set(id,profile);
+  if (!youth) {
+    if (profileCache.size>=8192) profileCache.clear();
+    profileCache.set(id,profile);
+  }
   return profile;
 }
 

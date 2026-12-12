@@ -16,12 +16,12 @@ import { instanceAttribute, instanceOverall, type PlayerInstance } from "./insta
 import { afterTraining, restPlayer } from "./wellbeing";
 import { returning, unavailable } from "./wellbeing-state";
 import { emptyTraining, validAssignment, type DevelopmentMilestone, type ProgressSource, type TrainingAssignment } from "./training-state";
-import { ATTRIBUTE_KEYS, type OwnedContract } from "./types";
+import { ATTRIBUTE_KEYS, type OwnedContract, type Player } from "./types";
 
 
 type Award = { xp: number; attributes: readonly TrainingAttribute[] };
 
-function credit(instance: PlayerInstance, playerId: string, day: number, source: ProgressSource, awards: readonly Award[]) {
+function credit(instance: PlayerInstance, playerId: string, day: number, source: ProgressSource, awards: readonly Award[], profile = resolveCatalogPlayer(playerId)) {
   const prior = instance.development;
   const training = prior?.training ?? emptyTraining();
   const attributes = { ...prior?.attributes };
@@ -40,9 +40,8 @@ function credit(instance: PlayerInstance, playerId: string, day: number, source:
     });
   }
   if (!earned) return instance;
-  const potential = resolvePotential(resolveCatalogPlayer(playerId), instance);
+  const potential = resolvePotential(profile, instance);
   const costFactor = potentialCostFactor(potential, instanceOverall(instance));
-  const profile = resolveCatalogPlayer(playerId);
   const age = instance.lifecycle && profile ? playerAge(profile, day).age : undefined;
   for (const [index, key] of TRAINABLE_ATTRIBUTES.entries()) {
     const bank = progress[key] ?? 0;
@@ -101,6 +100,7 @@ export function trainContracts(
   day: number,
   matchDay: boolean,
   choose = (contract: OwnedContract) => contract.instance?.development?.training?.assignment,
+  youthProgram?: { profiles: ReadonlyMap<string, Player>; xpBonus: number },
 ) {
   if (day > seasonStart(team) + config.seasonTrainingDays) return team.contracts;
   // Epoch day zero was Thursday.
@@ -122,14 +122,15 @@ export function trainContracts(
     }
     if (!scheduled || unavailable(contract)) return contract;
     const health = AGING.health;
-    const age = instanceAge(contract, day);
+    const profile = youthProgram?.profiles.get(contract.playerId);
+    const age = profile ? playerAge(profile, day).age : instanceAge(contract, day);
     const intensity = summer || returning(contract, day) ? "low"
       : assignment.intensity === "high" && age !== undefined && age >= health.highAfter && contract.fitness < health.highFitness ? "medium" : assignment.intensity;
     const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount) * (1 + healthYears(contract, day) * health.fatiguePerYear));
     if (fitness < config.minPostWorkoutFitness) return contract;
     const youth = (age === undefined ? isDocumentedYoung(resolveCatalogPlayer(contract.playerId)) : age < AGING.phases[0]) ? coaches.youthXP : 0;
-    const generalBonus = combineCoaching(facility.xpBonus, youth, effects.totalTrainingXP);
+    const generalBonus = combineCoaching(youthProgram?.xpBonus ?? facility.xpBonus, youth, effects.totalTrainingXP);
     const xp = effort.xp * (1 + generalBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;
     const awards: Award[] = [{ xp: xp * (1 - specialization), attributes: TRAINABLE_ATTRIBUTES }];
@@ -139,7 +140,7 @@ export function trainContracts(
       const bonus = combineCoaching(generalBonus, specific, effects.totalTrainingXP);
       awards.push({ xp: effort.xp * (1 + bonus) * specialization, attributes: TRAINING_PLANS[assignment.plan].attributes });
     }
-    return afterTraining({ ...contract, fitness, instance: credit(contract.instance, contract.playerId, day, "training", awards) },
+    return afterTraining({ ...contract, fitness, instance: credit(contract.instance, contract.playerId, day, "training", awards, profile) },
       intensity, day, team.development, coaches);
   });
 }

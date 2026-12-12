@@ -56,6 +56,8 @@ export function projectCareer(career: CampaignCareer): Record<ProjectionStore, o
   ];
   type FinancialIndex = typeof scope & { clubId?: string; fixtureId?: string; recordId: string; kind: string };
   const financialRecords: FinancialIndex[] = teams.flatMap(team => [
+    ...(team.academy?.payments ?? []).filter(([day]) => day > (team.seasonAccounting?.throughDay ?? -1))
+      .map(([day]) => ({ ...scope, clubId: team.clubId, recordId: `${team.clubId}:academy:${day}`, kind:"academyOperations" })),
     ...(team.scouting?.tasks ?? []).filter(task=>task.start>(team.seasonAccounting?.throughDay??-1))
       .map(task=>({ ...scope, clubId:team.clubId, recordId:`scouting:${task.id}`, kind:"scouting" })),
     ...transferEntries(team).map(entry => ({ ...scope, clubId: team.clubId, recordId: JSON.stringify([team.clubId, entry.category, entry.source]), kind: entry.category })),
