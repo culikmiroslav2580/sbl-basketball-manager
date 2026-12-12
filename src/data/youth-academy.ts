@@ -11,3 +11,13 @@ export const ACADEMY = {
   xpPerLevel: 0.035,
   trainingRecoveryRate: 0.75,
 } as const;
+
+export const GRADUATION = {
+  contractMonths: 18,
+  minimumWage: 220,
+  baseWageRating: 50,
+  wagePerOverall: 14,
+  wagePerPotentialPoint: 4,
+  signingBonus: 400,
+  holdingDays: 112,
+} as const;

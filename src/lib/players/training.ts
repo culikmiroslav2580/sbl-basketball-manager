@@ -3,7 +3,7 @@ import { healthYears, instanceAge } from "./lifecycle";
 import { learningFactor, playerAge } from "./lifecycle-age";
 import { offseason, seasonStart } from "../competition/season-period";
 import { COACHING } from "../../data/coaching-staff";
-import { resolveCatalogPlayer } from "./generation";
+import { resolveCatalogPlayer, resolveContractPlayer } from "./generation";
 import { coachingEffects, combineCoaching } from "../coaching-effects";
 import { isDocumentedYoung, potentialCostFactor, resolvePotential } from "./potential";
 import { DEVELOPMENT_CONFIG as config, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIES, TRAINING_PLANS,
@@ -122,14 +122,14 @@ export function trainContracts(
     }
     if (!scheduled || unavailable(contract)) return contract;
     const health = AGING.health;
-    const profile = youthProgram?.profiles.get(contract.playerId);
-    const age = profile ? playerAge(profile, day).age : instanceAge(contract, day);
+    const profile = youthProgram?.profiles.get(contract.playerId) ?? resolveContractPlayer(contract);
+    const age = (youthProgram || contract.academyOrigin) && profile ? playerAge(profile, day).age : instanceAge(contract, day);
     const intensity = summer || returning(contract, day) ? "low"
       : assignment.intensity === "high" && age !== undefined && age >= health.highAfter && contract.fitness < health.highFitness ? "medium" : assignment.intensity;
     const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount) * (1 + healthYears(contract, day) * health.fatiguePerYear));
     if (fitness < config.minPostWorkoutFitness) return contract;
-    const youth = (age === undefined ? isDocumentedYoung(resolveCatalogPlayer(contract.playerId)) : age < AGING.phases[0]) ? coaches.youthXP : 0;
+    const youth = (age === undefined ? isDocumentedYoung(profile) : age < AGING.phases[0]) ? coaches.youthXP : 0;
     const generalBonus = combineCoaching(youthProgram?.xpBonus ?? facility.xpBonus, youth, effects.totalTrainingXP);
     const xp = effort.xp * (1 + generalBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;
@@ -162,6 +162,6 @@ export function applyMatchDevelopment(contracts: OwnedContract[], players: reado
       { xp: Math.min(defense.cap, (row.steals + row.blocks) * defense.perStat), attributes: TRAINING_PLANS.defense.attributes },
       { xp: Math.min(rebounding.cap, row.rebounds * rebounding.perStat), attributes: TRAINING_PLANS.rebounding.attributes },
     ];
-    return { ...contract, fitness: row.energyAfter, instance: credit(instance, contract.playerId, day, "match", awards) };
+    return { ...contract, fitness: row.energyAfter, instance: credit(instance, contract.playerId, day, "match", awards, resolveContractPlayer(contract)) };
   });
 }

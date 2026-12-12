@@ -1,3 +1,4 @@
+import { graduateAI } from "./ai-graduation";
 import { aiAcademyDay } from "./ai-academy";
 import { scoutDay } from "./ai-scouting";
 import { careerCatalog } from "./players/generation";
@@ -51,7 +52,7 @@ export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<
     const recovery = recoveryRates(club, playing.has(club.clubId));
     const contracts = recoverPlayers(club, day, recovery.player);
     const trained = trainContracts({ ...club, contracts }, day, playing.has(club.clubId), aiTrainingPlan(club, day));
-    return prepareAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team), contracts: trained }, day);
+    return prepareAI(graduateAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team), contracts: trained }, day), day);
   }) };
 }
 

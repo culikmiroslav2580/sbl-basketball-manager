@@ -2,7 +2,7 @@
 import { visiblePlayer } from "../lib/scouting";
 import { useState } from "react";
 import { findClub, formatBudget } from "../data/clubs";
-import { resolveCatalogPlayer } from "../lib/players/generation";
+import { resolveContractPlayer } from "../lib/players/generation";
 import { CLUB_UPGRADES } from "../data/club-upgrades";
 import type { CampaignCareer } from "../lib/career-state";
 import { MANAGERS } from "../lib/ai-manager";
@@ -23,7 +23,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
   if (!team) return null;
   const finance = financialSummary(team);
   const roster = team.contracts.flatMap(contract => {
-    const source = resolveCatalogPlayer(contract.playerId);
+    const source = resolveContractPlayer(contract);
     return source ? [{ contract, player: !own && source.generated ? visiblePlayer(career,source) : currentProfile(source, contract.instance) }] : [];
   });
   const average = roster.length ? Math.round(roster.reduce((sum, row) => sum + row.player.overallRating, 0) / roster.length) : null;

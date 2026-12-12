@@ -1,4 +1,4 @@
-import { careerCatalog, resolveCatalogPlayer, type GenerationContext } from "./generation";
+import { careerCatalog, resolveContractPlayer, type GenerationContext } from "./generation";
 import { AGING, agingGroup } from "../../data/player-aging";
 import { upgradeLevel } from "../club-bonuses";
 import { coachingEffects } from "../coaching-effects";
@@ -51,7 +51,7 @@ export function recruitLifecycle(instance: PlayerInstance, player: Player, day: 
 }
 
 export function instanceAge(contract: OwnedContract, day: number) {
-  const profile = resolveCatalogPlayer(contract.playerId);
+  const profile = resolveContractPlayer(contract);
   return contract.instance?.lifecycle && profile ? playerAge(profile, day).age : undefined;
 }
 
@@ -65,7 +65,7 @@ export function annualLifecycle<T extends Team>(team: T, day: number): T {
   const relief = Math.min(protection.cap, upgradeLevel(team.development,"gym") * protection.gymPerLevel
     + coaches.fatigueDiscount * protection.coachWeight);
   return { ...team, lifecycleStart: team.lifecycleStart ?? day, contracts: team.contracts.map(row => {
-    const source = resolveCatalogPlayer(row.playerId);
+    const source = resolveContractPlayer(row);
     if (!row.instance || !source) return row;
     const instance = startLifecycle(row.instance, day);
     const lifecycle = instance.lifecycle!;

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { CampaignCareer } from "../lib/career-state";
 import { findClub, venueLabel, type Club } from "../data/clubs";
-import { resolveCatalogPlayer } from "../lib/players/generation";
+import { resolveContractPlayer } from "../lib/players/generation";
 import { energySnapshot } from "../lib/simulation/energy";
 import { currentProfile } from "../lib/players/instances";
 import { CareerPlayerHighlights, ClubPlayerHighlights } from "./club-player-highlights";
@@ -16,7 +16,7 @@ function ClubOverview({ career, club }: { career: CampaignCareer; club: Club }) 
   const energy=energySnapshot(career);
   const results=career.simulation?.results??[];
   const wins=results.filter(result=>result.ownScore>result.opponentScore).length;
-  const owned=career.contracts.flatMap(contract=>{const player=resolveCatalogPlayer(contract.playerId);return player?[currentProfile(player,contract.instance)]:[];});
+  const owned=career.contracts.flatMap(contract=>{const player=resolveContractPlayer(contract);return player?[currentProfile(player,contract.instance)]:[];});
   const average=owned.length?Math.round(owned.reduce((sum,p)=>sum+p.overallRating,0)/owned.length):null;
   const captains=owned.filter(player=>player.captain?.selected);
   return <>

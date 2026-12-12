@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { findClub, formatBudget } from "../data/clubs";
-import { resolveCatalogPlayer } from "../lib/players/generation";
+import { careerPlayerName } from "../lib/players/generation";
 import { startNextSeason } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import { finalPlacements, seasonHistory } from "../lib/competition/season-history";
@@ -23,7 +23,6 @@ import { CalendarControls } from "./calendar-controls";
 import { CareerScreen } from "./career-screen";
 
 const clubName = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 
 function Season({ career }: { career: CampaignCareer }) {
@@ -81,9 +80,9 @@ function Season({ career }: { career: CampaignCareer }) {
         <p className="mt-3 text-sm text-muted">Majster {clubName(history.champion)} · {finalRank}. konečné miesto klubu · {history.wins} výhier a {history.losses} prehier vrátane prípravy.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div><h3 className="font-bold text-white">Najlepší hráči klubu</h3><ul className="mt-2 text-sm text-muted">
-            {history.ownLeaders.map(row => <li key={row.id}>{playerName(row.playerId)} · {row.points} bodov</li>)}</ul></div>
+            {history.ownLeaders.map(row => <li key={row.id}>{careerPlayerName(career,row.playerId)} · {row.points} bodov</li>)}</ul></div>
           <div><h3 className="font-bold text-white">Ocenenia</h3><ul className="mt-2 text-sm text-muted">
-            {history.awards.map(row => <li key={row.id}>{row.label} · {playerName(row.player.playerId)}</li>)}</ul></div>
+            {history.awards.map(row => <li key={row.id}>{row.label} · {careerPlayerName(career,row.player.playerId)}</li>)}</ul></div>
           <div><h3 className="font-bold text-white">Progres hráčov</h3><ul className="mt-2 text-sm text-muted">
             {progress.map(row => <li key={row.id}>{row.name} · OVR {row.current} ({signed(row.delta)})</li>)}</ul></div>
           <div><h3 className="font-bold text-white">Financie a fanúšikovia</h3>

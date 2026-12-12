@@ -1,4 +1,4 @@
-import { resolveCatalogPlayer, withGenerated } from "./generation";
+import { resolveCatalogPlayer, withGenerated, withOwned } from "./generation";
 import { marketCatalog } from "./market-rounds";
 import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
@@ -36,14 +36,14 @@ export function signPlayer<T extends SigningClub>(career: T, player: Player, sig
 }
 
 export function confirmMatchday(career: CampaignCareer, ids: string[], catalog: Player[]): CampaignCareer {
-  catalog = withGenerated(career,catalog);
+  catalog = withOwned(withGenerated(career,catalog),career.contracts);
   const result = validateMatchday(ids, career.contracts, catalog);
   if (!result.valid) throw new Error(result.errors.join(" "));
   return { ...career, revision: career.revision + 1, confirmedMatchday: [...ids] };
 }
 
 export function repairMatchday(career: CampaignCareer, catalog: Player[]) {
-  catalog = withGenerated(career,catalog);
+  catalog = withOwned(withGenerated(career,catalog),career.contracts);
   const ids = availableMatchday(career.contracts, catalog);
   const nomination = validateMatchday(ids, career.contracts, catalog);
   if (!nomination.valid) throw new Error(nomination.errors.join(" "));

@@ -22,7 +22,14 @@ export async function checkRolloverStorage(page, name, complete) {
   assert.ok(camp.scouting.tasks[0].report);
   const prospect = careerCatalog(camp).find(player=>player.generated&&signingAssessment(camp,player).allowed);
   assert.ok(prospect);
-  const second = playCurrent(orderPlayers(signPlayer(camp,prospect)));
+  const {academyRoster}=load("../src/lib/youth-academy.ts");
+  const {graduatePlayer,graduationQuote}=load("../src/lib/academy-graduation.ts");
+  const second = playCurrent(orderPlayers(signPlayer(camp,prospect)), {manage(game) {
+    if(game.contracts.some(row=>row.academyOrigin)) return game;
+    const candidate=academyRoster(game).find(row=>graduationQuote(game,row.profile.id,game.calendar.day)?.allowed);
+    return candidate?graduatePlayer(game,candidate.profile.id,game.calendar.day):game;
+  }});
+  assert.ok(second.contracts.some(row=>row.academyOrigin),"ready graduate in completed season");
   const outcome = await page.evaluate(async ({ name, complete, second, prospectId }) => {
     const { IndexedDBCareerRepository, CareerManager, ProductionCareerStorage, rollSeason, decodeTransfer } = globalThis.sblStorageTest;
     const repo = new IndexedDBCareerRepository(name);
@@ -94,6 +101,9 @@ export async function checkRolloverStorage(page, name, complete) {
       const youth = copyNext.academy.intakes[0].players[0];
       ok(JSON.parse(youth.instance.id)[0]===copy.careerId,"youth rebound in copied archive");
       equal(youth.instance.development,adjustment.academy.intakes[0].players[0].instance.development,"copied youth development");
+      const graduate = copyNext.contracts.find(row=>row.academyOrigin);
+      const frozen = copyNext.academy.intakes.flatMap(intake=>intake.players).find(row=>row.graduated);
+      ok(graduate.instance.id===frozen.instance.id && JSON.parse(graduate.instance.id)[0]===copy.careerId,"professional and academy archive share copied identity");
       const oldProspect = [...copyNext.contracts,...(copyNext.departed??[]).map(row=>row.contract)].find(row=>row.playerId===prospectId);
       ok(copyNext.generation.seed===adjustment.generation.seed && JSON.parse(oldProspect.instance.id)[0]===copy.careerId,"generation namespace and signed prospect survive copy");
       const checkpoint = (await manager.backups(key)).find(row=>row.revision===adjustment.revision);

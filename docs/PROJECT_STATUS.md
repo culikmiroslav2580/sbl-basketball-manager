@@ -107,3 +107,9 @@ Kancelária na `/hra/skauting` spravuje 24 fiktívnych skautov, tri platené úr
 Akadémia na `/hra/akademia` spravuje fiktívnych odchovancov vlastného klubu, individuálne plány, časované skautské reporty, náklady a prehľad pripravenosti. Výstavba využíva doterajšie klubové vylepšenie. Prevádzka sa účtuje v existujúcej finančnej knihe.
 
 [Pravidlá akadémie](YOUTH_ACADEMY.md) · [Kalibrácia](ACADEMY_BALANCE_REPORT.md)
+
+## Fáza 7.4 · Postup odchovancov
+
+Pripravený odchovanec môže z akadémie podpísať prvý profesionálny kontrakt. Zachová progres a klubovú identitu. AI používa rovnaké podmienky a akadémia sleduje podpisy, zastúpenie v A-mužstve aj priamu finančnú návratnosť.
+
+[Pravidlá postupu](ACADEMY_GRADUATION.md) · [Integračný audit](ACADEMY_INTEGRATION_REPORT.md)

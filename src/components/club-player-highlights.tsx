@@ -1,6 +1,6 @@
 import { visiblePotential } from "../lib/scouting";
 import Link from "next/link";
-import { careerCatalog } from "../lib/players/generation";
+import { careerRosterCatalog } from "../lib/players/generation";
 import { playerCatalog } from "../data/players/catalog";
 import { careerHighlights, clubHighlights, type Highlight } from "../lib/players/club-highlights";
 import { documentedPlayerAge, potentialLabel, resolvePotential } from "../lib/players/potential";
@@ -69,7 +69,7 @@ export function ClubPlayerHighlights({ clubId }: { clubId: string }) {
 }
 
 export function CareerPlayerHighlights({ career }: { career: CampaignCareer }) {
-  const selection=careerHighlights(career.contracts,careerCatalog(career));
+  const selection=careerHighlights(career.contracts,careerRosterCatalog(career));
   for (const entry of [selection.star,selection.prospect]) if(entry) entry.potential=visiblePotential(career,entry.player);
   return <Highlights catalog={false} {...selection} />;
 }

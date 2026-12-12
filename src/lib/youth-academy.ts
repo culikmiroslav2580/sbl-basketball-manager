@@ -26,7 +26,8 @@ import {
 import { recoverPlayers } from "./players/wellbeing";
 import { recoveryRates } from "./simulation/energy";
 
-type AcademyPlayer = {
+export type AcademyPlayer = {
+  graduated?: true;
   instance: PlayerInstance;
   fitness: number;
   injuryStatus: OwnedContract["injuryStatus"];
@@ -102,6 +103,7 @@ export function academyRoster(
           ? [
               {
                 ...row,
+                origin: { entryDate: gameDate(intake.day), level: intake.level },
                 profile: profileAt(state.seed, club.clubId, intake, slot),
               },
             ]
@@ -394,8 +396,10 @@ export function validAcademy(club: Club, day: number) {
         !isGameDay(stop) ||
         stop < intake.day ||
         stop > day ||
-        playerAge(profile, stop).age >= ACADEMY.exitAge !==
-          (row.left !== undefined) ||
+        (row.graduated !== undefined
+          ? row.graduated !== true || row.left === undefined || playerAge(profile, stop).age >= ACADEMY.exitAge
+            || !academyReadiness(profile, row.instance, stop)
+          : (playerAge(profile, stop).age >= ACADEMY.exitAge) !== (row.left !== undefined)) ||
         (row.left !== undefined &&
           playerAge(profile, stop - 1).age >= ACADEMY.exitAge) ||
         row.instance.development?.training?.milestones.some(

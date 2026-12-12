@@ -1,3 +1,4 @@
+import { validGraduations } from "./academy-graduation";
 import { academyCosts, validAcademy } from "./youth-academy";
 import { taskCosts, validScouting } from "./scouting";
 import { careerCatalog, validGeneratedContract, type GenerationContext } from "./players/generation";
@@ -38,7 +39,7 @@ function validClub(team: AIClub, careerId: string, season: string, day: number, 
     || !Array.isArray(team.transactions)
     || !Array.isArray(team.confirmedMatchday) || (team.development && !isClubDevelopment(team.development))
     || (team.staff !== undefined && !validStaff(team.staff, team.initialBudgetEur, day))) return false;
-  if (!validAcademy(team, day) || !validScouting(team,day) || !team.contracts.every(validContract) || !validTransferState(team, day, transferStart, validContract)) return false;
+  if (!validAcademy(team, day) || !validGraduations(team) || !validScouting(team,day) || !team.contracts.every(validContract) || !validTransferState(team, day, transferStart, validContract)) return false;
   const historical = allContracts(team);
   if (team.transactions.length !== historical.length || !historical.every(c => validInstance(c.instance, instanceId(careerId, team.clubId, c.playerId, c.generation))
     && team.transactions.filter(t => t?.type === "signing" && t.playerId === c.playerId

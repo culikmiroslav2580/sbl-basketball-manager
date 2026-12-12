@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { INJURY_LEVELS, PLAYER_ROLES } from "../data/player-wellbeing";
-import { careerCatalog, resolveCatalogPlayer } from "../lib/players/generation";
+import { careerCatalog, resolveContractPlayer } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { gameDateLabel } from "../lib/game-calendar";
 import { cannotField } from "../lib/players/roster";
@@ -27,7 +27,7 @@ export function HealthScreen({ career }: { career: CampaignCareer }) {
         {[...injured, ...returningPlayers].map(contract => {
           const injury = latestInjury(contract);
           return <li key={contract.playerId} className="py-3 text-sm">
-            {resolveCatalogPlayer(contract.playerId) ? <Link className="font-bold text-primary underline" href={`/hra/hraci/${contract.playerId}`}>{contract.fullName}</Link>
+            {resolveContractPlayer(contract) ? <Link className="font-bold text-primary underline" href={`/hra/hraci/${contract.playerId}`}>{contract.fullName}</Link>
               : <strong className="text-primary">{contract.fullName}</strong>}
             <p className="mt-1 text-xs leading-6 text-muted">{healthLabel(contract, day)}
               {injury && !unavailable(contract) ? ` · plná záťaž od ${gameDateLabel(injury[1] + INJURY_LEVELS[injury[2]].returnDays, { dateStyle: "medium" })}` : ""}</p>

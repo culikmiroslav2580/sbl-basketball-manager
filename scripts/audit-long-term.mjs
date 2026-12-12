@@ -17,7 +17,7 @@ const { rollSeason, followsSeason } = load("../src/lib/competition/season-rollov
 const { instanceOverall } = load("../src/lib/players/instances.ts");
 const { assignTraining } = load("../src/lib/players/training.ts");
 const { availableMatchday, validateMatchday, gameForeignStatus } = load("../src/lib/players/roster.ts");
-const { careerCatalog, resolveCatalogPlayer }=load("../src/lib/players/generation.ts");
+const { careerCatalog, resolveCatalogPlayer, resolveContractPlayer }=load("../src/lib/players/generation.ts");
 const { playerStatistics }=load("../src/lib/competition/statistics.ts");
 const { coachCatalog } = load("../src/data/coaching-staff.ts");
 const { hireCoach, assessCoach } = load("../src/lib/coaching-staff.ts");
@@ -56,7 +56,12 @@ function scoutCamp(game,tier) {
 }
 const { academyLevel, academyRoster, academyCosts, academyReadiness }=load("../src/lib/youth-academy.ts");
 
-function manageAcademy(career, limit) {
+const { academyReturn, graduatePlayer, graduationQuote }=load("../src/lib/academy-graduation.ts");
+function manageAcademy(career, limit, graduate=false) {
+  if(graduate) for(const row of academyRoster(career)) {
+    if(career.contracts.length>=12) break;
+    if(graduationQuote(career,row.profile.id,career.calendar.day)?.allowed) career=graduatePlayer(career,row.profile.id,career.calendar.day);
+  }
   if (limit === undefined || academyLevel(career)>=limit) return career;
   const quote=assessUpgrade(career,"academy");
   return quote.allowed && quote.cashAfter>130000 ? purchaseUpgrade(career,"academy",quote.level) : career;
@@ -99,7 +104,7 @@ function manage(career, policy, stage) {
       return -offer.totalCostEUR;
     };
     const pool = careerCatalog(career).map(player=>({player,score:priority(visiblePlayer(career,player))})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
-    let foreign = career.contracts.filter(row=>gameForeignStatus(resolveCatalogPlayer(row.playerId))!=="domestic").length;
+    let foreign = career.contracts.filter(row=>gameForeignStatus(resolveContractPlayer(row))!=="domestic").length;
     for (const {player} of pool) {
       if (career.contracts.length >= setting.slots) break;
       const isForeign = gameForeignStatus(player) !== "domestic";
@@ -171,7 +176,7 @@ function seasonRow(career, year, injured, minimum) {
       const offer=contract.market.offer;
       const wages=playerTerms(team,contract,team.payroll.startDay).flatMap(term=>wageSchedule({...term,cutoff:saleDay},team.payroll.startDay)).reduce((sum,due)=>sum+due.amount,0);
       const basis=contract.signingFeeEUR+wages+(contract.extensions??[]).reduce((sum,extension)=>sum+extension.fee,0);
-      return [offer.price,fee,basis,offer.market,Number(gameForeignStatus(resolveCatalogPlayer(contract.playerId))==="domestic")];
+      return [offer.price,fee,basis,offer.market,Number(gameForeignStatus(resolveContractPlayer(contract))==="domestic")];
     });
     const roster=team.contracts.map(row=>{
       const quote=playerValuation(team,row,day);
@@ -179,7 +184,7 @@ function seasonRow(career, year, injured, minimum) {
       return {value:quote.market,wage:quote.request,age:instanceAge(row,day),ovr:instanceOverall(instance),
         gained:Object.values(instance.development?.attributes??{}).reduce((sum,n)=>sum+Math.max(0,n),0),
         loss:(instance.lifecycle?.reviews.at(-1)?.[2]??[]).reduce((sum,n)=>sum+n,0),
-        domestic:gameForeignStatus(resolveCatalogPlayer(row.playerId))==="domestic",
+        domestic:gameForeignStatus(resolveContractPlayer(row))==="domestic",
         xp:instance.development?.training?.trainingXp??0};
     });
     const phases=[0,0,0,0];
@@ -250,8 +255,8 @@ async function run(job, out) {
         return game;
       }
       career=manage(career,policy,"recruit");
-      career=manageAcademy(career,job.academy);
-      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manageAcademy(manage(game,policy,"round"),job.academy) : game});
+      career=manageAcademy(career,job.academy,job.graduation);
+      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manageAcademy(manage(game,policy,"round"),job.academy,job.graduation) : game});
       const result=seasonRow(career,year,injured,minimum);
       if(job.academy!==undefined) {
         result.academies=teams(career).map(team=>{
@@ -263,6 +268,13 @@ async function run(job, out) {
             ready:active.filter(row=>academyReadiness(row.profile,row.instance,career.calendar.day)).length,
             meanOVRGain:mean(active.map(row=>instanceOverall(row.instance)-row.instance.baseOVR))};
         });
+      }
+      if(job.graduation) {
+        const statistics=playerStatistics(career,"all");
+        result.graduation=teams(career).map(team=>({club:team.clubId,manager:team.manager?.archetype??"user",
+          ...academyReturn(team,career.calendar.day), senior:team.contracts.filter(row=>row.academyOrigin).length,
+          minutes:statistics.filter(row=>row.clubId===team.clubId && row.playerId.startsWith("youth1:")).reduce((n,row)=>n+row.minutes,0)
+        }));
       }
       if(job.tier!==undefined) {
         const scouts=allStaffContracts(career.staff).filter(row=>findScout(row[0]));
@@ -306,8 +318,8 @@ if(isMainThread) {
   if(process.env.SBL_SCOUT_AUDIT) jobs.splice(0,jobs.length,...["development","moneyball","star"].flatMap((policy,index)=>[0,1,2].map(tier=>({
     id:policy+"-"+tier,club:leagueClubIds[index],policy,tier,count:5,seed:"sbl-scout-"+policy
   }))));
-  if(process.env.SBL_ACADEMY_AUDIT) jobs.splice(0,jobs.length,...["reserve","development","moneyball"].map((policy,index)=>({
-    id:policy,club:leagueClubIds[index],policy,academy:[1,5,3][index],count:5,seed:"sbl-academy-"+policy
+  if(process.env.SBL_ACADEMY_AUDIT || process.env.SBL_GRADUATION_AUDIT) jobs.splice(0,jobs.length,...["reserve","development","moneyball"].map((policy,index)=>({
+    id:policy,club:leagueClubIds[index],policy,graduation:!!process.env.SBL_GRADUATION_AUDIT,academy:[1,5,3][index],count:5,seed:"sbl-academy-"+policy
   })));
   await mkdir(out,{recursive:true});
   const queue=jobs.filter(job=>!process.env.SBL_LONG_ONLY || process.env.SBL_LONG_ONLY.split(",").includes(job.id));

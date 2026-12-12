@@ -1,3 +1,4 @@
+import { withOwned } from "../players/generation";
 import { clubBonuses } from "../club-bonuses";
 import type { ClubDevelopment } from "../../data/club-upgrades";
 import { effectiveMatchProfile } from "../players/wellbeing";
@@ -10,6 +11,7 @@ import type { MatchPlayer } from "./types";
 export type TeamInput = { contracts: OwnedContract[]; confirmedMatchday: string[]; tactics: TacticsPlan; teamEnergy: number; development?: ClubDevelopment };
 
 export function matchTeam(team: TeamInput, catalog: Player[], home: boolean) {
+  catalog = withOwned(catalog, team.contracts);
   const profiles = new Map(catalog.map(p => [p.id, p]));
   const contracts = new Map(team.contracts.map(c => [c.playerId, c]));
   const validation = validateTactics(team.tactics, team, catalog);

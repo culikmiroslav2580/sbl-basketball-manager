@@ -11,6 +11,11 @@ import {
   type TrainingPlan,
 } from "../data/player-development";
 import type { CampaignCareer } from "../lib/career-state";
+import {
+  academyReturn,
+  graduatePlayer,
+  graduationQuote,
+} from "../lib/academy-graduation";
 import { mutateCareer } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
 import { instanceOverall } from "../lib/players/instances";
@@ -39,8 +44,10 @@ const field =
 export function AcademyScreen({ career }: { career: CampaignCareer }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [selected, select] = useState("");
   const level = academyLevel(career);
   const day = career.calendar.day;
+  const balance = academyReturn(career, day);
   const roster = academyRoster(career);
   const alumni = academyRoster(career, true).filter(
     (row) => row.left !== undefined,
@@ -100,6 +107,35 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
           </div>
         </dl>
       </header>
+      <section className="game-panel mt-5 p-4 sm:p-6">
+        <h2 className="text-xl font-extrabold text-white">Výsledky akadémie</h2>
+        <dl className="mt-3 grid gap-3 text-sm text-muted sm:grid-cols-3">
+          <div>
+            <dt>Podpísaní / prijatí</dt>
+            <dd className="font-bold text-white">
+              {balance.graduates} / {roster.length + alumni.length}
+            </dd>
+          </div>
+          <div>
+            <dt>Odchovanci v A-mužstve</dt>
+            <dd className="font-bold text-white">
+              {career.contracts.filter((row) => row.academyOrigin).length}
+            </dd>
+          </div>
+          <div>
+            <dt>Čistá návratnosť</dt>
+            <dd className="font-bold text-white">
+              {formatBudget(balance.net)}
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-sm text-muted">
+          Z {balance.sales} predajov po poplatkoch{" "}
+          {formatBudget(balance.proceeds)}. Bilancia zahŕňa výstavbu, prevádzku,
+          reporty k odchovancom a náklady na ich profesionálne zmluvy vrátane
+          vzniknutých miezd.
+        </p>
+      </section>
       <ClubUpgrades career={career} only="academy" />
       <section className="game-panel mt-5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -129,6 +165,7 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
               plan: "balanced",
               intensity: "medium",
             };
+            const quote = graduationQuote(career, profile.id, day);
             const ready = academyReadiness(profile, instance, day);
             const [, low, high] = visiblePotential(career, profile);
             const report = latest(career, profile.id);
@@ -252,6 +289,56 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
                     </button>
                   )
                 )}
+                {ready &&
+                  quote &&
+                  (selected === profile.id ? (
+                    <div className="mt-3 border-t border-line pt-3">
+                      <p>
+                        {quote.terms.contractMonths} mesiacov ·{" "}
+                        {formatBudget(quote.terms.monthlyWageEUR)} mesačne ·
+                        podpisový bonus{" "}
+                        {formatBudget(quote.terms.signingFeeEUR)}
+                      </p>
+                      <p>
+                        Potrebné disponibilné prostriedky{" "}
+                        {formatBudget(quote.cost)}. Podpis uvoľní miesto v
+                        akadémii.
+                      </p>
+                      {quote.reasons.map((reason) => (
+                        <p key={reason} className="text-accent-light">
+                          {reason}
+                        </p>
+                      ))}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                          className="button-primary"
+                          disabled={pending || !quote.allowed}
+                          onClick={() =>
+                            save((c) =>
+                              graduatePlayer(c, profile.id, c.calendar.day),
+                            )
+                          }
+                        >
+                          Potvrdiť podpis
+                        </button>
+                        <button
+                          className="button-secondary"
+                          disabled={pending}
+                          onClick={() => select("")}
+                        >
+                          Zavrieť ponuku
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      className="button-primary mt-3"
+                      disabled={pending}
+                      onClick={() => select(profile.id)}
+                    >
+                      Profesionálny kontrakt
+                    </button>
+                  ))}
               </article>
             );
           })}
@@ -261,10 +348,20 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
         <section className="game-panel mt-5 p-4 sm:p-6">
           <h2 className="text-xl font-extrabold text-white">Ukončený pobyt</h2>
           <ul className="mt-3 space-y-2 text-sm text-muted">
-            {alumni.map(({ profile, instance, left }) => (
+            {alumni.map(({ profile, instance, left, graduated }) => (
               <li key={profile.id}>
-                {profile.fullName} · OVR {instanceOverall(instance)} ·{" "}
-                {gameDateLabel(left!)}
+                {graduated ? (
+                  <Link
+                    className="font-bold text-primary"
+                    href={`/hra/hraci/${profile.id}`}
+                  >
+                    {profile.fullName}
+                  </Link>
+                ) : (
+                  profile.fullName
+                )}{" "}
+                · {graduated ? "Postup do A-mužstva" : "Odchod bez zmluvy"} ·
+                OVR {instanceOverall(instance)} · {gameDateLabel(left!)}
               </li>
             ))}
           </ul>

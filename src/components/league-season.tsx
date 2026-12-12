@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { clubs, findClub, formatBudget } from "../data/clubs";
-import { resolveCatalogPlayer } from "../lib/players/generation";
+import { careerPlayerName } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
@@ -14,7 +14,6 @@ import { playoffLabels, postseasonView } from "../lib/competition/postseason";
 import { leagueIncome } from "../lib/competition/league-validation";
 
 const name = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const number = (n: number) => n.toLocaleString("sk-SK", { maximumFractionDigits: 1 });
 
 export function LeagueEntry({ career }: { career: CampaignCareer }) {
@@ -59,7 +58,7 @@ export function LeagueOverview({ career }: { career: CampaignCareer }) {
     })}</ul>}
     <ul className="mt-4 grid gap-2 sm:grid-cols-3">{(["points","rebounds","assists"] as const).map(metric => {
       const leader = leaderboard(players,metric,played)[0];
-      return <li key={metric} className="border border-line p-3 text-xs text-muted">{leaderMetrics[metric]}<strong className="mt-2 block text-primary">{leader ? `${playerName(leader.playerId)} · ${name(leader.clubId)} · ${number(leaderValue(leader, metric))}` : "Čaká na kvalifikovanú vzorku"}</strong></li>;
+      return <li key={metric} className="border border-line p-3 text-xs text-muted">{leaderMetrics[metric]}<strong className="mt-2 block text-primary">{leader ? `${careerPlayerName(career,leader.playerId)} · ${name(leader.clubId)} · ${number(leaderValue(leader, metric))}` : "Čaká na kvalifikovanú vzorku"}</strong></li>;
     })}</ul>
     <div className="mt-4 flex flex-wrap gap-2"><Link className="button-secondary" href="/hra/tabulka">Tabuľka a ligové štatistiky</Link>{!round && <Link className="button-primary" href="/hra/playoff">Vyraďovacia časť</Link>}</div>
   </section>;
@@ -117,7 +116,7 @@ export function LeagueCenter({ career }: { career: CampaignCareer }) {
         {Object.entries(leaderMetrics).map(([key,title]) => <option key={key} value={key}>{title}</option>)}</select>
       <p className="mt-3 text-xs text-muted">Ligoví lídri potrebujú aspoň tri zápasy a účasť v polovici zápasov svojho klubu. Pri streľbe aj aspoň 20 pokusov. Staršie AI zápisy z prípravy nemajú údaje o streľbe.</p>
       <ol className="mt-3 divide-y divide-line">{ranked.slice(0,40).map(row => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
-        <span className="text-primary">{playerName(row.playerId)} · {name(row.clubId)}</span><strong className="text-primary">{metric === "fg" && row.fg === null ? "—" : number(leaderValue(row,metric))}{metric === "fg" && row.fg !== null ? " %" : ""} · {row.games} záp.</strong></li>)}</ol>
+        <span className="text-primary">{careerPlayerName(career,row.playerId)} · {name(row.clubId)}</span><strong className="text-primary">{metric === "fg" && row.fg === null ? "—" : number(leaderValue(row,metric))}{metric === "fg" && row.fg !== null ? " %" : ""} · {row.games} záp.</strong></li>)}</ol>
     </section>}
     {tab === "Tímové štatistiky" && <section className="game-panel mt-5 divide-y divide-line p-4 sm:p-6">
       {standings.filter(row => !club || row.clubId === club).map(row => {

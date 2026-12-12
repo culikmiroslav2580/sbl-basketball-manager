@@ -1,5 +1,5 @@
 import { visiblePlayer } from "./scouting";
-import { careerCatalog, resolveCatalogPlayer } from "./players/generation";
+import { careerCatalog, resolveCatalogPlayer, resolveContractPlayer } from "./players/generation";
 import { AGING } from "../data/player-aging";
 import { playerAge } from "./players/lifecycle-age";
 import { canSignAgain } from "./players/contract-history";
@@ -108,7 +108,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
   if (team.contracts.length < ROSTER_SIZE) {
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
-    let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveCatalogPlayer(c.playerId)!), 0);
+    let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveContractPlayer(c)!), 0);
     const rank = (count: number) => available.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
     const supply = club.generation ? [...available].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
@@ -142,10 +142,10 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
   if (ids.length < MATCHDAY_RULES.minimumPlayers) return { ...team, confirmedMatchday: [], tactics: emptyTactics() };
   const idSet = new Set(ids);
   const eligible = team.contracts.filter(c => idSet.has(c.playerId));
-  const catalog = eligible.map(c => currentProfile(resolveCatalogPlayer(c.playerId)!, c.instance));
+  const catalog = eligible.map(c => currentProfile(resolveContractPlayer(c)!, c.instance));
   const energy = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness]));
   const readiness = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness
-    + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));
+    + (c.academyOrigin && team.manager.archetype === "youth" ? 6 : 0) + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));
   const plan = emptyTactics();
   plan.starters = recommendStarters(ids, catalog, readiness);
   const type = team.manager.archetype;

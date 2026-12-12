@@ -1,6 +1,7 @@
+import { validGraduations } from "./academy-graduation";
 import { academyCosts, validAcademy, type Academy } from "./youth-academy";
 import { taskCosts, validScouting, type Scouting } from "./scouting";
-import { resolveCatalogPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
+import { resolveContractPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { financialLedgers } from "./financial-ledger";
 import { validSeasonOpening } from "./competition/season-identity";
@@ -99,7 +100,7 @@ export function createCampaign(clubId: string, careerId?: string, startedAt?: st
 export function initializeWorld(career: CampaignCareer): CampaignCareer {
   if (career.world) return career;
   const contracts = career.contracts.map(contract => {
-    const source = resolveCatalogPlayer(contract.playerId);
+    const source = resolveContractPlayer(contract);
     return source && !contract.instance
       ? { ...contract, instance: createInstance(career.careerId, career.clubId, source) } : contract;
   });
@@ -112,7 +113,7 @@ function string(value: unknown): value is string { return typeof value === "stri
 export function validContract(value: unknown): value is OwnedContract {
   if (!isObject(value)) return false;
   return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
-    && !(value.playerId as string).startsWith("youth1:")
+    && ((value.playerId as string).startsWith("youth1:") === (value.academyOrigin !== undefined))
     && (value.seasonOVR === undefined || (typeof value.seasonOVR === "number" && Number.isInteger(value.seasonOVR) && value.seasonOVR >= 1 && value.seasonOVR <= 99))
     && (value.weeklyWageEUR === undefined || money(value.weeklyWageEUR))
     && money(value.signingFeeEUR) && money(value.monthlyWageEUR)
@@ -187,7 +188,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     if (staff !== undefined && !validStaff(staff, data.initialBudgetEur, day)) return null;
     const staffTotals = staffFinances(staff, data.initialBudgetEur);
     const accounting = data as unknown as CampaignCareer;
-    if (!validAcademy(accounting, day) || !validScouting(accounting,day) || !validPayroll(accounting, day)) return null;
+    if (!validAcademy(accounting, day) || !validGraduations(accounting) || !validScouting(accounting,day) || !validPayroll(accounting, day)) return null;
     const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
     if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules, accounting))) return null;
     const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;

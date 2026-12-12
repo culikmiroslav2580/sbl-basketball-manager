@@ -76,6 +76,7 @@ export type Player = RawPlayer & {
   injuryStatus: "unknown" | "healthy" | "injured";
 };
 export type OwnedContract = {
+  academyOrigin?: { entryDate: string; level: number };
   instance?: PlayerInstance;
   generation?: number;
   seasonOVR?: number;

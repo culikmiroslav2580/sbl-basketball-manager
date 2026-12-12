@@ -1,3 +1,4 @@
+import { checkGraduationUI } from "./academy-graduation-browser.mjs";
 import assert from "node:assert/strict";
 import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -414,6 +415,7 @@ try {
   await checkTransferStorage(page, id + "-transfers", fixtures[0].expected);
   if (process.env.SBL_PREVIEW_URL) {
     await checkRolloverUI(browser, process.env.SBL_PREVIEW_URL, complete);
+    await checkGraduationUI(browser, process.env.SBL_PREVIEW_URL);
     await checkSeasonArchiveUI(browser, process.env.SBL_PREVIEW_URL, complete, fixtures[0].expected);
     await checkTransferUI(browser, process.env.SBL_PREVIEW_URL);
     await checkCommercialUI(browser, process.env.SBL_PREVIEW_URL, fixtures[0].expected);

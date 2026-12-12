@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { findClub } from "../data/clubs";
-import { resolveCatalogPlayer } from "../lib/players/generation";
+import { careerPlayerName } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { totalRounds } from "../lib/competition/league-rules";
@@ -16,7 +16,6 @@ import { CareerScreen } from "./career-screen";
 import { ClubLogo } from "./club-logo";
 
 const clubName = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const groups = ["play-in","quarterfinal","semifinal","final"] as const;
 const bracketNames: Record<string,string> = {
   upper:"7. proti 8. · o siedme nasadenie", lower:"9. proti 10. · o postup", last:"O ôsme nasadenie",
@@ -60,9 +59,9 @@ function Postseason({career}:{career: CampaignCareer}) {
       <Link href="/hra/sezona" className="button-primary mt-4">Súhrn sezóny a pokračovanie</Link>
       <p className="mt-3 text-sm text-primary">{history.rank}. miesto po základnej časti · {history.reached ? playoffLabels[history.reached] : "Koniec po základnej časti"} · {history.wins} výhier a {history.losses} prehier vrátane prípravy</p>
       <h3 className="mt-5 font-bold text-white">Najproduktívnejší hráči klubu</h3>
-      <ul className="mt-2 space-y-2 text-sm text-muted">{history.ownLeaders.map(row => <li key={row.id}>{playerName(row.playerId)} · {row.points} bodov · {row.games} zápasov</li>)}</ul>
+      <ul className="mt-2 space-y-2 text-sm text-muted">{history.ownLeaders.map(row => <li key={row.id}>{careerPlayerName(career,row.playerId)} · {row.points} bodov · {row.games} zápasov</li>)}</ul>
       <h3 className="mt-5 font-bold text-white">Herné ocenenia sezóny</h3>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{history.awards.map(award => <li key={award.id} className="border border-line bg-surface p-3 text-sm text-primary"><strong>{award.label}</strong><p className="mt-1 text-muted">{playerName(award.player.playerId)} · {clubName(award.player.clubId)} · {decimal(award.value)}</p></li>)}</ul>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{history.awards.map(award => <li key={award.id} className="border border-line bg-surface p-3 text-sm text-primary"><strong>{award.label}</strong><p className="mt-1 text-muted">{careerPlayerName(career,award.player.playerId)} · {clubName(award.player.clubId)} · {decimal(award.value)}</p></li>)}</ul>
       <p className="mt-3 text-xs leading-6 text-muted">MVP vyžaduje tri zápasy a účasť aspoň v polovici zápasov klubu v danej časti. Index je súčet bodov, doskokov, asistencií, ziskov a blokov mínus straty a nepremenené strely z hry, delený zápasmi.</p>
     </section>}
     {view && groups.map(stage => <section key={stage} className="mt-6" aria-label={playoffLabels[stage]}>

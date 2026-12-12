@@ -172,3 +172,32 @@ export function validGeneratedContract(context: GenerationContext, contract: imp
     && contract.instance.baseOVR===profile.overallRating
     && ATTRIBUTE_KEYS.every((key,index)=>contract.instance!.base[index]===profile.attributes[key].value);
 }
+
+export function resolveContractPlayer(contract: Pick<import("./types").OwnedContract, "playerId" | "academyOrigin">) {
+  const match = /^youth1:([a-f0-9]{24}):([a-z0-9-]+):(\d{4}):(\d{1,2})$/.exec(contract.playerId);
+  if (!match) return resolveCatalogPlayer(contract.playerId);
+  if (!contract.academyOrigin) return undefined;
+  const [, seed, club, year, slot] = match;
+  const { entryDate, level } = contract.academyOrigin;
+  return youthProfile(seed, club, Number(year), entryDate, Number(slot), level);
+}
+
+export function withOwned(catalog: Player[], contracts: readonly import("./types").OwnedContract[]) {
+  const youth = contracts.filter(row => row.academyOrigin && !catalog.some(player => player.id === row.playerId))
+    .flatMap(row => resolveContractPlayer(row) ?? []);
+  return youth.length ? [...catalog, ...youth] : catalog;
+}
+
+export function careerRosterCatalog(team: GenerationContext & { contracts: import("./types").OwnedContract[]; departed?: import("./contract-history").Departure[] }) {
+  return withOwned(careerCatalog(team), [...team.contracts, ...(team.departed ?? []).map(row=>row.contract)]);
+}
+
+export function careerPlayerName(career: Pick<import("../career-state").CampaignCareer, "contracts" | "world" | "departed">, id: string) {
+  if (id.startsWith("youth1:")) {
+    for (const team of [career, ...(career.world?.clubs ?? [])]) {
+      const row = team.contracts.find(row=>row.playerId===id) ?? team.departed?.find(row=>row.contract.playerId===id)?.contract;
+      if (row) return row.fullName;
+    }
+  }
+  return resolveCatalogPlayer(id)?.fullName ?? id;
+}

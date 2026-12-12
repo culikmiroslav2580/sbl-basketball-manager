@@ -1,3 +1,4 @@
+import { withOwned } from "./generation";
 import { unavailable } from "./wellbeing-state";
 import type { ForeignStatus, OwnedContract, Player } from "./types";
 
@@ -19,6 +20,7 @@ export function validateForeignSlots(statuses: ForeignStatus[]) {
 }
 
 export function availableMatchday(contracts: OwnedContract[], catalog: Player[], includeInjured = false) {
+  catalog = withOwned(catalog, contracts);
   const profiles = new Map(catalog.map(player => [player.id, player]));
   let slots = MATCHDAY_RULES.maximumForeignPlayers;
   const ids: string[] = [];
@@ -39,6 +41,7 @@ export function cannotField(contracts: OwnedContract[], catalog: Player[], inclu
 }
 
 export function validateMatchday(ids: string[], contracts: OwnedContract[], catalog: Player[]) {
+  catalog = withOwned(catalog, contracts);
   const players = ids.map((id) => catalog.find((p) => p.id === id));
   const slots = validateForeignSlots(players.map((p) => gameForeignStatus(p)));
   const errors: string[] = [];

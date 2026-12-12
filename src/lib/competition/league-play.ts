@@ -1,4 +1,4 @@
-import { careerCatalog, resolveCatalogPlayer } from "../players/generation";
+import { careerRosterCatalog, careerPlayerName } from "../players/generation";
 import { instanceOnDay } from "../players/contract-history";
 import { prepareAI, type OpponentScout } from "../ai-manager";
 import type { CampaignCareer } from "../career-state";
@@ -71,10 +71,10 @@ function playBatch(career: CampaignCareer, fixtures: Fixture[], catalog: Player[
   for (const fixture of fixtures) {
     const home = teams.get(fixture.homeId), away = teams.get(fixture.awayId);
     const homeTeam = home ?? user!, awayTeam = away ?? user!;
-    const preparedHome = home && prepareAI(home, fixture.day, { ...scout(awayTeam, away ? careerCatalog(away) : catalog), trailing: trailing?.(fixture) === home.clubId });
-    const preparedAway = away && prepareAI(away, fixture.day, { ...scout(homeTeam, home ? careerCatalog(home) : catalog), trailing: trailing?.(fixture) === away.clubId });
-    const host = (home ? !!preparedHome?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedHome ?? homeTeam, home ? careerCatalog(home) : catalog, true) : null;
-    const guest = (away ? !!preparedAway?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedAway ?? awayTeam, away ? careerCatalog(away) : catalog, false) : null;
+    const preparedHome = home && prepareAI(home, fixture.day, { ...scout(awayTeam, away ? careerRosterCatalog(away) : catalog), trailing: trailing?.(fixture) === home.clubId });
+    const preparedAway = away && prepareAI(away, fixture.day, { ...scout(homeTeam, home ? careerRosterCatalog(home) : catalog), trailing: trailing?.(fixture) === away.clubId });
+    const host = (home ? !!preparedHome?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedHome ?? homeTeam, home ? careerRosterCatalog(home) : catalog, true) : null;
+    const guest = (away ? !!preparedAway?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedAway ?? awayTeam, away ? careerRosterCatalog(away) : catalog, false) : null;
     const isUser = fixture === userFixture, userHome = fixture.homeId === career.clubId;
     // Keep own/opponent perspective for the existing match center and playback controls.
     const flip = isUser && !userHome;
@@ -138,7 +138,7 @@ export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game
       twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter] = item;
     const instanceId = instanceOnDay(career, clubId, playerId, fixture.day);
     return { playerId, instanceId,
-      fullName: historicalNames?.[instanceId] ?? resolveCatalogPlayer(playerId)?.fullName ?? playerId,
+      fullName: historicalNames?.[instanceId] ?? careerPlayerName(career,playerId),
       plannedMinutes, minutes: plannedMinutes * game.duration / 40,
       points, assists, rebounds, steals, blocks, turnovers, twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter };
   });

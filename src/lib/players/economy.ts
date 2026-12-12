@@ -54,7 +54,7 @@ export function signingAssessment(career: Parameters<typeof financialSummary>[0]
   const committedAfterEUR = current.committedWagesEUR + wagesEUR;
   const payrollAfterEUR = current.monthlyPayrollEUR + monthlyWageEUR;
   const reasons: string[] = [];
-  if (player.id.startsWith("youth1:")) reasons.push("Odchovanci zatiaľ nemajú prístup na hráčsky trh.");
+  if (player.id.startsWith("youth1:")) reasons.push("Odchovanci podpisujú prvú zmluvu cez vlastnú akadémiu.");
   if (player.id.startsWith("gen1-") && !generatedInCareer(career,player.id)) reasons.push("Talent nepatrí do hráčskeho trhu tejto kariéry.");
   if (career.contracts.some((c) => c.playerId === player.id)) reasons.push("Hráč už je na tvojej súpiske.");
   if (hasRetired(career, player.id)) reasons.push("Hráč v tomto klube ukončil hernú kariéru.");
