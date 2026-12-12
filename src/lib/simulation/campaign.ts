@@ -1,7 +1,7 @@
+import { careerCatalog, withGenerated } from "../players/generation";
 import { settleCommercialFixtures } from "../commercial";
 import { processMarketRound, recalculateMarketCatalog } from "../players/market-rounds";
 import { settleNewMatch } from "../club-economy";
-import { playerCatalog } from "../../data/players/catalog";
 import { prepareAI } from "../ai-manager";
 import { playBackgroundGames, settleAI } from "../game-world";
 import { preseasonCompetition } from "../competition/preseason";
@@ -22,6 +22,7 @@ import { resolveFixture } from "./fixture-result";
 import { MATCH_ENGINE_VERSION } from "./engine";
 
 export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
+  catalog = withGenerated(career,catalog);
   const energy = energySnapshot(career);
   const next = nextScheduledMatch(career);
   const errors: string[] = [];
@@ -39,6 +40,7 @@ export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
 }
 /** Called only inside mutateCareer's existing write lock and revision guard. */
 export function playNextMatch(career: CampaignCareer, expectedFixtureId: string, catalog: Player[]): CampaignCareer {
+  catalog = withGenerated(career,catalog);
   if (career.postseason) return settleCommercialFixtures(career, playPostseasonDay(career, expectedFixtureId, catalog));
   if (career.league) return settleCommercialFixtures(career, playLeagueRound(career, expectedFixtureId, catalog));
   const ready = matchReadiness(career, catalog);
@@ -49,7 +51,7 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   const host = ready.injuryDefault ? null : matchTeam({ ...career, tactics: career.tactics!, teamEnergy: ready.energy.team }, catalog, fixture.home);
   const rival = career.world?.clubs.find(club => club.clubId === fixture.opponentClubId);
   const opponent = rival && prepareAI(rival, day);
-  const guest = opponent ? opponent.confirmedMatchday.length ? matchTeam(opponent, playerCatalog, !fixture.home) : null : undefined;
+  const guest = opponent ? opponent.confirmedMatchday.length ? matchTeam(opponent, careerCatalog(opponent), !fixture.home) : null : undefined;
   const { administrative, events, opponentPlayers, opponentSettings, ...simulated } = resolveFixture(host, guest,
     `${career.careerId}:${fixture.fixtureId}:${MATCH_ENGINE_VERSION}`);
   const teamEnergyAfter = administrative ? ready.energy.team : host!.teamAfter(simulated.duration);
@@ -74,7 +76,7 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   }
   return settleCommercialFixtures(career, {
     ...career, ...(world ? { world } : {}), calendar: { ...career.calendar, day, teamEnergy: teamEnergyAfter }, ...settleNewMatch({ ...career, world }, result), revision: career.revision + 1,
-    playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog), now),
+    playerMarket: processMarketRound(career.playerMarket, result.fixtureId, recalculateMarketCatalog(catalog.filter(player=>!player.generated)), now),
     contracts: afterMatch({ ...career, contracts }, result.players, day, fixture.fixtureId, result.ownScore > result.opponentScore, !!administrative),
     ...(career.condition ? { condition: { version: 1 as const, teamEnergy: teamEnergyAfter, updatedAt: now, kind: "match" as const } } : {}),
     simulation: { version: 1, energyUpdatedAt: now, nextMatchAt: result.availableAt, teamEnergy: teamEnergyAfter, results: [...(career.simulation?.results ?? []), result] },

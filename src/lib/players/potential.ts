@@ -1,3 +1,4 @@
+import { GENERATION } from "./generation";
 import { ageOn } from "./ratings";
 import type { Player } from "./types";
 import type { PlayerInstance } from "./instances";
@@ -30,6 +31,10 @@ export function estimatePotential(player: Player | undefined, base: number): Pot
   const ceiling = Math.max(base, POTENTIAL.projectionLimit);
   const range = (lower: number, upper: number, modeled: 0 | 1): Potential =>
     [1, Math.min(ceiling, base + lower), Math.min(ceiling, base + upper), modeled];
+  if (player?.generated) {
+    const [,minimum] = GENERATION.potential[player.generated.potentialBand];
+    return range(minimum, player.generated.ceiling - base, 1);
+  }
   const age = documentedPlayerAge(player);
   const games = player?.statsSeason?.gamesPlayed ?? 0;
   const currentMinutes = player?.statsSeason?.minutes ?? 0;

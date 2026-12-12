@@ -2,7 +2,7 @@ import { AGING } from "../../data/player-aging";
 import { instanceAge } from "./lifecycle";
 import { WELLBEING } from "../../data/player-wellbeing";
 import { playerWellbeing, returning, unavailable } from "./wellbeing-state";
-import { playerCatalog } from "../../data/players/catalog";
+import { resolveCatalogPlayer } from "./generation";
 import { DEFAULT_TRAINING, DEVELOPMENT_CONFIG, type TrainingPlan } from "../../data/player-development";
 import type { AIClub } from "../ai-manager";
 import { GAME_START_DAY as gameStart } from "../game-calendar";
@@ -11,11 +11,10 @@ import { isDocumentedYoung } from "./potential";
 import type { TrainingAssignment } from "./training-state";
 import type { OwnedContract } from "./types";
 
-const profiles = new Map(playerCatalog.map(player => [player.id, player]));
 const ai = DEVELOPMENT_CONFIG.ai;
 
 export function isDocumentedYouth(playerId: string) {
-  return isDocumentedYoung(profiles.get(playerId));
+  return isDocumentedYoung(resolveCatalogPlayer(playerId));
 }
 
 export function aiTrainingPlan(club: AIClub, day = gameStart) {

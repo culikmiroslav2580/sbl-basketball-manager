@@ -20,3 +20,5 @@ Prenosný `.sblsave` používa formát v2 s aktívnym stavom a nemennými archí
 [Letná prestávka](OFFSEASON_SYSTEM.md) · [Schéma archívu](SEASON_ARCHIVE_SCHEMA.md) · [Overenie](MULTI_SEASON_TEST_REPORT.md)
 
 Pri prechode sa vykoná ročné hodnotenie hráčskych inštancií. Staršia kariéra pri prvom spustení pravidiel zaznamená východiskové OVR. [Aktivácia životného cyklu](PLAYER_CAREER_LIFECYCLE.md).
+
+Vo fáze 7.1 rollover v rovnakej transakcii rozšíri kariérny katalóg o nový ročník fiktívnych talentov. Katalógový rozsah je súčasťou exportu, kópie aj archívu. [Generovanie hráčov](PLAYER_GENERATION_SYSTEM.md).

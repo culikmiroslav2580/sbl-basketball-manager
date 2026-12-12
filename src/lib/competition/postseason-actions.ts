@@ -1,4 +1,4 @@
-import { playerCatalog } from "../../data/players/catalog";
+import { careerCatalog } from "../players/generation";
 import type { CampaignCareer } from "../career-state";
 import { advanceGameTime } from "../daily-events";
 import { playPostseasonDay } from "./league-play";
@@ -17,6 +17,6 @@ export function finishPostseason(career: CampaignCareer) {
     if (!eliminated(view,state.clubId))
       throw new Error("Zostávajúce zápasy môžeš dosimulovať až po vyradení.");
     if (state.calendar.day < fixtures[0].day) state = advanceGameTime(state,"event");
-    state = playPostseasonDay(state,postseasonDayId(fixtures[0]),playerCatalog);
+    state = playPostseasonDay(state,postseasonDayId(fixtures[0]),careerCatalog(state));
   }
 }

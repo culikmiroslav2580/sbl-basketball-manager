@@ -1,0 +1,151 @@
+import { playerCatalog } from "../../data/players/catalog";
+import { quotePlayer } from "./pricing";
+import { positionOverall, RATING_MODEL_VERSION, stableHash } from "./ratings";
+import { ATTRIBUTE_KEYS, POSITIONS, STAT_KEYS, type AttributeKey, type GameAttribute, type Player, type Position, type RawStats } from "./types";
+
+export const GENERATION = {
+  version: 1, count: 6, domesticShare: .67, secondaryChance: .42,
+  ages: [17,18,18,18,19,19,19,19,20,20,20,21,22,23],
+  quality: [[.83,50,65],[.98,66,72],[1,73,76]],
+  potential: [[.65,3,9],[.90,8,14],[1,12,18]],
+  nations: ["CZE","POL","SRB","CRO","HUN","USA","LAT"],
+} as const;
+export type GenerationState = { version: 1; seed: string; firstYear: number };
+export type GenerationContext = { generation?: GenerationState; season?: string };
+export const ARCHETYPES = {
+  Playmaker: { passing:14, ballHandling:9, basketballIQ:5, rebounding:-10, blocking:-10 },
+  Sharpshooter: { threePointShooting:14, freeThrows:10, twoPointShooting:3, interiorDefense:-9, rebounding:-7 },
+  Slasher: { twoPointShooting:11, speed:10, ballHandling:5, threePointShooting:-9, blocking:-6 },
+  "Two-Way Player": { perimeterDefense:9, interiorDefense:5, twoPointShooting:5, passing:-7, freeThrows:-5 },
+  "Defensive Anchor": { interiorDefense:13, blocking:12, basketballIQ:5, ballHandling:-9, threePointShooting:-10 },
+  Rebounder: { rebounding:14, stamina:7, interiorDefense:6, passing:-8, freeThrows:-7 },
+  "Stretch Big": { threePointShooting:13, twoPointShooting:6, freeThrows:6, blocking:-8, speed:-7 },
+  "All-Rounder": { teamwork:6, basketballIQ:5, stamina:4, blocking:-4, freeThrows:-3 },
+} satisfies Record<string, Partial<Record<AttributeKey, number>>>;
+type Archetype = keyof typeof ARCHETYPES;
+export type GeneratedIdentity = { version: 1; entryYear: number; archetype: Archetype; potentialBand: 0 | 1 | 2; ceiling: number };
+const options: Record<Position, Archetype[]> = {
+  PG:["Playmaker","Sharpshooter","Slasher","All-Rounder"], SG:["Sharpshooter","Slasher","Two-Way Player","Playmaker"],
+  SF:["Slasher","Two-Way Player","Sharpshooter","All-Rounder"], PF:["Stretch Big","Rebounder","Defensive Anchor","Two-Way Player"],
+  C:["Defensive Anchor","Rebounder","Stretch Big","All-Rounder"],
+};
+const firstNames = ["Alven","Branik","Cavor","Darven","Elvar","Ferin","Goranek","Harven","Ivarn","Joren","Kaven","Lorin","Miranek","Noren","Orven","Pavren","Radanek","Sorenik","Tavren","Varen"];
+const lastNames = ["Aldarek","Belvor","Cendral","Dravik","Eldanor","Falven","Galorin","Havrek","Iskar","Jandor","Kelmor","Ladren","Marevik","Neroval","Ostrek","Predan","Ravik","Saldor","Tervan","Veldrak"];
+const original = new Map(playerCatalog.map(player => [player.id, player]));
+const nullStats = Object.fromEntries(STAT_KEYS.map(key => [key,null])) as RawStats;
+const idPattern = /^gen1-([0-9a-f]{24})-(\d{4})-(\d{1,2})$/;
+const profileCache = new Map<string, Player>();
+const catalogCache = new Map<string, Player[]>();
+const token = (source: string) => [0,1,2].map(n => stableHash(`generation:${n}:${source}`).toString(16).padStart(8,"0")).join("");
+const positionBias = (key: AttributeKey, position: Position) => {
+  const guard = position === "PG" || position === "SG";
+  const big = position === "PF" || position === "C";
+  if (["rebounding","blocking","interiorDefense"].includes(key)) return big ? 7 : guard ? -7 : 0;
+  if (["speed","ballHandling","passing"].includes(key)) return guard ? 7 : big ? -7 : 0;
+  return 0;
+};
+const clamp = (value: number) => Math.min(99,Math.max(1,value));
+
+export function newGeneration(careerId: string, firstYear: number): GenerationState {
+  return {version:GENERATION.version, seed:token(careerId), firstYear};
+}
+
+export function generatedProfile(id: string): Player | undefined {
+  const saved = profileCache.get(id);
+  if (saved) return saved;
+  const match = idPattern.exec(id);
+  if (!match) return undefined;
+  const [,seed,yearText,slotText] = match;
+  const year=Number(yearText), slot=Number(slotText);
+  if (year<2027 || year>9998 || slot>=12 || String(slot)!==slotText) return undefined;
+  let state = stableHash(id);
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let n = Math.imul(state ^ state >>> 15, state | 1);
+    n ^= n + Math.imul(n ^ n >>> 7, n | 61);
+    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+  };
+  const integer = (a: number,b: number) => a+Math.floor(random()*(b-a+1));
+  const pick = <T>(list: readonly T[]) => list[integer(0,list.length-1)];
+  const positionIndex = (stableHash(seed)%5 + year + slot)%5;
+  const position = POSITIONS[positionIndex];
+  const positions = random()<GENERATION.secondaryChance
+    ? [position, POSITIONS[positionIndex===0?1:positionIndex===4?3:positionIndex+(random()<.5?-1:1)]] : [position];
+  const archetype = pick(options[position]);
+  const strengths: Partial<Record<AttributeKey, number>> = ARCHETYPES[archetype];
+  const sampleQuality = random();
+  const [,minimum,maximum] = GENERATION.quality.find(([limit])=>sampleQuality<limit)!;
+  const target = integer(minimum,maximum);
+  const attributes = Object.fromEntries(ATTRIBUTE_KEYS.map((key): [AttributeKey,GameAttribute]=>[key,{value:target+integer(-5,5)+positionBias(key,position)+(strengths[key]??0),
+    basis:"estimate", evidence:[], explanation:"Modelový atribút fiktívneho hráča."}])) as Record<AttributeKey,GameAttribute>;
+  const derived = () => Math.max(...positions.map(pos=>positionOverall(attributes,pos)));
+  const shift = target-derived();
+  for (const key of ATTRIBUTE_KEYS) attributes[key].value=clamp(attributes[key].value+shift);
+  const overallRating = derived();
+  const potentialRoll = random();
+  const band = GENERATION.potential.findIndex(([limit])=>potentialRoll<limit) as 0|1|2;
+  const [,lower,upper] = GENERATION.potential[band];
+  const potential = Math.min(96,overallRating+integer(lower,upper));
+  attributes.potential.value=potential;
+  const age=pick(GENERATION.ages), month=integer(1,9), day=integer(1,23);
+  const birthDate=`${year-age}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  const nationality = random()<GENERATION.domesticShare ? "SVK" : pick(GENERATION.nations);
+  const season=`${year}/${String(year+1).slice(-2)}`;
+  const profile: Player={ id, fullName:`${pick(firstNames)} ${pick(lastNames)}`, birthDate, nationality, positions,
+    foreignPlayerStatus:{status:nationality==="SVK"?"domestic":"foreign",sourceReferenceId:null}, heightCm:null,realWorldClubId:null,
+    season,sourceReferences:[],stats:nullStats,statsContext:null,notes:["Fiktívna herná identita. Meno, národnosť aj dátum narodenia sú modelové údaje."],
+    generated:{version:GENERATION.version,entryYear:year,archetype,potentialBand:band,ceiling:potential},
+    modelVersion:RATING_MODEL_VERSION,catalogVersion:"generated-v1",ratingAsOf:`${year}-09-24`,
+    attributes,overallRating,potential,...quotePlayer({overallRating,potential,birthDate,positions}),
+    morale:65,fitness:90,injuryStatus:"healthy" };
+  if (profileCache.size>=8192) profileCache.clear();
+  profileCache.set(id,profile);
+  return profile;
+}
+
+export function generateCohort(state: GenerationState, year: number, count: number = GENERATION.count): Player[] {
+  return Array.from({length:count},(_,slot)=>generatedProfile(`gen1-${state.seed}-${year}-${slot}`)!);
+}
+
+export const resolveCatalogPlayer = (id: string) => original.get(id) ?? generatedProfile(id);
+export function generatedInCareer(context: GenerationContext, id: string) {
+  const parts=idPattern.exec(id);
+  return !!parts && !!context.generation && parts[1]===context.generation.seed && Number(parts[3])<GENERATION.count
+    && Number(parts[2])>=context.generation.firstYear && Number(parts[2])<=Number(context.season?.slice(0,4))
+    && !!generatedProfile(id);
+}
+
+export function careerCatalog(context: GenerationContext): Player[] {
+  const {generation,season}=context;
+  if (!generation || !season) return playerCatalog;
+  const key=`${generation.seed}:${generation.firstYear}:${season}`;
+  const saved=catalogCache.get(key);
+  if (saved) return saved;
+  const year=Number(season.slice(0,4));
+  const players=[...playerCatalog,...Array.from({length:year-generation.firstYear+1},(_,i)=>generateCohort(generation,generation.firstYear+i)).flat()];
+  if (catalogCache.size>=256) catalogCache.clear();
+  catalogCache.set(key,players);
+  return players;
+}
+
+export function validGeneration(value: unknown, season: string): value is GenerationState {
+  if (!value || typeof value!=="object") return false;
+  const row=value as GenerationState;
+  return row.version===GENERATION.version && /^[0-9a-f]{24}$/.test(row.seed)
+    && Number.isInteger(row.firstYear) && row.firstYear>=2027 && row.firstYear<=Number(season.slice(0,4));
+}
+
+export function withGenerated(context: GenerationContext, catalog: Player[]) {
+  return context.generation && catalog !== careerCatalog(context)
+    ? [...catalog.filter(player=>!player.generated),...careerCatalog(context).slice(original.size)] : catalog;
+}
+
+export function validGeneratedContract(context: GenerationContext, contract: import("./types").OwnedContract) {
+  if (!contract.playerId.startsWith("gen1-")) return true;
+  if (!generatedInCareer(context,contract.playerId)) return false;
+  const profile=generatedProfile(contract.playerId)!;
+  return !!contract.instance && contract.catalogVersion===profile.catalogVersion && contract.fullName===profile.fullName
+    && Number(contract.signedAt.slice(0,4))>=profile.generated!.entryYear
+    && contract.instance.baseOVR===profile.overallRating
+    && ATTRIBUTE_KEYS.every((key,index)=>contract.instance!.base[index]===profile.attributes[key].value);
+}

@@ -1,8 +1,8 @@
+import { careerCatalog } from "./players/generation";
 import { expireStaff } from "./coaching-staff";
 import { payClub } from "./payroll";
 import { hireAIStaff } from "./ai-coaching";
 import { clubs } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import type { CampaignCareer } from "./career-state";
 import { createAI, prepareAI, type AIClub } from "./ai-manager";
@@ -95,8 +95,8 @@ export function playBackgroundGames(career: CampaignCareer, world: GameWorld, ro
     const home = prepareAI(teams.get(fixture.homeId)!, career.calendar.day);
     const away = prepareAI(teams.get(fixture.awayId)!, career.calendar.day);
     // A legacy scheduling stage can contain the bye round as well. Re-evaluate the rotation after any earlier match.
-    const host = home.confirmedMatchday.length ? matchTeam(home, playerCatalog, true) : null;
-    const guest = away.confirmedMatchday.length ? matchTeam(away, playerCatalog, false) : null;
+    const host = home.confirmedMatchday.length ? matchTeam(home, careerCatalog(home), true) : null;
+    const guest = away.confirmedMatchday.length ? matchTeam(away, careerCatalog(away), false) : null;
     const result = resolveFixture(host, guest, `${career.careerId}:${fixture.id}:${MATCH_ENGINE_VERSION}`);
     const own = result.players, opponent = result.opponentPlayers ?? [];
     const won = result.ownScore > result.opponentScore;

@@ -22,3 +22,5 @@ Dvadsaťsezónny beh mal vo svojom desiatom ročníku už iba štyri inštancie 
 Pilot by mal dopĺňať kohorty pred ôsmym ročníkom, aby získali herné minúty pred hromadným úbytkom veteránov. Počet nových identít treba vyhodnocovať spoločne s počtom klubov, ktoré si ich môžu dovoliť, s dostupnosťou domácich na jednotlivé pozície a s podielom zmysluplných minút pre rozvoj. Dvadsaťsezónny beh je jeden seed. Odporúčanie objemu 4–6 a 8–12 v záťaži je štart ďalšieho testovania.
 
 [Merania dlhodobej simulácie](LONG_TERM_SIMULATION_REPORT.md)
+
+Fáza 7.1 vybrala po porovnaní objemov šesť talentov za ročník. [Výsledky nasadeného generátora](GENERATION_BALANCE_REPORT.md).

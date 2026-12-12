@@ -1,3 +1,4 @@
+import { careerCatalog, resolveCatalogPlayer } from "./players/generation";
 import { AGING } from "../data/player-aging";
 import { playerAge } from "./players/lifecycle-age";
 import { canSignAgain } from "./players/contract-history";
@@ -30,7 +31,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
+  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "generation" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -44,7 +45,6 @@ const total = (p: Player, economyRules?: EconomyRules) => {
 };
 const cheapest = (version?: EconomyRules) => [...playerCatalog].sort((a, b) => total(a, version) - total(b, version) || a.id.localeCompare(b.id));
 const signingPools = { 1: cheapest(), 2: cheapest(2) };
-const catalogById = new Map(playerCatalog.map(p => [p.id, p]));
 const profile = (p: Player) => {
   const a = p.attributes;
   const offense = (3*a.twoPointShooting.value + 3*a.threePointShooting.value + 4*a.ballHandling.value + a.passing.value) / 11;
@@ -61,7 +61,7 @@ export function managerFor(careerId: string, clubId: string, index: number): Man
 
 function score(player: Player, club: AIClub, count: number, day: number) {
   const { archetype, risk, preference } = club.manager;
-  const { offense, defense } = profiles.get(player.id)!;
+  const { offense, defense } = profiles.get(player.id) ?? profile(player);
   const fit = .53 * offense + .47 * defense;
   const price = total(player, club.economyRules) / 10000;
   const noise = stableHash(`${club.careerId}:${club.clubId}:${player.id}`) % 100 / 100 * (3 + preference / 25);
@@ -75,7 +75,7 @@ function score(player: Player, club: AIClub, count: number, day: number) {
       break;
     }
     case "youth": {
-      const young = isDocumentedYoung(player);
+      const young = player.generated ? playerAge(player,day).age<=23 : isDocumentedYoung(player);
       const potential = young && estimatePotential(player, player.overallRating);
       rating = fit - 1.7 * penalty + (potential ? 3 + (potential[3] ? (potential[1] - player.overallRating) * .5 : 0) : 0);
       break;
@@ -103,12 +103,14 @@ export type OpponentScout = { shootingGap: number; attack: number; defense: numb
 
 export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): AIClub {
   let team = club;
+  const available = careerCatalog(club);
   if (team.contracts.length < ROSTER_SIZE) {
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
-    let slots = 6 - team.contracts.reduce((n, c) => n + foreign(catalogById.get(c.playerId)!), 0);
-    const rank = (count: number) => playerCatalog.map(p => ({ p, score: score(p, club, count, day) }))
+    let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveCatalogPlayer(c.playerId)!), 0);
+    const rank = (count: number) => available.map(p => ({ p, score: score(p, club, count, day) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
+    const supply = club.generation ? [...available].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
     const first = rank(0), bench = club.manager.archetype === "star" ? rank(5) : first;
     for (let count = team.contracts.length; count < ROSTER_SIZE; count++) {
       const room = financialSummary(team);
@@ -118,7 +120,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
       const chosen = ranking.find(p => {
         if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
         let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
-        for (const candidate of signingPools[club.economyRules ?? 1]) {
+        for (const candidate of supply) {
           if (found === need) break;
           if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining
             || club.lifecycleStart !== undefined && !canSignAgain(team, candidate.id, day)) continue;
@@ -135,11 +137,11 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
       pool.add(chosen.id);
     }
   }
-  const ids = availableMatchday(team.contracts, playerCatalog);
+  const ids = availableMatchday(team.contracts, available);
   if (ids.length < MATCHDAY_RULES.minimumPlayers) return { ...team, confirmedMatchday: [], tactics: emptyTactics() };
   const idSet = new Set(ids);
   const eligible = team.contracts.filter(c => idSet.has(c.playerId));
-  const catalog = eligible.map(c => currentProfile(catalogById.get(c.playerId)!, c.instance));
+  const catalog = eligible.map(c => currentProfile(resolveCatalogPlayer(c.playerId)!, c.instance));
   const energy = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness]));
   const readiness = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness
     + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));

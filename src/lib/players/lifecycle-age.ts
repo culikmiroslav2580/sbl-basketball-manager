@@ -12,16 +12,16 @@ export type PlayerLifecycle = {
   deferred?: number;
 };
 export const PHASE_LABELS = ["Rozvoj", "Vrchol", "Skúsený hráč", "Veterán"] as const;
-type AgeFields = Pick<Player, "id" | "birthDate" | "birthYear" | "sourceReferences">;
+type AgeFields = Pick<Player, "id" | "birthDate" | "birthYear" | "sourceReferences" | "generated">;
 
 export function playerAge(player: AgeFields, day: number) {
   const sources = player.sourceReferences;
-  const exact = player.birthDate && sources.some(ref => ref.fields.includes("birthDate"));
+  const exact = player.birthDate && (player.generated || sources.some(ref => ref.fields.includes("birthDate")));
   const year = sources.some(ref => ref.fields.includes("birthYear")) ? player.birthYear : undefined;
   const date = gameDate(day);
   if (exact) {
     const age = ageOn(player.birthDate, date);
-    if (age !== null && Number.isInteger(age) && age >= 0) return { age, basis: "documented" } as const;
+    if (age !== null && Number.isInteger(age) && age >= 0) return { age, basis: player.generated ? "fictional" : "documented" } as const;
   }
   if (year && year <= Number(date.slice(0, 4))) return { age: Number(date.slice(0, 4)) - year, basis: "approximate" } as const;
   const [min, max] = AGING.simulatedAge;

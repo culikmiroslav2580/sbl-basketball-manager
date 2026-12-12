@@ -1,3 +1,4 @@
+import { resolveCatalogPlayer, withGenerated } from "./generation";
 import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import { ECONOMY_MODEL_VERSION, signingAssessment } from "./economy";
@@ -7,11 +8,12 @@ import { recruitLifecycle } from "./lifecycle";
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart">;
+type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   const assessment = signingAssessment(career, player);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
+  if (player.id.startsWith("gen1-")) player = resolveCatalogPlayer(player.id)!;
   const generation = career.departed?.filter(row => row.contract.playerId === player.id).length;
   const instance = createInstance(career.careerId, career.clubId, player, generation);
   const contract: OwnedContract = {
@@ -32,12 +34,14 @@ export function signPlayer<T extends SigningClub>(career: T, player: Player, sig
 }
 
 export function confirmMatchday(career: CampaignCareer, ids: string[], catalog: Player[]): CampaignCareer {
+  catalog = withGenerated(career,catalog);
   const result = validateMatchday(ids, career.contracts, catalog);
   if (!result.valid) throw new Error(result.errors.join(" "));
   return { ...career, revision: career.revision + 1, confirmedMatchday: [...ids] };
 }
 
 export function repairMatchday(career: CampaignCareer, catalog: Player[]) {
+  catalog = withGenerated(career,catalog);
   const ids = availableMatchday(career.contracts, catalog);
   const nomination = validateMatchday(ids, career.contracts, catalog);
   if (!nomination.valid) throw new Error(nomination.errors.join(" "));

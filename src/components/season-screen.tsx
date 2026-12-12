@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { findClub, formatBudget } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
+import { resolveCatalogPlayer } from "../lib/players/generation";
 import { startNextSeason } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import { finalPlacements, seasonHistory } from "../lib/competition/season-history";
@@ -23,7 +23,7 @@ import { CalendarControls } from "./calendar-controls";
 import { CareerScreen } from "./career-screen";
 
 const clubName = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => playerCatalog.find(player => player.id === id)?.fullName ?? id;
+const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 
 function Season({ career }: { career: CampaignCareer }) {

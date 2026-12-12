@@ -1,5 +1,5 @@
 import type { CampaignCareer } from "../lib/career-state";
-import { playerCatalog } from "../data/players/catalog";
+import { resolveCatalogPlayer } from "../lib/players/generation";
 import { ATTRIBUTE_KEYS, type OwnedContract, type Player } from "../lib/players/types";
 import { currentProfile, instanceHistory } from "../lib/players/instances";
 import { attributeLabels } from "../lib/players/labels";
@@ -10,7 +10,7 @@ import { DevelopmentHistory } from "./development-history";
 import { leagueMatchReports } from "../lib/competition/league-play";
 
 export function PlayerInstancePanel({ player, contract, career }: { player: Player; contract: OwnedContract; career: CampaignCareer }) {
-  const source = playerCatalog.find(item => item.id === player.id) ?? player;
+  const source = resolveCatalogPlayer(player.id) ?? player;
   const current = currentProfile(source, contract.instance);
   const games = [...(career.simulation?.results ?? []), ...leagueMatchReports(career)];
   const rounds = new Map(games.map(game => [game.fixtureId, game.round]));

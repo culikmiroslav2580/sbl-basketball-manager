@@ -1,3 +1,4 @@
+import { resolveCatalogPlayer } from "./generation";
 import { AGING } from "../../data/player-aging";
 import { playerAge } from "./lifecycle-age";
 import { ECONOMY_CALIBRATION, marketRules, type EconomyRuleState } from "../../data/economy-calibration";
@@ -14,7 +15,7 @@ export const catalogById = new Map(playerCatalog.map(player => [player.id, playe
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export function playerValuation(club: EconomyRuleState & { payroll?: Payroll; transferStartDay?: number }, contract: OwnedContract, day: number, refresh = false) {
-  const source = catalogById.get(contract.playerId);
+  const source = resolveCatalogPlayer(contract.playerId);
   const remaining = Math.max(0, contractEnd(club, contract, day) - day);
   const rules = marketRules(club);
   const config = ECONOMY_CALIBRATION.valuation;

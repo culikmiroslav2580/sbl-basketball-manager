@@ -1,3 +1,4 @@
+import { careerCatalog, validGeneratedContract, type GenerationContext } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts } from "./players/contract-history";
@@ -6,7 +7,6 @@ import { commercialEntries, commercialNet, validCommercial } from "./commercial-
 import { paidWages, validPayroll } from "./payroll";
 import { validStaff } from "./coaching-staff-state";
 import { clubs } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
 import { INITIAL_BUDGET_EUR } from "../data/game-config";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import { MANAGERS, ROSTER_SIZE, type AIClub } from "./ai-manager";
@@ -42,12 +42,14 @@ function validClub(team: AIClub, careerId: string, season: string, day: number, 
     && team.transactions.filter(t => t?.type === "signing" && t.playerId === c.playerId
       && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length === 1)) return false;
   if (!validLifecycleTeam(team, day) || !validPayroll(team, day, payrollStart) || (payrollStart === undefined && team.payroll !== undefined)) return false;
+  if (!historical.every(contract=>validGeneratedContract(team,contract))) return false;
   const finance = financialSummary(team);
+  const catalog = careerCatalog(team);
   return finance.monthlyPayrollEUR <= finance.monthlyWageCapacityEUR && (team.payroll !== undefined || finance.uncommittedCashEUR >= 0)
-    && isTacticsPlan(team.tactics) && (validateTactics(team.tactics, team, playerCatalog).valid
+    && isTacticsPlan(team.tactics) && (validateTactics(team.tactics, team, catalog).valid
       || !team.confirmedMatchday.length && !team.tactics.rotation.length
         && Object.values(team.tactics.starters).every(id => !id)
-        && cannotField(team.contracts, playerCatalog));
+        && cannotField(team.contracts, catalog));
 }
 
 function validLines(lines: CompactLine[], club: AIClub, points: number, duration: number) {
@@ -61,7 +63,7 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod & { lifecycleStart?: number }): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod & GenerationContext & { lifecycleStart?: number }): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
@@ -69,6 +71,7 @@ export function validWorld(value: unknown, careerId: string, clubId: string, sea
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
     return team && team.economyRules === economyRules && team.lifecycleStart === period?.lifecycleStart
+      && JSON.stringify(team.generation) === JSON.stringify(period?.generation)
       && (period?.seasonAccounting ? validPeriod(team.seasonAccounting, day, team.seasonOpening)
         && JSON.stringify(team.seasonOpening) === JSON.stringify(period.seasonOpening)
         && team.seasonAccounting.previousSeasonId === period.seasonAccounting.previousSeasonId

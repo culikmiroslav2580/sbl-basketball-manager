@@ -13,6 +13,7 @@ const { initializeTransfers, contractActionQuote, transactContract } = load("../
 const { annualLifecycle, hasRetired, instanceAge, lifecyclePool } = load("../src/lib/players/lifecycle.ts");
 const { instanceOverall } = load("../src/lib/players/instances.ts");
 const { playerStatistics } = load("../src/lib/competition/statistics.ts");
+const { careerCatalog } = load("../src/lib/players/generation.ts");
 const { financialLedgers } = load("../src/lib/financial-ledger.ts");
 const { financialSummary, signingAssessment } = load("../src/lib/players/economy.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
@@ -47,8 +48,9 @@ function accounting(career) {
   return books;
 }
 function repair(career) {
-  const ids = availableMatchday(career.contracts,playerCatalog);
-  return ids.length >= 5 ? repairMatchday(career,playerCatalog) : career;
+  const catalog=careerCatalog(career);
+  const ids = availableMatchday(career.contracts,catalog);
+  return ids.length >= 5 ? repairMatchday(career,catalog) : career;
 }
 export function orderPlayers(career) {
   for (const player of [...playerCatalog].sort((a,b) => a.marketValueEUR-b.marketValueEUR || a.id.localeCompare(b.id))) {

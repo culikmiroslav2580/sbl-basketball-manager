@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { careerCatalog } from "../lib/players/generation";
 import { playerCatalog } from "../data/players/catalog";
 import { careerHighlights, clubHighlights, type Highlight } from "../lib/players/club-highlights";
 import { documentedPlayerAge, potentialLabel, resolvePotential } from "../lib/players/potential";
@@ -67,5 +68,5 @@ export function ClubPlayerHighlights({ clubId }: { clubId: string }) {
 }
 
 export function CareerPlayerHighlights({ career }: { career: CampaignCareer }) {
-  return <Highlights catalog={false} {...careerHighlights(career.contracts, playerCatalog)} />;
+  return <Highlights catalog={false} {...careerHighlights(career.contracts, careerCatalog(career))} />;
 }

@@ -1,5 +1,5 @@
+import { careerCatalog, resolveCatalogPlayer, type GenerationContext } from "./generation";
 import { AGING, agingGroup } from "../../data/player-aging";
-import { playerCatalog } from "../../data/players/catalog";
 import { upgradeLevel } from "../club-bonuses";
 import { coachingEffects } from "../coaching-effects";
 import { isGameDay } from "../game-calendar";
@@ -13,8 +13,7 @@ import { seasonStart } from "../competition/season-period";
 import type { CampaignCareer } from "../career-state";
 import type { Departure } from "./contract-history";
 
-const profiles = new Map(playerCatalog.map(player => [player.id, player]));
-type Team = Pick<CampaignCareer, "contracts" | "departed" | "lifecycleStart" | "development" | "staff">;
+type Team = Pick<CampaignCareer, "contracts" | "departed" | "lifecycleStart" | "development" | "staff"> & GenerationContext;
 
 export function startLifecycle(instance: PlayerInstance, day: number): PlayerInstance {
   return instance.lifecycle ? instance : { ...instance, lifecycle: {
@@ -52,7 +51,7 @@ export function recruitLifecycle(instance: PlayerInstance, player: Player, day: 
 }
 
 export function instanceAge(contract: OwnedContract, day: number) {
-  const profile = profiles.get(contract.playerId);
+  const profile = resolveCatalogPlayer(contract.playerId);
   return contract.instance?.lifecycle && profile ? playerAge(profile, day).age : undefined;
 }
 
@@ -66,7 +65,7 @@ export function annualLifecycle<T extends Team>(team: T, day: number): T {
   const relief = Math.min(protection.cap, upgradeLevel(team.development,"gym") * protection.gymPerLevel
     + coaches.fatigueDiscount * protection.coachWeight);
   return { ...team, lifecycleStart: team.lifecycleStart ?? day, contracts: team.contracts.map(row => {
-    const source = profiles.get(row.playerId);
+    const source = resolveCatalogPlayer(row.playerId);
     if (!row.instance || !source) return row;
     const instance = startLifecycle(row.instance, day);
     const lifecycle = instance.lifecycle!;
@@ -120,11 +119,11 @@ export function retirementNotice(row: OwnedContract, day: number, end: number) {
   return { ...row, instance: { ...row.instance!, lifecycle: { ...state, notice: day } } };
 }
 
-export const hasRetired = (team: { departed?: Departure[] }, playerId: string) =>
+export const hasRetired = (team: { departed?: Departure[] } & GenerationContext, playerId: string) =>
   team.departed?.some(row => row.reason === "retired" && row.contract.playerId === playerId) ?? false;
 
 /** Shared market capacity for this club. A future catalog can supply its replacement pool here. */
-export function lifecyclePool(team: { departed?: Departure[] }, players: readonly Player[] = playerCatalog, exclude?: string) {
+export function lifecyclePool(team: { departed?: Departure[] } & GenerationContext, players: readonly Player[] = careerCatalog(team), exclude?: string) {
   const retired = new Set(team.departed?.filter(row => row.reason === "retired").map(row => row.contract.playerId));
   let domestic = 0, other = 0;
   for (const player of players) {
@@ -139,7 +138,7 @@ export function retirementDecision(team: Team, row: OwnedContract, day: number) 
   const state = row.instance?.lifecycle;
   if (state?.notice === undefined || day - state.notice < AGING.retirement.noticeDays
     || retirementScore(row,day) < AGING.retirement.scoreToConfirm) return { row, retired: false };
-  const remaining = lifecyclePool(team, playerCatalog, row.playerId);
+  const remaining = lifecyclePool(team, careerCatalog(team), row.playerId);
   if (remaining.domestic >= AGING.retirement.reserveDomestic && remaining.other >= AGING.retirement.reserveOther) return { row, retired: true };
   return { row: { ...row, instance: { ...row.instance!, lifecycle: { ...state, deferred: day } } }, retired: false };
 }
@@ -165,5 +164,5 @@ export function validLifecycleTeam(team: Team, day: number) {
 export function lifecycleLabel(player: Player, day: number) {
   const { age, basis } = playerAge(player, day);
   return basis === "simulated" ? `${careerPhase(age)} · simulovaná fáza`
-    : `${basis === "approximate" ? "Približne " : ""}${age} r. · ${careerPhase(age)}`;
+    : `${basis === "approximate" ? "Približne " : basis === "fictional" ? "Herný vek " : ""}${age} r. · ${careerPhase(age)}`;
 }

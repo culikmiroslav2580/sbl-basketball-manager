@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { clubs, findClub, formatBudget } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
+import { resolveCatalogPlayer } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
@@ -14,7 +14,7 @@ import { playoffLabels, postseasonView } from "../lib/competition/postseason";
 import { leagueIncome } from "../lib/competition/league-validation";
 
 const name = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => playerCatalog.find(player => player.id === id)?.fullName ?? id;
+const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const number = (n: number) => n.toLocaleString("sk-SK", { maximumFractionDigits: 1 });
 
 export function LeagueEntry({ career }: { career: CampaignCareer }) {

@@ -5,11 +5,17 @@ import { readCareer } from "./storage-production-ui.mjs";
 
 const { rollSeason } = load("../src/lib/competition/season-rollover.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
+const { careerCatalog, GENERATION } = load("../src/lib/players/generation.ts");
+const { signPlayer } = load("../src/lib/players/campaign-actions.ts");
+const { signingAssessment } = load("../src/lib/players/economy.ts");
 
 export async function checkRolloverStorage(page, name, complete) {
   // A separate closed second season supplies a reference for two real repository transitions.
-  const second = playCurrent(orderPlayers(advanceGameTime(rollSeason(complete),"event")));
-  const outcome = await page.evaluate(async ({ name, complete, second }) => {
+  const camp = advanceGameTime(rollSeason(complete),"event");
+  const prospect = careerCatalog(camp).find(player=>player.generated&&signingAssessment(camp,player).allowed);
+  assert.ok(prospect);
+  const second = playCurrent(orderPlayers(signPlayer(camp,prospect)));
+  const outcome = await page.evaluate(async ({ name, complete, second, prospectId }) => {
     const { IndexedDBCareerRepository, CareerManager, ProductionCareerStorage, rollSeason, decodeTransfer } = globalThis.sblStorageTest;
     const repo = new IndexedDBCareerRepository(name);
     const rival = new IndexedDBCareerRepository(name);
@@ -73,6 +79,9 @@ export async function checkRolloverStorage(page, name, complete) {
       ok((await repo.listSeasons(copy.careerId)).length===2,"copy kept both archive refs");
       const copied = await repo.loadSeason(copy.careerId,complete.season);
       ok(JSON.parse(copied.contracts[0].instance.id)[0]===copy.careerId,"copy rebound archived instance");
+      const copyNext = await repo.loadSeason(copy.careerId,second.season);
+      const oldProspect = [...copyNext.contracts,...(copyNext.departed??[]).map(row=>row.contract)].find(row=>row.playerId===prospectId);
+      ok(copyNext.generation.seed===adjustment.generation.seed && JSON.parse(oldProspect.instance.id)[0]===copy.careerId,"generation namespace and signed prospect survive copy");
       const checkpoint = (await manager.backups(key)).find(row=>row.revision===adjustment.revision);
       const restored = await manager.restore(third,checkpoint.backupId);
       equal(restored.seasonId,adjustment.season,"restore reinstates previous active season");
@@ -81,7 +90,7 @@ export async function checkRolloverStorage(page, name, complete) {
       ok(JSON.parse(previousSnapshot).version===2,"summer portable document version");
       return { attached: document.archives.length, liveSeason: third.season, size: new Blob([exported]).size };
     } finally { await Promise.all([repo.close(),rival.close(),clean.close()]); }
-  },{ name, complete, second });
+  },{ name, complete, second, prospectId:prospect.id });
   console.log(JSON.stringify({ rollover:outcome }));
 }
 
@@ -119,7 +128,18 @@ export async function checkRolloverUI(browser, base, complete) {
       await page.getByRole("button",{name:"Načítať kariérne štatistiky"}).first().click();
       await page.getByText("Kariéra v klube",{exact:true}).first().waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-      console.log(`PASS rollover and lifecycle UI ${width}px`);
+      await page.goto(base+"/hra/supiska");
+      await page.getByLabel("Pôvod hráča").selectOption("new");
+      await page.getByText("FIKTÍVNY HRÁČ · VSTUP 2027",{exact:true}).first().waitFor();
+      const generated = page.locator('[data-market-player^="gen1-"]');
+      assert.equal(await generated.count(),GENERATION.count);
+      await page.getByLabel("Vek do").fill("16");
+      await page.getByText(/Pre tieto filtre nie je dostupný/).waitFor();
+      await page.getByLabel("Vek do").clear();
+      await generated.first().getByRole("link").first().click();
+      await page.getByText(/Modelový dátum narodenia/).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      console.log(`PASS rollover, generation and lifecycle UI ${width}px`);
     } finally { await context.close(); }
   }
 }

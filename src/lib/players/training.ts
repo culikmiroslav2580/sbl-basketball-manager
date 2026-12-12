@@ -3,7 +3,7 @@ import { healthYears, instanceAge } from "./lifecycle";
 import { learningFactor, playerAge } from "./lifecycle-age";
 import { offseason, seasonStart } from "../competition/season-period";
 import { COACHING } from "../../data/coaching-staff";
-import { playerCatalog } from "../../data/players/catalog";
+import { resolveCatalogPlayer } from "./generation";
 import { coachingEffects, combineCoaching } from "../coaching-effects";
 import { isDocumentedYoung, potentialCostFactor, resolvePotential } from "./potential";
 import { DEVELOPMENT_CONFIG as config, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIES, TRAINING_PLANS,
@@ -18,7 +18,6 @@ import { returning, unavailable } from "./wellbeing-state";
 import { emptyTraining, validAssignment, type DevelopmentMilestone, type ProgressSource, type TrainingAssignment } from "./training-state";
 import { ATTRIBUTE_KEYS, type OwnedContract } from "./types";
 
-const profiles = new Map(playerCatalog.map(player => [player.id, player]));
 
 type Award = { xp: number; attributes: readonly TrainingAttribute[] };
 
@@ -41,9 +40,9 @@ function credit(instance: PlayerInstance, playerId: string, day: number, source:
     });
   }
   if (!earned) return instance;
-  const potential = resolvePotential(profiles.get(playerId), instance);
+  const potential = resolvePotential(resolveCatalogPlayer(playerId), instance);
   const costFactor = potentialCostFactor(potential, instanceOverall(instance));
-  const profile = profiles.get(playerId);
+  const profile = resolveCatalogPlayer(playerId);
   const age = instance.lifecycle && profile ? playerAge(profile, day).age : undefined;
   for (const [index, key] of TRAINABLE_ATTRIBUTES.entries()) {
     const bank = progress[key] ?? 0;
@@ -129,7 +128,7 @@ export function trainContracts(
     const effort = TRAINING_INTENSITIES[intensity];
     const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount) * (1 + healthYears(contract, day) * health.fatiguePerYear));
     if (fitness < config.minPostWorkoutFitness) return contract;
-    const youth = (age === undefined ? isDocumentedYoung(profiles.get(contract.playerId)) : age < AGING.phases[0]) ? coaches.youthXP : 0;
+    const youth = (age === undefined ? isDocumentedYoung(resolveCatalogPlayer(contract.playerId)) : age < AGING.phases[0]) ? coaches.youthXP : 0;
     const generalBonus = combineCoaching(facility.xpBonus, youth, effects.totalTrainingXP);
     const xp = effort.xp * (1 + generalBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;

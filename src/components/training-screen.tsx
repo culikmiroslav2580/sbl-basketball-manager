@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { DEFAULT_TRAINING, DEVELOPMENT_CONFIG, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIES, TRAINING_PLANS } from "../data/player-development";
-import { playerCatalog } from "../data/players/catalog";
+import { resolveCatalogPlayer } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { instanceAttribute, instanceOverall } from "../lib/players/instances";
@@ -17,7 +17,6 @@ import { DevelopmentHistory } from "./development-history";
 
 const number = new Intl.NumberFormat("sk-SK", { maximumFractionDigits: 1 });
 const xpLabel = (units = 0) => number.format(units / DEVELOPMENT_CONFIG.xpPrecision);
-const catalogIds = new Set(playerCatalog.map(player => player.id));
 
 function TrainingForm({ label, button, assignment, bulk, disabled, save }: {
   label: string;
@@ -100,7 +99,7 @@ export function TrainingScreen({ career }: { career: CampaignCareer }) {
             key, delta: instanceAttribute(instance, key) - instance.base[ATTRIBUTE_KEYS.indexOf(key)],
           })).filter(row => row.delta !== 0) : [];
           return <article key={contract.playerId} className="game-panel min-w-0 p-5 sm:p-6">
-            <h2 className="text-lg font-extrabold text-white">{catalogIds.has(contract.playerId)
+            <h2 className="text-lg font-extrabold text-white">{resolveCatalogPlayer(contract.playerId)
               ? <Link className="hover:underline" href={`/hra/hraci/${contract.playerId}`}>{contract.fullName}</Link> : contract.fullName}</h2>
             <dl className="my-4 grid grid-cols-2 gap-3 border-y border-line py-3 text-xs sm:grid-cols-4">
               {[

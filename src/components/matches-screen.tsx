@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import { formatBudget } from "../data/clubs";
 import { findClub } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
+import { careerCatalog } from "../lib/players/generation";
 import { mutateCareer } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import { repairMatchday } from "../lib/players/campaign-actions";
@@ -34,7 +34,7 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
   const [notice, setNotice] = useState("");
   const [watching, setWatching] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const ready = matchReadiness(career, playerCatalog);
+  const ready = matchReadiness(career, careerCatalog(career));
   const recovery = recoveryRates(career);
   const injured = career.contracts.filter(unavailable);
   const brokenNomination = injured.some(c => career.confirmedMatchday.includes(c.playerId));
@@ -52,7 +52,7 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
     const fixtureId = ready.fixture.fixtureId;
     setPending(true); setError(""); setNotice("");
     try {
-      await mutateCareer(career, current => playNextMatch(current, fixtureId, playerCatalog));
+      await mutateCareer(career, current => playNextMatch(current, fixtureId, careerCatalog(current)));
       setWatching(watch ? fixtureId : null); setSelected(fixtureId); setNotice("Výsledok bol uložený.");
     } catch (cause) { setError(cause instanceof DOMException ? "Výsledok sa nepodarilo uložiť. Skontroluj miesto a povolenia úložiska. Energia ani história sa nezmenili." : cause instanceof Error ? cause.message : "Zápas sa nepodarilo uložiť. Výsledok ani energia sa nezmenili."); }
     finally { setPending(false); }
@@ -60,7 +60,7 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
   async function repair() {
     setPending(true); setError(""); setNotice("");
     try {
-      await mutateCareer(career, current => repairMatchday(current, playerCatalog));
+      await mutateCareer(career, current => repairMatchday(current, careerCatalog(current)));
       setNotice("Nominácia a rotácia boli zostavené zo spôsobilých hráčov.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nomináciu sa nepodarilo upraviť."); }
     finally { setPending(false); }

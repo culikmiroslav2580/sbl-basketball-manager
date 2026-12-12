@@ -29,6 +29,7 @@ export type RawPlayer = {
   notes: string[];
 };
 export type Player = RawPlayer & {
+  generated?: import("./generation").GeneratedIdentity;
   sourceRosterId?: string;
   gameEligibility?: { status: ForeignStatus; nationalityAsListed: string; basis: "user-confirmed-roster" };
   captain?: { selected: boolean; origin: "listed_in_supplied_roster" | "game_assigned_random" | null };

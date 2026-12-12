@@ -1,12 +1,13 @@
 "use client";
 
+import { hasRetired } from "../lib/players/lifecycle";
 import { playerRoles } from "../lib/players/wellbeing";
 import { unavailable } from "../lib/players/wellbeing-state";
 import { PlayerWellbeing } from "./player-wellbeing";
 import Link from "next/link";
 import { useState } from "react";
 import { marketCatalog } from "../lib/players/market-rounds";
-import { playerCatalog } from "../data/players/catalog";
+import { careerCatalog, resolveCatalogPlayer } from "../lib/players/generation";
 import { clubs, formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
@@ -38,11 +39,11 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
   const [ids, setIds] = useState(career.confirmedMatchday);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const result = validateMatchday(ids, career.contracts, playerCatalog);
+  const result = validateMatchday(ids, career.contracts, careerCatalog(career));
   async function save() {
     setPending(true); setError("");
     try {
-      await mutateCareer(career, (current) => confirmMatchday(current, ids, playerCatalog));
+      await mutateCareer(career, (current) => confirmMatchday(current, ids, careerCatalog(current)));
       onNotice("Zápasová nominácia bola uložená. Taktika používa túto nomináciu; po jej zmene skontroluj základnú päťku a minúty. Prípravné zápasy sú dostupné v sekcii Zápasy.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nomináciu sa nepodarilo uložiť."); }
     finally { setPending(false); }
@@ -52,7 +53,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-extrabold text-primary">Zápasová nominácia</h2><Link href="/hra/taktika" className="mt-2 inline-flex min-h-11 items-center text-xs font-bold text-primary underline">Nastaviť taktiku a rotácie →</Link><p className="mt-2 text-xs leading-6 text-muted">Vyber 5 až 12 vlastných hráčov. Vlastniť môžeš aj viac legionárov; limit platí iba pre nomináciu.</p></div><p className={`text-sm font-bold ${result.slots.valid ? "text-primary" : "text-accent-light"}`} aria-live="polite">Legionárske miesta: {result.slots.used} / 6</p></div>
       <p className="mt-4 bg-surface p-4 text-xs leading-6 text-muted">Domáci hráči: {result.slots.domestic}. Legionári: {result.slots.foreign}. Nezaradení: {result.slots.unknown}. Slovenskí hráči z potvrdenej súpisky nečerpajú legionárske miesto. Nezaradení hráči dočasne rezervujú miesto.</p>
       <fieldset className="mt-5"><legend className="sr-only">Hráči pre zápasovú nomináciu</legend><div className="divide-y divide-line">{career.contracts.map((contract) => {
-        const player = playerCatalog.find((p) => p.id === contract.playerId);
+        const player = resolveCatalogPlayer(contract.playerId);
         const eligibility = gameForeignStatus(player);
         return <label key={contract.playerId} className="flex cursor-pointer items-center gap-4 py-4 text-sm"><input type="checkbox" checked={ids.includes(contract.playerId)} onChange={(event) => { setIds(event.target.checked ? [...ids, contract.playerId] : ids.filter((id) => id !== contract.playerId)); setError(""); }} disabled={unavailable(contract) && !ids.includes(contract.playerId)} className="size-5 shrink-0 accent-primary" /><span className="font-bold text-primary">{contract.fullName}{unavailable(contract) && <span className="block text-xs text-accent-light">Nedostupný</span>}</span><span className="ml-auto text-right text-[10px] text-muted">{eligibility === "domestic" ? "Slovák · domáci hráč" : eligibility === "foreign" ? "Legionár" : "Status neoverený"}</span></label>;
       })}</div></fieldset>
@@ -73,7 +74,9 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
   const roles = playerRoles(career.contracts);
   const injured = career.contracts.filter(unavailable).length;
   const ownedIds = career.contracts.map((c) => c.playerId);
-  const players = searchPlayers(marketCatalog(career, playerCatalog), ownedIds, filters);
+  const catalog = careerCatalog(career);
+  const market = catalog.filter(player=>!hasRetired(career,player.id));
+  const players = searchPlayers(marketCatalog(career, market), ownedIds, filters, career);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
 
   const pages = Math.max(1, Math.ceil(players.length / 20));
@@ -83,18 +86,20 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
       <header><p className="eyebrow text-accent-light">BUDOVANIE TÍMU · {career.season}</p><h1 className="section-title mt-3">Súpiska a hráčsky trh</h1><p className="mt-4 text-sm leading-7 text-muted">{clubName} · {career.contracts.length} vlastných hráčov. Nová kampaň začína bez hráčov, každá má vlastný trh a zmluvy.</p></header>
       <Link href="/hra/databaza" className="mt-4 inline-flex min-h-11 items-center text-xs font-bold text-primary underline underline-offset-4">Pracovný zoznam hráčov (146) →</Link>
       <FinanceSummary career={career} />
-      <p className="mt-4 text-[11px] leading-6 text-muted">Ceny a mzdy sú herné hodnoty. Prevádzková rezerva je 120 000 €. Mzdy sa rezervujú na celú zmluvu; čas a výplaty sa zatiaľ neposúvajú.</p>
+      <p className="mt-4 text-[11px] leading-6 text-muted">Ceny a mzdy sú herné hodnoty. Prevádzková rezerva je 120 000 €. Mzdy sa rezervujú na celú zmluvu a vyplácajú podľa virtuálneho kalendára.</p>
       <nav aria-label="Sekcie súpisky" className="mt-7 flex flex-wrap gap-2 border-b border-line pb-4">
-        {([{ id: "market", label: `Hráčsky trh (${playerCatalog.length - ownedIds.filter((id) => playerCatalog.some((p) => p.id === id)).length})` }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
+        {([{ id: "market", label: `Hráčsky trh (${market.length - ownedIds.length})` }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
       </nav>
       {notice && <p role="status" className="mt-5 border border-success/20 bg-success/5 p-4 text-sm text-success">{notice}</p>}
       <div className="mt-6">
         {view === "market" && <>
-          <p className="border-l-2 border-primary pl-4 text-xs leading-6 text-muted">Používateľom potvrdená súpiska: {playerCatalog.length} hráčov. Dostupnosť je herná a nesúvisí s reálnymi zmluvami. Chýbajúce štatistiky zostávajú prázdne; predbežné herné odhady a doložené zdroje sú oddelené v profile.</p>
+          <p className="border-l-2 border-primary pl-4 text-xs leading-6 text-muted">Trh obsahuje pôvodných hráčov a {catalog.filter(player=>player.generated).length} fiktívnych talentov z tejto kariéry.</p>
           <form onSubmit={(event) => event.preventDefault()} className="mt-6 grid grid-cols-2 gap-4 border border-line bg-panel p-5 xl:grid-cols-4" aria-label="Filtre hráčskeho trhu">
             <label className="col-span-2 text-xs font-bold text-primary">Meno hráča<input value={filters.search} onChange={(e) => field("search", e.target.value)} type="search" className={control} placeholder="Hľadať hráča…" /></label>
+            <label className="text-xs font-bold text-primary">Pôvod hráča<select value={filters.origin ?? ""} onChange={(e) => field("origin", e.target.value)} className={control}><option value="">Všetci</option><option value="original">Pôvodný katalóg</option><option value="generated">Fiktívni hráči</option><option value="new">Nové talenty tejto sezóny</option></select></label>
+            {([{key:"minAge",label:"Vek od"},{key:"maxAge",label:"Vek do"}] as const).map(({key,label})=><label key={key} className="text-xs font-bold text-primary">{label}<input type="number" min="17" max="99" value={filters[key]} onChange={(e)=>field(key,e.target.value)} className={control} /></label>)}
             <label className="text-xs font-bold text-primary">Pozícia<select aria-label="Pozícia" value={filters.position} onChange={(e) => field("position", e.target.value)} className={control}><option value="">Všetky pozície</option>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
-            <label className="text-xs font-bold text-primary">Štátna príslušnosť<select aria-label="Štátna príslušnosť" value={filters.nationality} onChange={(e) => field("nationality", e.target.value)} className={control}><option value="">Všetky</option>{Array.from(new Set(playerCatalog.flatMap((p) => p.nationality ? [p.nationality] : []))).map((n) => <option key={n} value={n}>{nationalityLabel(n)}</option>)}<option value="unknown">Neoverená</option></select></label>
+            <label className="text-xs font-bold text-primary">Štátna príslušnosť<select aria-label="Štátna príslušnosť" value={filters.nationality} onChange={(e) => field("nationality", e.target.value)} className={control}><option value="">Všetky</option>{Array.from(new Set(catalog.flatMap((p) => p.nationality ? [p.nationality] : []))).map((n) => <option key={n} value={n}>{nationalityLabel(n)}</option>)}<option value="unknown">Neoverená</option></select></label>
             {[{ key: "minOverall" as const, label: "OVR od", max: 99 }, { key: "maxValue" as const, label: "Hodnota do (€)", max: 10000000 }, { key: "maxWage" as const, label: "Mzda do (€ / mes.)", max: 1000000 }].map(({ key, label, max }) => <label key={key} className="text-xs font-bold text-primary">{label}<input type="number" min="0" max={max} value={filters[key]} onChange={(e) => field(key, e.target.value)} className={control} placeholder="Bez obmedzenia" /></label>)}
             <label className="text-xs font-bold text-primary">Klub<select aria-label="Klub" value={filters.club} onChange={(e) => field("club", e.target.value)} className={control}><option value="">Všetky kluby</option>{clubs.map(club => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label>
             <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPage(0); }} className="button-secondary self-end">VYMAZAŤ FILTRE</button>
@@ -106,7 +111,7 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
           {!players.length && <p className="border border-line bg-panel p-7 text-sm text-muted">Pre tieto filtre nie je dostupný žiadny hráč. Skús zmeniť filtre alebo otvor svoju súpisku.</p>}
         </>}
         {injured > 0 && <p className="mb-3 text-sm text-accent-light"><Link className="underline" href="/hra/zdravie">Nedostupní hráči: {injured}</Link></p>}
-        {view === "owned" && <section className="border border-line bg-panel p-5 sm:p-7"><h2 className="text-xl font-extrabold text-primary">Moja súpiska</h2>{!career.contracts.length ? <div className="py-8"><p className="text-sm leading-7 text-muted">Tvoj tím je zatiaľ prázdny. Žiadny klub nedostáva hráčov automaticky.</p><button type="button" onClick={() => setView("market")} className="button-primary mt-5">OTVORIŤ HRÁČSKY TRH</button></div> : <ul className="mt-5 divide-y divide-line">{career.contracts.map((c) => <li key={c.playerId} className="grid min-w-0 gap-4 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto]"><div className="flex items-center gap-4"><PlayerJersey name={c.fullName} /><div>{playerCatalog.some((p) => p.id === c.playerId) ? <Link href={`/hra/hraci/${c.playerId}`} className="font-bold text-primary hover:underline">{c.fullName}</Link> : <strong className="text-primary">{c.fullName} · mimo aktuálneho katalógu</strong>}<p className="mt-2 text-xs text-muted">Energia {energy.players[c.playerId]} / 99 · {c.contractMonths} mesiacov</p></div></div><PlayerWellbeing compact contract={c} day={career.calendar.day} role={roles.get(c.playerId) ?? 4} /><div className="text-xs lg:text-right"><p className="font-bold text-primary">{formatBudget(c.monthlyWageEUR)} / mes.</p><p className="mt-2 text-muted">Podpis: {formatBudget(c.signingFeeEUR)}</p></div></li>)}</ul>}</section>}
+        {view === "owned" && <section className="border border-line bg-panel p-5 sm:p-7"><h2 className="text-xl font-extrabold text-primary">Moja súpiska</h2>{!career.contracts.length ? <div className="py-8"><p className="text-sm leading-7 text-muted">Tvoj tím je zatiaľ prázdny. Žiadny klub nedostáva hráčov automaticky.</p><button type="button" onClick={() => setView("market")} className="button-primary mt-5">OTVORIŤ HRÁČSKY TRH</button></div> : <ul className="mt-5 divide-y divide-line">{career.contracts.map((c) => <li key={c.playerId} className="grid min-w-0 gap-4 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto]"><div className="flex items-center gap-4"><PlayerJersey name={c.fullName} /><div>{resolveCatalogPlayer(c.playerId) ? <Link href={`/hra/hraci/${c.playerId}`} className="font-bold text-primary hover:underline">{c.fullName}</Link> : <strong className="text-primary">{c.fullName} · mimo aktuálneho katalógu</strong>}<p className="mt-2 text-xs text-muted">Energia {energy.players[c.playerId]} / 99 · {c.contractMonths} mesiacov</p></div></div><PlayerWellbeing compact contract={c} day={career.calendar.day} role={roles.get(c.playerId) ?? 4} /><div className="text-xs lg:text-right"><p className="font-bold text-primary">{formatBudget(c.monthlyWageEUR)} / mes.</p><p className="mt-2 text-muted">Podpis: {formatBudget(c.signingFeeEUR)}</p></div></li>)}</ul>}</section>}
         {view === "matchday" && <Matchday career={career} onNotice={setNotice} />}
       </div>
     </>

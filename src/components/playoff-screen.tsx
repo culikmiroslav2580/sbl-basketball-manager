@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { findClub } from "../data/clubs";
-import { playerCatalog } from "../data/players/catalog";
+import { resolveCatalogPlayer } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { totalRounds } from "../lib/competition/league-rules";
@@ -16,7 +16,7 @@ import { CareerScreen } from "./career-screen";
 import { ClubLogo } from "./club-logo";
 
 const clubName = (id: string) => findClub(id)?.name ?? id;
-const playerName = (id: string) => playerCatalog.find(player => player.id === id)?.fullName ?? id;
+const playerName = (id: string) => resolveCatalogPlayer(id)?.fullName ?? id;
 const groups = ["play-in","quarterfinal","semifinal","final"] as const;
 const bracketNames: Record<string,string> = {
   upper:"7. proti 8. · o siedme nasadenie", lower:"9. proti 10. · o postup", last:"O ôsme nasadenie",

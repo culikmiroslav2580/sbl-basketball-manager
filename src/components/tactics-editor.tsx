@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { playerCatalog } from "../data/players/catalog";
+import { careerCatalog, resolveCatalogPlayer } from "../lib/players/generation";
 import { mutateCareer } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import { POSITIONS, type Position } from "../lib/players/types";
@@ -25,22 +25,22 @@ function Editor({ career, clubName }: { career: CampaignCareer; clubName: string
   const [plan, setPlan] = useState<TacticsPlan>(() => {
     if (career.tactics) return structuredClone(career.tactics);
     const initial = emptyTactics();
-    initial.starters = recommendStarters(career.confirmedMatchday, playerCatalog, energy.players);
+    initial.starters = recommendStarters(career.confirmedMatchday, careerCatalog(career), energy.players);
     initial.rotation = automaticRotation(initial.starters, career.confirmedMatchday, "balanced", energy.players);
     return initial;
   });
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const result = validateTactics(plan, career, playerCatalog);
+  const result = validateTactics(plan, career, careerCatalog(career));
   const stale = base.revision !== career.revision;
   const dirty = JSON.stringify(plan) !== JSON.stringify(base.tactics ?? emptyTactics());
   const rows = [...new Set([...career.confirmedMatchday, ...plan.rotation.map(row => row.playerId)])];
-  const name = (id: string) => career.contracts.find(c => c.playerId === id)?.fullName ?? playerCatalog.find(p => p.id === id)?.fullName ?? id;
+  const name = (id: string) => career.contracts.find(c => c.playerId === id)?.fullName ?? resolveCatalogPlayer(id)?.fullName ?? id;
   function edit(next: TacticsPlan) { setPlan(next); setError(""); setNotice(""); }
   function recommend() {
     if (preference === "saved") setPreference("balanced");
-    const starters = recommendStarters(career.confirmedMatchday, playerCatalog, energy.players);
+    const starters = recommendStarters(career.confirmedMatchday, careerCatalog(career), energy.players);
     edit({ ...plan, starters, rotation: automaticRotation(starters, career.confirmedMatchday, preference === "saved" ? "balanced" : preference, energy.players) });
   }
   function starter(role: Position, id: string) {
@@ -64,7 +64,7 @@ function Editor({ career, clubName }: { career: CampaignCareer; clubName: string
   async function save() {
     setPending(true); setError("");
     try {
-      await mutateCareer(base, current => saveTactics(current, plan, playerCatalog));
+      await mutateCareer(base, current => saveTactics(current, plan, careerCatalog(current)));
       setBase({ ...career, revision: base.revision + 1, tactics: structuredClone(plan) });
       setNotice("Taktika a rotácie boli uložené. Nominácia a financie zostali zachované.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Taktiku sa nepodarilo uložiť."); }
@@ -82,7 +82,7 @@ function Editor({ career, clubName }: { career: CampaignCareer; clubName: string
       <section style={{backgroundColor:"#131e2e",color:"#edf2fc"}} className="game-panel p-5 sm:p-7"><h2 className="text-xl font-extrabold text-primary">02 · Zapojenie lavičky</h2><p className="mt-3 text-xs leading-6 text-muted">Vyber, ako často má lavička striedať základnú päťku. Rozdelenie 200 minút aj limity hráčov vypočítame automaticky. Pri piatich hráčoch musí každý odohrať 40 minút; väčšia lavička umožní viac oddychovať. Pri zmene päťky alebo rotácie sa ručné minúty nahradia novým rozdelením.</p><label className="mt-5 block max-w-md text-xs font-bold text-primary">Rotácia<select style={{backgroundColor:"#131e2e",color:"#edf2fc",colorScheme:"dark"}} aria-label="Rotácia" value={preference} className={control} onChange={event => { if (event.target.value !== "saved") distribute(event.target.value as RotationPreference); }}>{preference === "saved" && <option value="saved">Ručné alebo uložené rozdelenie</option>}<option value="balanced">Vyvážená – pravidelne striedať</option><option value="rest">Šetriť energiu – viac zapojiť lavičku</option><option value="strong">Viac hrať so základnou päťkou</option></select></label><div className="mt-5 divide-y divide-line">{rows.map(id => <div key={id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-bold text-primary">{name(id)}</p><p className="mt-1 text-[11px] text-muted">{POSITIONS.some(role => plan.starters[role] === id) ? "Základná päťka" : "Lavička"} · Energia {energy.players[id] ?? "—"} / 99</p></div><strong className="text-sm text-primary">{result.playerMinutes[id] ?? 0} min</strong></div>)}</div></section>
       <details className="game-panel p-5 sm:p-7"><summary className="min-h-11 cursor-pointer text-sm font-bold text-primary">Podrobné minúty (voliteľné)</summary><section className="mt-4"><h2 className="text-xl font-extrabold text-primary">Ručné nastavenie minút</h2><p className="mt-3 text-xs leading-6 text-muted">Na každom mieste rozdeľ presne 40 minút. Hráč môže pokryť viac miest, spolu najviac 40 minút. Celý tím odohrá 200 hráčskych minút. Hráč lavičky môže mať aj 0 minút.</p><div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">{POSITIONS.map(role => <div key={role} className="bg-surface p-3"><p className={`text-xs font-bold ${result.roleMinutes[role] === 40 ? "text-primary" : "text-accent-light"}`}>{role} · {result.roleMinutes[role]} / 40</p><div className="mt-2 h-1 bg-line"><div className="h-full bg-brand" style={{ width: `${Math.min(100, result.roleMinutes[role] / 40 * 100)}%` }} /></div></div>)}</div>
         <div className="mt-5 divide-y divide-line">{rows.map(id => {
-          const player = playerCatalog.find(p => p.id === id);
+          const player = resolveCatalogPlayer(id);
           const nominated = career.confirmedMatchday.includes(id);
           const starterRoles = POSITIONS.filter(role => plan.starters[role] === id);
           return <div key={id} className="py-5" data-rotation-player={id}><div className="flex flex-wrap items-start justify-between gap-3"><div><Link href={`/hra/hraci/${id}`} className="text-sm font-extrabold text-primary hover:underline">{name(id)}</Link><p className="mt-2 text-[11px] text-muted">{player?.positions.length ? `Doložená pozícia: ${player.positions.join(" / ")}` : "Pozícia neoverená"} · {starterRoles.length ? `Základ: ${starterRoles.join(" / ")}` : "Lavička"} · Energia {energy.players[id] ?? "—"} / 99{!nominated && " · Mimo aktuálnej nominácie"}</p></div><strong className={`text-xs ${(result.playerMinutes[id] ?? 0) > 40 ? "text-accent-light" : "text-primary"}`}>Spolu: {result.playerMinutes[id] ?? 0} / 40 min.</strong></div>{nominated ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">{POSITIONS.map(role => <label className="min-w-0 text-[11px] font-bold text-muted" key={role}>{role}<input style={{backgroundColor:"#131e2e",color:"#edf2fc",colorScheme:"dark"}} aria-label={`${name(id)} · ${role} minúty`} type="number" inputMode="numeric" min={0} max={40} step={1} className={control} value={plan.rotation.find(row => row.playerId === id)?.minutes[role] ?? 0} onChange={event => minutes(id, role, Number(event.target.value))} /></label>)}</div> : <button type="button" className="button-secondary mt-3" onClick={() => edit({ ...plan, rotation: plan.rotation.filter(row => row.playerId !== id), starters: Object.fromEntries(POSITIONS.map(role => [role, plan.starters[role] === id ? "" : plan.starters[role]])) as Record<Position, string> })}>ODSTRÁNIŤ Z PLÁNU</button>}</div>;

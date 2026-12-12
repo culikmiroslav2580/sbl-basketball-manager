@@ -1,3 +1,4 @@
+import { generatedInCareer, resolveCatalogPlayer, type GenerationContext } from "./generation";
 import { hasRetired } from "./lifecycle";
 import type { SeasonPeriod } from "../competition/season-period";
 import { type EconomyRuleState } from "../../data/economy-calibration";
@@ -44,7 +45,8 @@ export function financialSummary(career: EconomyRuleState & SeasonPeriod & { bud
   };
 }
 
-export function signingAssessment(career: Parameters<typeof financialSummary>[0], player: Player) {
+export function signingAssessment(career: Parameters<typeof financialSummary>[0] & GenerationContext, player: Player) {
+  if (player.id.startsWith("gen1-") && generatedInCareer(career,player.id)) player = resolveCatalogPlayer(player.id)!;
   const current = financialSummary(career);
   const { feeEUR, monthlyWageEUR } = playerSigningTerms(career, player);
   const wagesEUR = monthlyWageEUR * player.contractMonths;
@@ -52,6 +54,7 @@ export function signingAssessment(career: Parameters<typeof financialSummary>[0]
   const committedAfterEUR = current.committedWagesEUR + wagesEUR;
   const payrollAfterEUR = current.monthlyPayrollEUR + monthlyWageEUR;
   const reasons: string[] = [];
+  if (player.id.startsWith("gen1-") && !generatedInCareer(career,player.id)) reasons.push("Talent nepatrí do hráčskeho trhu tejto kariéry.");
   if (career.contracts.some((c) => c.playerId === player.id)) reasons.push("Hráč už je na tvojej súpiske.");
   if (hasRetired(career, player.id)) reasons.push("Hráč v tomto klube ukončil hernú kariéru.");
   else if (!canSignAgain(career, player.id, career.calendar?.day ?? career.payroll?.through)) reasons.push("Opätovný podpis je možný až po uplynutí ochrannej lehoty.");

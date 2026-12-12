@@ -91,3 +91,7 @@ Hráčske inštancie sa rozvíjajú a starnú vo virtuálnom kalendári. Trénin
 ## Fáza 6.1.4 · Dlhodobý audit
 
 Audit ukončil 105 sezón, vrátane ročníka 2045/46 v záťažovej kariére. Overil 1 155 klubových uzávierok a prenos kariéry s 20 skutočnými archívmi. Oprava validátora umožnila uložiť existujúce vekovo predĺžené zranenia. Ekonomické koeficienty ostali rovnaké. Výsledky zaznamenávajú rast uloženia, postupné starnutie hráčskeho trhu a dôsledky rozdielnych manažérskych politík. [Simulácie a úložisko](LONG_TERM_SIMULATION_REPORT.md) · [Ekonomika](LONG_TERM_ECONOMY_BALANCE.md) · [Generačná obmena](PLAYER_GENERATION_REQUIREMENTS.md)
+
+## Fáza 7.1 · Generačná obmena
+
+Od prvého ďalšieho ročníka pripája kariéra vlastné deterministické kohorty po šiestich fiktívnych hráčoch. Trh odlišuje pôvodné identity a nové talenty. Nezávislé hráčske inštancie používajú existujúce zmluvy, tréning, starnutie a nomináciu. [Systém generovania](PLAYER_GENERATION_SYSTEM.md) · [Archetypy](GENERATED_PLAYER_ARCHETYPES.md) · [Kalibrácia](GENERATION_BALANCE_REPORT.md)

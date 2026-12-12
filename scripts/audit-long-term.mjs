@@ -17,7 +17,8 @@ const { rollSeason, followsSeason } = load("../src/lib/competition/season-rollov
 const { instanceOverall } = load("../src/lib/players/instances.ts");
 const { assignTraining } = load("../src/lib/players/training.ts");
 const { availableMatchday, validateMatchday, gameForeignStatus } = load("../src/lib/players/roster.ts");
-const { playerCatalog } = load("../src/data/players/catalog.ts");
+const { careerCatalog, resolveCatalogPlayer }=load("../src/lib/players/generation.ts");
+const { playerStatistics }=load("../src/lib/competition/statistics.ts");
 const { coachCatalog } = load("../src/data/coaching-staff.ts");
 const { hireCoach, assessCoach } = load("../src/lib/coaching-staff.ts");
 const { assessUpgrade, purchaseUpgrade } = load("../src/lib/club-development.ts");
@@ -34,7 +35,7 @@ const { decodeTransfer, encodeTransfer, makeSnapshot } = load("../src/lib/storag
 const policies = ["reserve","star","development","moneyball","investment","reckless"];
 const teams = career => [career, ...career.world.clubs];
 const countBytes = data => Buffer.byteLength(JSON.stringify(data));
-const catalog = new Map(playerCatalog.map(player => [player.id, player]));
+
 const checkpoints = [1,5,10,20];
 const priorities = {
   reserve: { slots:10, price:7, wage:1300, intensity:"low", style:"guaranteed" },
@@ -68,8 +69,8 @@ function manage(career, policy, stage) {
       if (policy === "moneyball") return player.overallRating / Math.max(1000,offer.totalCostEUR);
       return -offer.totalCostEUR;
     };
-    const pool = playerCatalog.map(player=>({player,score:priority(player)})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
-    let foreign = career.contracts.filter(row=>gameForeignStatus(catalog.get(row.playerId))!=="domestic").length;
+    const pool = careerCatalog(career).map(player=>({player,score:priority(player)})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
+    let foreign = career.contracts.filter(row=>gameForeignStatus(resolveCatalogPlayer(row.playerId))!=="domestic").length;
     for (const {player} of pool) {
       if (career.contracts.length >= setting.slots) break;
       const isForeign = gameForeignStatus(player) !== "domestic";
@@ -122,6 +123,7 @@ function seasonRow(career, year, injured, minimum) {
   const placements = new Map(finalPlacements(seasonHistory(career),[...sport.ranks].map(([clubId,rank])=>({clubId,rank}))).map(row=>[row.clubId,row.rank]));
   const books = financialLedgers(career);
   const day = career.calendar.day;
+  const rookieLines=playerStatistics(career,"all").filter(row=>resolveCatalogPlayer(row.playerId)?.generated);
   const clubs = teams(career).map(team=>{
     const book = books.get(team.clubId);
     const amounts = Object.create(null);
@@ -140,7 +142,7 @@ function seasonRow(career, year, injured, minimum) {
       const offer=contract.market.offer;
       const wages=playerTerms(team,contract,team.payroll.startDay).flatMap(term=>wageSchedule({...term,cutoff:saleDay},team.payroll.startDay)).reduce((sum,due)=>sum+due.amount,0);
       const basis=contract.signingFeeEUR+wages+(contract.extensions??[]).reduce((sum,extension)=>sum+extension.fee,0);
-      return [offer.price,fee,basis,offer.market,Number(gameForeignStatus(catalog.get(contract.playerId))==="domestic")];
+      return [offer.price,fee,basis,offer.market,Number(gameForeignStatus(resolveCatalogPlayer(contract.playerId))==="domestic")];
     });
     const roster=team.contracts.map(row=>{
       const quote=playerValuation(team,row,day);
@@ -148,7 +150,7 @@ function seasonRow(career, year, injured, minimum) {
       return {value:quote.market,wage:quote.request,age:instanceAge(row,day),ovr:instanceOverall(instance),
         gained:Object.values(instance.development?.attributes??{}).reduce((sum,n)=>sum+Math.max(0,n),0),
         loss:(instance.lifecycle?.reviews.at(-1)?.[2]??[]).reduce((sum,n)=>sum+n,0),
-        domestic:gameForeignStatus(catalog.get(row.playerId))==="domestic",
+        domestic:gameForeignStatus(resolveCatalogPlayer(row.playerId))==="domestic",
         xp:instance.development?.training?.trainingXp??0};
     });
     const phases=[0,0,0,0];
@@ -168,6 +170,9 @@ function seasonRow(career, year, injured, minimum) {
       losses:mean(roster.map(row=>row.loss)), averageAge:mean(roster.map(row=>row.age)), phases, pool:lifecyclePool(team),
       retired:seasonDepartures.filter(row=>row.reason==="retired").length,
       deferred:seasonDepartures.filter(row=>row.contract.instance?.lifecycle?.deferred===row.day).length,
+      generatedContracts:team.contracts.filter(row=>resolveCatalogPlayer(row.playerId)?.generated).length,
+      generatedPlayed:rookieLines.filter(row=>row.clubId===team.clubId).length,
+      generatedMinutes:rookieLines.filter(row=>row.clubId===team.clubId).reduce((sum,row)=>sum+row.minutes,0),
       injuries:injured.get(team.clubId)?.size??0, minimum:minimum.get(team.clubId), sales };
   });
   const games=[...(career.simulation?.results??[]).map(row=>[row.ownScore,row.opponentScore,row.administrative]),
@@ -208,8 +213,9 @@ async function run(job, out) {
           for(const row of team.contracts) for(const injury of row.instance?.wellbeing?.[7]??[]) if(injury[0]>preceding)
             seen.add(JSON.stringify([row.instance.id,injury[0],injury[3]]));
           injured.set(team.clubId,seen);
-          const ids=availableMatchday(team.contracts,playerCatalog);
-          if(ids.length>=5) assert.ok(validateMatchday(ids,team.contracts,playerCatalog).valid);
+          const available=careerCatalog(team);
+          const ids=availableMatchday(team.contracts,available);
+          if(ids.length>=5) assert.ok(validateMatchday(ids,team.contracts,available).valid);
           minimum.set(team.clubId,Math.min(minimum.get(team.clubId)??Infinity,ids.length));
         }
         return game;

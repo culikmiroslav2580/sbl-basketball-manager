@@ -1,3 +1,4 @@
+import { resolveCatalogPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { financialLedgers } from "./financial-ledger";
 import { validSeasonOpening } from "./competition/season-identity";
@@ -19,7 +20,7 @@ import type { SimulationState } from "./simulation/types";
 import { isTacticsPlan, type TacticsPlan } from "./tactics";
 import { findClub } from "../data/clubs";
 import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
-import { PLAYER_CATALOG_VERSION, playerCatalog } from "../data/players/catalog";
+import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
 import { createCalendar, validCalendar, type GameCalendar } from "./game-calendar";
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
@@ -53,6 +54,7 @@ export type CampaignCareer = EconomyRuleState & SeasonPeriod & {
   departed?: Departure[];
   transferStartDay?: number;
   lifecycleStart?: number;
+  generation?: GenerationState;
   transactions: SigningTransaction[];
   confirmedMatchday: string[];
   tactics?: TacticsPlan;
@@ -93,7 +95,7 @@ export function createCampaign(clubId: string, careerId?: string, startedAt?: st
 export function initializeWorld(career: CampaignCareer): CampaignCareer {
   if (career.world) return career;
   const contracts = career.contracts.map(contract => {
-    const source = playerCatalog.find(player => player.id === contract.playerId);
+    const source = resolveCatalogPlayer(contract.playerId);
     return source && !contract.instance
       ? { ...contract, instance: createInstance(career.careerId, career.clubId, source) } : contract;
   });
@@ -132,10 +134,12 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const contracts = data.contracts as OwnedContract[];
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
     const transferClub = data as unknown as CampaignCareer;
+    if (data.generation !== undefined && !validGeneration(data.generation, data.season)) return null;
     if (data.economyRules !== undefined && data.economyRules !== 2) return null;
     const transferDay = isObject(data.calendar) ? Number(data.calendar.day) : 0;
     if (!validTransferState(transferClub, transferDay, transferClub.transferStartDay, validContract)) return null;
     const historical = allContracts(transferClub);
+    if (historical.some(c => !validGeneratedContract(transferClub,c))) return null;
     if (historical.some(c => (c.generation && !c.instance) || (c.instance !== undefined
       && !validInstance(c.instance, instanceId(transferClub.careerId, transferClub.clubId, c.playerId, c.generation))))) return null;
     if (!validLifecycleTeam(transferClub, transferDay)) return null;
