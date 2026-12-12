@@ -1,3 +1,4 @@
+import { AGING } from "../../data/player-aging";
 import { INJURY_LEVELS, PLAYER_ROLES, WELLBEING as rules } from "../../data/player-wellbeing";
 import type { OwnedContract } from "./types";
 
@@ -22,7 +23,7 @@ const int = (value: unknown, min: number, max: number) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 const day = (value: unknown) => int(value, 0, Date.UTC(9999, 11, 31) / 86400000);
 
-export function validWellbeing(value: unknown): value is Wellbeing {
+export function validWellbeing(value: unknown, lifecycleStarted?: number): value is Wellbeing {
   return Array.isArray(value) && value.length === 9 && value[0] === 1
     && int(value[1], 0, 100) && int(value[2], 0, 100) && int(value[3], 0, rules.load.max)
     && int(value[8], -1, 80) && int(value[4], 0, rules.morale.maxOmittedStreak) && int(value[5], 0, 7)
@@ -32,6 +33,7 @@ export function validWellbeing(value: unknown): value is Wellbeing {
       && int(r[3], 0, PLAYER_ROLES.length - 1) && int(r[4], 0, 3))
     && Array.isArray(value[7]) && value[7].length <= rules.injuryHistoryLimit
     && value[7].every((r, i, entries) => Array.isArray(r) && r.length === 5 && day(r[0]) && day(r[1])
-      && int(r[2], 0, INJURY_LEVELS.length - 1) && r[1] > r[0] && r[1] - r[0] <= INJURY_LEVELS[r[2] as Severity].days[1]
+      && int(r[2], 0, INJURY_LEVELS.length - 1) && r[1] > r[0] && r[1] - r[0] <= Math.round(INJURY_LEVELS[r[2] as Severity].days[1]
+        * (lifecycleStarted !== undefined && r[0] >= lifecycleStarted ? 1 + AGING.health.capYears * AGING.health.returnScale : 1))
       && (!i || r[0] >= entries[i - 1][1]) && int(r[3], 0, 1) && int(r[4], 0, 200));
 }

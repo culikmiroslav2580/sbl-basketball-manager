@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile, appendFile, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { Worker, isMainThread, workerData, parentPort } from "node:worker_threads";
+import { load } from "./audit-league-season.mjs";
+import { playCurrent } from "./audit-season-rollover.mjs";
+
+const { createBaseCampaign, initializeWorld, parseCampaign } = load("../src/lib/career-state.ts");
+const { playerAge } = load("../src/lib/players/lifecycle-age.ts");
+const { reviewCareerLifecycle, lifecyclePool, instanceAge } = load("../src/lib/players/lifecycle.ts");
+const { financialLedgers } = load("../src/lib/financial-ledger.ts");
+const { financialSummary, signingAssessment } = load("../src/lib/players/economy.ts");
+const { playerValuation } = load("../src/lib/players/valuation.ts");
+const { signPlayer } = load("../src/lib/players/campaign-actions.ts");
+const { currentOffer, contractActionQuote, initializeTransfers, transactContract } = load("../src/lib/players/transfers.ts");
+const { rollSeason, followsSeason } = load("../src/lib/competition/season-rollover.ts");
+const { instanceOverall } = load("../src/lib/players/instances.ts");
+const { assignTraining } = load("../src/lib/players/training.ts");
+const { availableMatchday, validateMatchday, gameForeignStatus } = load("../src/lib/players/roster.ts");
+const { playerCatalog } = load("../src/data/players/catalog.ts");
+const { coachCatalog } = load("../src/data/coaching-staff.ts");
+const { hireCoach, assessCoach } = load("../src/lib/coaching-staff.ts");
+const { assessUpgrade, purchaseUpgrade } = load("../src/lib/club-development.ts");
+const { initializeCommercial, sponsorshipOffers, signSponsor, setTicketPrice, canPromote, buyPromotion } = load("../src/lib/commercial.ts");
+const { initializeAccounting, playerTerms, wageSchedule } = load("../src/lib/payroll.ts");
+const { advanceGameTime } = load("../src/lib/daily-events.ts");
+const { commercialCompetition } = load("../src/lib/commercial-fixtures.ts");
+const { leagueClubIds } = load("../src/lib/competition/league-rules.ts");
+const { postseasonView } = load("../src/lib/competition/postseason.ts");
+const { seasonHistory, finalPlacements } = load("../src/lib/competition/season-history.ts");
+const { makeSeasonArchive } = load("../src/lib/storage/season-archive.ts");
+const { decodeTransfer, encodeTransfer, makeSnapshot } = load("../src/lib/storage/career-transfer.ts");
+
+const policies = ["reserve","star","development","moneyball","investment","reckless"];
+const teams = career => [career, ...career.world.clubs];
+const countBytes = data => Buffer.byteLength(JSON.stringify(data));
+const catalog = new Map(playerCatalog.map(player => [player.id, player]));
+const checkpoints = [1,5,10,20];
+const priorities = {
+  reserve: { slots:10, price:7, wage:1300, intensity:"low", style:"guaranteed" },
+  star: { slots:12, price:10, wage:20000, intensity:"medium", style:"performance" },
+  development: { slots:11, price:8, wage:20000, intensity:"high", style:"guaranteed" },
+  moneyball: { slots:11, price:8, wage:1600, intensity:"medium", style:"performance" },
+  investment: { slots:10, price:12, wage:1600, intensity:"medium", style:"ambitious" },
+  reckless: { slots:12, price:15, wage:20000, intensity:"high", style:"ambitious" },
+};
+const commercial = ["sponsorGuarantee","sponsorBonus","tickets","merchandise"];
+
+function createAuditCareer(clubId, seed) {
+  const career = initializeTransfers(initializeCommercial(initializeAccounting(
+    initializeWorld({ ...createBaseCampaign(clubId,seed,"2026-09-24T00:00:00.000Z"), economyRules:2 }))));
+  return reviewCareerLifecycle(career,career.calendar.day);
+}
+
+function manage(career, policy, stage) {
+  const setting = priorities[policy];
+  const day = career.calendar.day;
+  for (const slot of ["main","local","local"]) {
+    const offer = sponsorshipOffers(career, day).find(row=>row.slot === slot && row.style === setting.style);
+    if (offer) career = signSponsor(career,offer.id);
+  }
+  if (career.commercial.price !== setting.price) career = setTicketPrice(career,setting.price);
+  if (stage === "recruit") {
+    const priority = player => {
+      const offer = signingAssessment(career,player);
+      if (policy === "star" || policy === "reckless") return player.overallRating;
+      if (policy === "development") return player.overallRating - playerAge(player,day).age * 2.8;
+      if (policy === "moneyball") return player.overallRating / Math.max(1000,offer.totalCostEUR);
+      return -offer.totalCostEUR;
+    };
+    const pool = playerCatalog.map(player=>({player,score:priority(player)})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
+    let foreign = career.contracts.filter(row=>gameForeignStatus(catalog.get(row.playerId))!=="domestic").length;
+    for (const {player} of pool) {
+      if (career.contracts.length >= setting.slots) break;
+      const isForeign = gameForeignStatus(player) !== "domestic";
+      if (foreign >= 6 && isForeign) continue;
+      const offer = signingAssessment(career,player);
+      const reserve = policy === "reserve" && career.contracts.length >= 5 ? 50000 : 0;
+      if (offer.allowed && (offer.monthlyWageEUR <= setting.wage || career.contracts.length < 5) && offer.freeAfterEUR >= reserve) {
+        career = signPlayer(career,player);
+        foreign += Number(isForeign);
+      }
+    }
+    const ids = career.contracts.filter(row=>row.instance).map(row=>row.playerId);
+    if (ids.length) career = assignTraining(career,ids,{ plan:policy==="development" ? "physical" : "balanced", intensity:setting.intensity });
+    const optional = policy === "investment" || policy === "reckless";
+    const coaches = coachCatalog.filter(row=>optional ? row.quality === 94 : policy === "development" && row.quality===69 && (row.role==="fitness" || row.role==="youth"));
+    for (const coach of coaches) if (assessCoach(career,coach).allowed) career = hireCoach(career,coach.id,day);
+    if (optional) for (const id of ["arena","gym","coaches","recovery"]) {
+      const quote = assessUpgrade(career,id);
+      if (quote.allowed) career = purchaseUpgrade(career,id,quote.level);
+    }
+  }
+  if (stage === "round") {
+    if ((policy === "reckless" || policy === "investment") && canPromote(career,day)) career = buyPromotion(career);
+    if (policy === "moneyball" || policy === "development" || policy === "reckless") {
+      const listed = career.contracts.find(row=>row.market?.listed !== undefined);
+      if (listed) {
+        const offer = currentOffer(listed,day);
+        const quote = contractActionQuote(career,listed,day);
+        if (offer && quote.canAccept && (policy==="reckless" || offer.price-offer.fee>=listed.signingFeeEUR)) career = transactContract(career,listed.instance.id,"accept",offer.id);
+        else if (offer) career = transactContract(career,listed.instance.id,"reject",offer.id);
+      } else {
+        const candidate = career.contracts.filter(row=>row.instance && contractActionQuote(career,row,day).canList)
+          .sort((a,b)=>playerValuation(career,b,day).development-playerValuation(career,a,day).development)[0];
+        if (candidate) career = transactContract(career,candidate.instance.id,"list");
+      }
+    }
+  }
+  return career;
+}
+
+function mean(rows) { return rows.length ? rows.reduce((a,b)=>a+b,0)/rows.length : null; }
+function median(rows) {
+  const sorted = rows.slice().sort((a,b)=>a-b);
+  return sorted.length ? (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2 : null;
+}
+
+function seasonRow(career, year, injured, minimum) {
+  const sport = commercialCompetition(career);
+  const post = postseasonView(career);
+  const placements = new Map(finalPlacements(seasonHistory(career),[...sport.ranks].map(([clubId,rank])=>({clubId,rank}))).map(row=>[row.clubId,row.rank]));
+  const books = financialLedgers(career);
+  const day = career.calendar.day;
+  const clubs = teams(career).map(team=>{
+    const book = books.get(team.clubId);
+    const amounts = Object.create(null);
+    let income=0, expense=0;
+    for (const row of book.entries) {
+      const sign = row.direction === "income" ? 1 : -1;
+      amounts[row.category]=(amounts[row.category]??0)+sign*row.amountEUR;
+      if (sign===1) income+=row.amountEUR; else expense+=row.amountEUR;
+    }
+    const opening = team.seasonAccounting?.openingCashEUR ?? team.initialBudgetEur;
+    assert.equal(opening+income-expense,team.budgetEur,`${career.season} ${team.clubId} cash`);
+    assert.equal(new Set(book.entries.map(row=>row.id)).size,book.entries.length);
+    const finance = financialSummary(team);
+    const seasonDepartures=(team.departed??[]).filter(row=>row.day>(team.seasonAccounting?.throughDay??-Infinity));
+    const sales=seasonDepartures.filter(row=>row.reason==="sale").map(({contract,fee,day:saleDay})=>{
+      const offer=contract.market.offer;
+      const wages=playerTerms(team,contract,team.payroll.startDay).flatMap(term=>wageSchedule({...term,cutoff:saleDay},team.payroll.startDay)).reduce((sum,due)=>sum+due.amount,0);
+      const basis=contract.signingFeeEUR+wages+(contract.extensions??[]).reduce((sum,extension)=>sum+extension.fee,0);
+      return [offer.price,fee,basis,offer.market,Number(gameForeignStatus(catalog.get(contract.playerId))==="domestic")];
+    });
+    const roster=team.contracts.map(row=>{
+      const quote=playerValuation(team,row,day);
+      const instance=row.instance;
+      return {value:quote.market,wage:quote.request,age:instanceAge(row,day),ovr:instanceOverall(instance),
+        gained:Object.values(instance.development?.attributes??{}).reduce((sum,n)=>sum+Math.max(0,n),0),
+        loss:(instance.lifecycle?.reviews.at(-1)?.[2]??[]).reduce((sum,n)=>sum+n,0),
+        domestic:gameForeignStatus(catalog.get(row.playerId))==="domestic",
+        xp:instance.development?.training?.trainingXp??0};
+    });
+    const phases=[0,0,0,0];
+    for (const row of roster) phases[row.age<24?0:row.age<31?1:row.age<35?2:3]++;
+    const market=roster.map(row=>row.value), wages=roster.map(row=>row.wage);
+    const developed=roster.filter(row=>row.xp>0);
+    return { club:team.clubId, manager:team.manager?.archetype??"user", rank:placements.get(team.clubId), regularRank:sport.ranks.get(team.clubId),
+      opening, cash:team.budgetEur, free:finance.uncommittedCashEUR,income,expense,
+      playerWages:-(amounts.playerWages??0),staffWages:-(amounts.staffWages??0), arrears:finance.unpaidWagesEUR,
+      playerDue:finance.committedWagesEUR,staffDue:finance.staffCommittedWagesEUR,
+      transfer:(amounts.playerSale??0)+(amounts.transferFee??0)+(amounts.severance??0)+(amounts.extensionFee??0),
+      commercial:commercial.reduce((sum,key)=>sum+(amounts[key]??0),0), marketing:-(amounts.marketing??0),upgrades:-(amounts.upgrade??0),
+      value:market.reduce((sum,n)=>sum+n,0), marketMean:mean(market),marketMedian:median(market),top:Math.max(0,...market),
+      wageMean:mean(wages),wageMedian:median(wages),domesticValue:mean(roster.filter(row=>row.domestic).map(row=>row.value)),
+      foreignValue:mean(roster.filter(row=>!row.domestic).map(row=>row.value)), developingValue:mean(developed.map(row=>row.value)),
+      developedCount:developed.length, meanOVR:mean(roster.map(row=>row.ovr)),gains:mean(roster.map(row=>row.gained)),
+      losses:mean(roster.map(row=>row.loss)), averageAge:mean(roster.map(row=>row.age)), phases, pool:lifecyclePool(team),
+      retired:seasonDepartures.filter(row=>row.reason==="retired").length,
+      deferred:seasonDepartures.filter(row=>row.contract.instance?.lifecycle?.deferred===row.day).length,
+      injuries:injured.get(team.clubId)?.size??0, minimum:minimum.get(team.clubId), sales };
+  });
+  const games=[...(career.simulation?.results??[]).map(row=>[row.ownScore,row.opponentScore,row.administrative]),
+    ...career.world.games.map(row=>[row.homeScore,row.awayScore,row.administrative]),
+    ...career.league.games.map(row=>[row.homeScore,row.awayScore,row.administrative]),
+    ...post.played.map(({game})=>[game.homeScore,game.awayScore,game.administrative])];
+  assert.equal(games.length,sport.fixtures.length);
+  assert.equal(new Set(sport.fixtures.map(row=>row.id)).size,games.length);
+  return {year,season:career.season,champion:post.champion,games:games.length,administrative:games.filter(row=>row[2]).length,
+    averageScore:mean(games.filter(row=>!row[2]).flatMap(row=>row.slice(0,2))), clubs};
+}
+
+async function run(job, out) {
+  const {id,club,count,policy}=job;
+  const file=resolve(out,id+".jsonl");
+  const resume = id==="stress" ? Number(process.env.SBL_LONG_RESUME??0) : 0;
+  let career=createAuditCareer(club,job.seed), completed=0, last, observed;
+  const packs=[];
+  if (resume) {
+    const snapshot=await decodeTransfer(await readFile(resolve(out,`career-${resume}.sblsave`),"utf8"));
+    assert.equal(snapshot.career.careerId,job.seed);
+    const rows=(await readFile(file,"utf8")).trim().split("\n").slice(0,resume);
+    assert.equal(rows.length,resume);
+    assert.equal(JSON.parse(rows.at(-1)).season,snapshot.career.season);
+    await writeFile(file,rows.join("\n")+"\n");
+    packs.push(...snapshot.archives,await makeSeasonArchive(snapshot.career));
+    completed=resume;
+    last=snapshot.career.season;
+    career=advanceGameTime(rollSeason(snapshot.career),"event");
+  } else await writeFile(file,"");
+  try {
+    for(let year=completed+1;year<=count;year++) {
+      const injured=new Map(), minimum=new Map(), preceding=career.calendar.day-1;
+      function observe(game) {
+        observed=game;
+        for(const team of teams(game)) {
+          const seen=injured.get(team.clubId)??new Set();
+          for(const row of team.contracts) for(const injury of row.instance?.wellbeing?.[7]??[]) if(injury[0]>preceding)
+            seen.add(JSON.stringify([row.instance.id,injury[0],injury[3]]));
+          injured.set(team.clubId,seen);
+          const ids=availableMatchday(team.contracts,playerCatalog);
+          if(ids.length>=5) assert.ok(validateMatchday(ids,team.contracts,playerCatalog).valid);
+          minimum.set(team.clubId,Math.min(minimum.get(team.clubId)??Infinity,ids.length));
+        }
+        return game;
+      }
+      career=manage(career,policy,"recruit");
+      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manage(game,policy,"round") : game});
+      const result=seasonRow(career,year,injured,minimum);
+      await appendFile(file,JSON.stringify(result)+"\n");
+      completed=year; last=career.season;
+      if(id==="stress") {
+        const snapshot=makeSnapshot(career);
+        if(checkpoints.includes(year)) {
+          await writeFile(resolve(out,`career-${year}.sblsave`),await encodeTransfer(snapshot,packs));
+          const active=teams(career);
+          await writeFile(resolve(out,`size-${year}.json`),JSON.stringify({year,active:Buffer.byteLength(snapshot.payload),
+            payroll:countBytes(active.map(team=>team.payroll)),contractHistory:countBytes(active.map(team=>[team.departed,team.transactions,team.staff?.expired,team.contracts.map(row=>row.extensions)]))}));
+        }
+        if(year<count) packs.push(await makeSeasonArchive(career));
+      }
+      if(year===count) break;
+      const next = rollSeason(career);
+      assert.ok(followsSeason(next,career));
+      assert.ok(parseCampaign(JSON.stringify(next)),`invalid rollover ${career.season}`);
+      career = advanceGameTime(next,"event");
+      observe(career);
+      assert.ok(parseCampaign(JSON.stringify(career)),`invalid offseason ${career.season}`);
+    }
+    return {...job,completed,last};
+  } catch(error) {
+    if (observed && process.env.SBL_LONG_DEBUG) await writeFile(resolve(out,id+"-last-observed.json"),JSON.stringify(observed));
+    return {...job,completed,last,failure:String(error.stack??error)};
+  }
+}
+
+if(isMainThread) {
+  const out=resolve(process.argv[2]??"/tmp/sbl-long-term");
+  const jobs=leagueClubIds.map((club,i)=>({id:`five-${club}`,club,count:5,policy:policies[i%6],seed:`sbl-long-term:club:${club}`}));
+  for(const [club,policy] of [[leagueClubIds[0],"reserve"],[leagueClubIds[4],"development"],[leagueClubIds[8],"reckless"]])
+    jobs.push({id:`ten-${policy}`,club,count:10,policy,seed:`sbl-long-term:ten:${policy}`});
+  jobs.unshift({id:"stress",club:leagueClubIds[0],count:20,policy:"moneyball",seed:"sbl-long-term:stress"});
+  await mkdir(out,{recursive:true});
+  const queue=jobs.filter(job=>!process.env.SBL_LONG_ONLY || process.env.SBL_LONG_ONLY.split(",").includes(job.id));
+  const results=[];
+  async function consume() {
+    while(queue.length) {
+      const job=queue.shift();
+      const worker=new Worker(new URL(import.meta.url),{workerData:{job,out}});
+      const report=await new Promise(resolve=> {
+        worker.once("message",resolve);
+        worker.once("error",error=>resolve({...job,completed:0,failure:String(error.stack??error)}));
+        worker.once("exit",code=>resolve({...job,completed:0,failure:`Worker exited ${code} before reporting`}));
+      });
+      console.log(JSON.stringify(report));
+      results.push(report);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(Number(process.env.SBL_LONG_WORKERS??4),queue.length)},consume));
+  const report={planned:results.reduce((n,row)=>n+row.count,0), runs: await Promise.all(results.sort((a,b)=>a.id.localeCompare(b.id)).map(async row=>{
+    const persisted=await readFile(resolve(out,row.id+".jsonl"),"utf8").catch(error=>{ if(error.code==="ENOENT") return ""; throw error; });
+    const seasons=persisted.trim().split("\n").filter(Boolean).map(JSON.parse);
+    return {...row,completed:seasons.length,last:seasons.at(-1)?.season,seasons};
+  }))};
+  await writeFile(resolve(out,"results.json"),JSON.stringify(report)+"\n");
+} else parentPort.postMessage(await run(workerData.job,workerData.out));

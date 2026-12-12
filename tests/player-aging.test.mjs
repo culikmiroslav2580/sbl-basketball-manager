@@ -90,3 +90,17 @@ test("late signings begin with an aged physical profile and do not touch earlier
   assert.equal(old.lifecycle,undefined);
   assert.notEqual(signed.id,old.id);
 });
+
+test("the storage validator accepts a bounded age-extended injury without widening legacy injuries", () => {
+  const { afterTraining } = load("../src/lib/players/wellbeing.ts");
+  const { validInstance } = load("../src/lib/players/instances.ts");
+  const athlete=playerCatalog.find(player=>player.id==="sbl26-05-01");
+  const date=day("2044-12-10");
+  const instance=startLifecycle(createInstance("late-injury:1519","levice",athlete),date-100);
+  const updated=afterTraining({playerId:athlete.id,instance,fitness:70,injuryStatus:"healthy"},"high",date).instance;
+  assert.deepEqual(updated.wellbeing[7][0],[date,date+6,0,0,0]);
+  assert.ok(validInstance(updated,instance.id));
+  assert.equal(validInstance({...updated,lifecycle:undefined},instance.id),false);
+  updated.wellbeing[7][0][1]++;
+  assert.equal(validInstance(updated,instance.id),false);
+});

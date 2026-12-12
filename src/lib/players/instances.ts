@@ -62,13 +62,14 @@ const bounded = (value: unknown, min: number, max: number) => typeof value === "
 export function validInstance(value: unknown, expected: string): value is PlayerInstance {
   if (!record(value) || value.version !== 1 || value.id !== expected || typeof value.sourceVersion !== "string"
     || !bounded(value.baseOVR, 1, 99) || !Array.isArray(value.base) || value.base.length !== ATTRIBUTE_KEYS.length
-    || !value.base.every(n => bounded(n, 1, 99)) || value.wellbeing !== undefined && !validWellbeing(value.wellbeing)
-    || value.lifecycle !== undefined && !validLifecycle(value.lifecycle)
+    || !value.base.every(n => bounded(n, 1, 99)) || value.lifecycle !== undefined && !validLifecycle(value.lifecycle)
     || value.potential !== undefined && !validPotential(value.potential, value.baseOVR as number)) return false;
+  const lifecycle = value.lifecycle as PlayerLifecycle | undefined;
+  if (value.wellbeing !== undefined && !validWellbeing(value.wellbeing, lifecycle?.reviews[0][0])) return false;
   const d = value.development;
   if (d === undefined) return true;
   return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)
-    .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98 + ((value.lifecycle as PlayerLifecycle | undefined)?.reviews.at(-1)?.[2][ATTRIBUTE_KEYS.indexOf(key as AttributeKey)] ?? 0))))
+    .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98 + (lifecycle?.reviews.at(-1)?.[2][ATTRIBUTE_KEYS.indexOf(key as AttributeKey)] ?? 0))))
     && (d.training === undefined || validTraining(d.training))
     && (d.xp === undefined || bounded(d.xp, 0, Number.MAX_SAFE_INTEGER))
     && (d.form === undefined || bounded(d.form, 1, 99))

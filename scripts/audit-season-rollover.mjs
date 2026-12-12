@@ -64,26 +64,28 @@ function renew(career) {
   });
   return row ? transactContract(career,row.instance.id,"extend",contractActionQuote(career,row,career.calendar.day).request) : career;
 }
-export function playCurrent(career) {
+export function playCurrent(career, { observe = career => career, manage = career => career, renewContracts = renew } = {}) {
   for (let i=0;i<20;i++) {
-    career=advanceGameTime(career,"event");
-    career=playNextMatch(repair(career),nextScheduledMatch(career).fixtureId,playerCatalog);
+    const fixture = nextScheduledMatch(career);
+    if (fixture?.day !== career.calendar.day) career=advanceGameTime(career,"event");
+    career=manage(career, "preseason", i);
+    career=observe(playNextMatch(repair(career),nextScheduledMatch(career).fixtureId,playerCatalog));
   }
   assertValid(career,"preparation end");
   career=enterLeague(career);
   for (let i=0;i<totalRounds;i++) {
-    career=advanceGameTime(career,"event");
+    career=manage(advanceGameTime(career,"event"), "league", i);
     const id=nextScheduledMatch(career)?.fixtureId ?? byeId(career.league.competitionId,career.league.nextRound);
-    career=playNextMatch(repair(career),id,playerCatalog);
+    career=observe(playNextMatch(repair(career),id,playerCatalog));
   }
   assert.equal(career.league.games.length,165);
   assertValid(career,"league end");
-  career=renew(career);
+  career=renewContracts(career);
   career=enterPostseason(career);
   while (!postseasonView(career).champion) {
     career=advanceGameTime(career,"event");
     const expected=nextScheduledMatch(career)?.fixtureId ?? postseasonDayId(postseasonView(career).pending[0]);
-    career=playNextMatch(repair(career),expected,playerCatalog);
+    career=observe(playNextMatch(repair(career),expected,playerCatalog));
   }
   assertValid(career,"season end");
   return career;
@@ -191,7 +193,7 @@ if (isMainThread && process.argv[1] && import.meta.url === pathToFileURL(process
     worker.once("message",resolve);
   })))).flat();
   console.log(JSON.stringify({ seasons:output.reduce((sum,row)=>sum+row.count,0), runs:output },null,2));
-} else if (!isMainThread) {
+} else if (!isMainThread && Array.isArray(workerData)) {
   const output=[];
   for (const {index,count,policy} of workerData) output.push(await audit(index,count,policy));
   parentPort.postMessage(output);

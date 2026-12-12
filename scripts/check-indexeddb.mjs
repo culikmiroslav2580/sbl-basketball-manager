@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname, resolve } from "node:path";
@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
+import { measureLongTermStorage } from "./long-term-storage.mjs";
 import { measureSeasonArchives } from "./season-archive-stress.mjs";
 import { checkRetirementStorage, checkRolloverStorage, checkRolloverUI } from "./rollover-browser.mjs";
 import { checkSeasonArchives, checkSeasonArchiveUI } from "./season-archive-browser.mjs";
@@ -147,6 +148,11 @@ console.log(JSON.stringify({ completeSeason: { bytes, growth, injuryEntries, fix
 
 const server = createServer((request, response) => {
   if (request.url === "/adapter.js") response.writeHead(200, { "Content-Type": "text/javascript" }).end(bundle);
+  else if (process.env.SBL_LONG_STORAGE && /^\/long-term\/(1|5|10|20)\.sblsave$/.test(request.url)) {
+    const file=resolve(process.env.SBL_LONG_STORAGE,`career-${request.url.split("/").at(-1)}`);
+    if (existsSync(file)) createReadStream(file).pipe(response);
+    else response.writeHead(404).end();
+  }
   else response.writeHead(200, { "Content-Type": "text/html" }).end('<!doctype html><meta charset="utf-8"><script src="/adapter.js"></script>');
 });
 await new Promise((resolve, reject) => {
@@ -164,7 +170,19 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   await page.goto(origin);
   const id = `sbl-manager-test-${randomUUID()}`;
-  if (process.env.SBL_ARCHIVE_STRESS) {
+  if (process.env.SBL_LONG_STORAGE) {
+    const years=(process.env.SBL_LONG_STORAGE_YEARS??"1,5,10,20").split(",").map(Number);
+    assert.ok(years.every(year=>[1,5,10,20].includes(year)));
+    for (const year of years) {
+      const context=await browser.newContext();
+      try {
+        const tab=await context.newPage();
+        await tab.goto(origin);
+        const result=await tab.evaluate(measureLongTermStorage,{ url:`/long-term/${year}.sblsave`, name:id+"-"+year,year,repeats:10 });
+        console.log(JSON.stringify({browser:browser.version(),...result}));
+      } finally { await context.close(); }
+    }
+  } else if (process.env.SBL_ARCHIVE_STRESS) {
     const counts = (process.env.SBL_ARCHIVE_COUNTS ?? "1,5,10,20,50").split(",").map(Number);
     const repeats = Number(process.env.SBL_ARCHIVE_REPEATS ?? 20);
     assert.ok(counts.every(count => Number.isInteger(count) && count > 0) && Number.isInteger(repeats) && repeats > 0);

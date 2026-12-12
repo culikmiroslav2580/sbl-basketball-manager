@@ -87,3 +87,7 @@ Po finále môže používateľ na `/hra/sezona` skontrolovať uzávierku a potv
 ## Fáza 6.1.3 · Starnutie a kariéra hráčov
 
 Hráčske inštancie sa rozvíjajú a starnú vo virtuálnom kalendári. Tréningové XP, historické zmluvy a zápasy zostávajú viazané na inštancie. Profil zobrazuje zdrojovaný vek alebo simulovanú fázu a história klubu eviduje ukončené kariéry. [Krivky](PLAYER_AGING_SYSTEM.md) · [Životný cyklus](PLAYER_CAREER_LIFECYCLE.md) · [Overenie](AGING_BALANCE_REPORT.md)
+
+## Fáza 6.1.4 · Dlhodobý audit
+
+Audit ukončil 105 sezón, vrátane ročníka 2045/46 v záťažovej kariére. Overil 1 155 klubových uzávierok a prenos kariéry s 20 skutočnými archívmi. Oprava validátora umožnila uložiť existujúce vekovo predĺžené zranenia. Ekonomické koeficienty ostali rovnaké. Výsledky zaznamenávajú rast uloženia, postupné starnutie hráčskeho trhu a dôsledky rozdielnych manažérskych politík. [Simulácie a úložisko](LONG_TERM_SIMULATION_REPORT.md) · [Ekonomika](LONG_TERM_ECONOMY_BALANCE.md) · [Generačná obmena](PLAYER_GENERATION_REQUIREMENTS.md)

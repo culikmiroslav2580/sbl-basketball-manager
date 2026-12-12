@@ -22,3 +22,5 @@ Citlivosť vstupného klesá pri vyššej fanúšikovskej základni, lepšej for
 Nové ponuky nesú verziu a pri vytvorení zaznamenajú ponúkanú cenu, poplatok a potrebný podklad k stropu. Existujúca ponuka si drží pôvodnú cenu a poplatok až do expirácie. Záznam návštevnosti nesie verziu iba pri novom vyúčtovaní. Staré záznamy sa počítajú pôvodnou cenovou elasticitou. Existujúce podpisy, mzdy, sponzorské dohody, historické body ocenenia a športové výsledky sa pri aktivácii nemenia. Zápis pokračuje v existujúcej IndexedDB transakcii s kontrolou revízie a formátom exportu.
 
 [Domáce ocenenie](DOMESTIC_PLAYER_VALUATION.md) · [Výsledky auditu](GLOBAL_ECONOMY_BALANCE_REPORT.md)
+
+Fáza 6.1.4 overila konfiguráciu 2 počas 105 ročníkov. Účtovná kontinuita prešla a výsledky zachytili koncentráciu výhod pri agresívnej používateľskej politike. [Dlhodobý audit](LONG_TERM_ECONOMY_BALANCE.md).
