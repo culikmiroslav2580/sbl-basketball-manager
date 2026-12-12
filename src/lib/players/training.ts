@@ -1,3 +1,6 @@
+import { AGING } from "../../data/player-aging";
+import { healthYears, instanceAge } from "./lifecycle";
+import { learningFactor, playerAge } from "./lifecycle-age";
 import { offseason, seasonStart } from "../competition/season-period";
 import { COACHING } from "../../data/coaching-staff";
 import { playerCatalog } from "../../data/players/catalog";
@@ -40,6 +43,8 @@ function credit(instance: PlayerInstance, playerId: string, day: number, source:
   if (!earned) return instance;
   const potential = resolvePotential(profiles.get(playerId), instance);
   const costFactor = potentialCostFactor(potential, instanceOverall(instance));
+  const profile = profiles.get(playerId);
+  const age = instance.lifecycle && profile ? playerAge(profile, day).age : undefined;
   for (const [index, key] of TRAINABLE_ATTRIBUTES.entries()) {
     const bank = progress[key] ?? 0;
     if (!bank) continue;
@@ -48,10 +53,10 @@ function credit(instance: PlayerInstance, playerId: string, day: number, source:
       delete progress[key];
       continue;
     }
-    const increase = value - instance.base[ATTRIBUTE_KEYS.indexOf(key)];
+    const increase = attributes[key] ?? value - instance.base[ATTRIBUTE_KEYS.indexOf(key)];
     const { base, ratingFloor, ratingDivisor, perImprovement } = config.cost;
     const cost = config.xpPrecision * Math.ceil((base + Math.max(0, value - ratingFloor) ** 2 / ratingDivisor
-      + Math.max(0, increase) * perImprovement) * costFactor);
+      + Math.max(0, increase) * perImprovement) * costFactor / (age === undefined ? 1 : learningFactor(age, key)));
     if (bank < cost) continue;
     attributes[key] = increase + 1;
     if (bank === cost || value + 1 === config.attributeCap) delete progress[key];
@@ -117,11 +122,14 @@ export function trainContracts(
       return restPlayer(fitness === contract.fitness ? contract : { ...contract, fitness });
     }
     if (!scheduled || unavailable(contract)) return contract;
-    const intensity = summer || returning(contract, day) ? "low" : assignment.intensity;
+    const health = AGING.health;
+    const age = instanceAge(contract, day);
+    const intensity = summer || returning(contract, day) ? "low"
+      : assignment.intensity === "high" && age !== undefined && age >= health.highAfter && contract.fitness < health.highFitness ? "medium" : assignment.intensity;
     const effort = TRAINING_INTENSITIES[intensity];
-    const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount));
+    const fitness = contract.fitness - Math.round(effort.energy * (1 - energyDiscount) * (1 + healthYears(contract, day) * health.fatiguePerYear));
     if (fitness < config.minPostWorkoutFitness) return contract;
-    const youth = isDocumentedYoung(profiles.get(contract.playerId)) ? coaches.youthXP : 0;
+    const youth = (age === undefined ? isDocumentedYoung(profiles.get(contract.playerId)) : age < AGING.phases[0]) ? coaches.youthXP : 0;
     const generalBonus = combineCoaching(facility.xpBonus, youth, effects.totalTrainingXP);
     const xp = effort.xp * (1 + generalBonus);
     const specialization = assignment.plan === "balanced" ? 0 : config.specialistShare;

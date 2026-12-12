@@ -1,3 +1,4 @@
+import { reviewCareerLifecycle } from "../players/lifecycle";
 import { activateEconomyRules } from "../economy-version";
 import { initializeTransfers } from "../players/transfers";
 import { initializeCommercial } from "../commercial";
@@ -163,7 +164,8 @@ export class ProductionCareerStorage {
     const current = marker ?? { phase: "empty", sourceHash };
     if (!marker) await this.repository.beginProduction(current, guard);
     if (current.phase === "empty") this.fence(source);
-    const career = { ...initializeTransfers(initializeCommercial(initializeAccounting(initializeWorld(activateEconomyRules(createBaseCampaign(clubId)))))), ...(name ? { name } : {}) };
+    const initial = initializeTransfers(initializeCommercial(initializeAccounting(initializeWorld(activateEconomyRules(createBaseCampaign(clubId))))));
+    const career = { ...reviewCareerLifecycle(initial, initial.calendar.day), ...(name ? { name } : {}) };
     await this.repository.createProduction(career, current, expected?.revision, this.guardCutover(source));
     guard();
     return { phase: "ready", career, migrated: current.phase === "active" && current.migrated } as const;

@@ -87,6 +87,14 @@ function ClubHistory({ career }: { career: CampaignCareer }) {
       <h2 className="text-lg font-bold text-white">Aktuálny ročník {career.season}</h2>
       <Link href="/hra/sezona" className="button-secondary mt-3">Otvoriť aktuálnu sezónu</Link>
     </section>
+    <section className="game-panel mt-5 p-4 sm:p-6">
+      <h2 className="text-lg font-bold text-white">Ukončené hráčske kariéry</h2>
+      {career.departed?.some(row => row.reason === "retired")
+        ? <ul className="mt-3 divide-y divide-line">{career.departed.filter(row => row.reason === "retired").slice().reverse().map(({ contract, day }) => <li key={contract.instance?.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+          <Link className="font-bold text-primary underline" href={`/hra/hraci/${contract.playerId}`}>{contract.fullName}</Link><span className="text-muted">{gameDateLabel(day)}</span>
+        </li>)}</ul>
+        : <p className="mt-2 text-sm text-muted">V klube zatiaľ nikto neukončil hernú kariéru.</p>}
+    </section>
     {error && <p role="alert" className="mt-4 text-sm text-accent-light">{error}</p>}
     <section className="game-panel mt-5 p-4 sm:p-6" aria-label="Archivované sezóny">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold text-white">Sezóny</h2>

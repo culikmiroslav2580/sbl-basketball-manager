@@ -12,7 +12,7 @@ export const COACHING_ROLES = {
   physio: { name: "Fyzioterapeut", title: "Physiotherapist", specialty: "Regenerácia a návrat", skills: ["Regenerácia", "Rekonvalescencia"],
     effect: "Lepšia denná obnova kondície, nižšie herné riziko a kratšia absencia.", price: 1.06, callSign: "Relé" },
   youth: { name: "Tréner rozvoja mladých", title: "Youth Development Coach", specialty: "Individuálny rozvoj do 23 rokov", skills: ["Individuálny rozvoj", "Mentoring"],
-    effect: "Viac tréningových XP pre hráčov do 23 rokov s doloženým vekom.", price: .94, callSign: "Horizont" },
+    effect: "Viac tréningových XP vo vývojovej fáze do 23 rokov podľa doloženého veku alebo simulovanej fázy.", price: .94, callSign: "Horizont" },
 } as const;
 
 export type CoachingRole = keyof typeof COACHING_ROLES;

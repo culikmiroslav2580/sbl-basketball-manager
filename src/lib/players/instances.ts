@@ -3,6 +3,7 @@ import { DEVELOPMENT_CONFIG } from "../../data/player-development";
 import { validTraining, type TrainingState } from "./training-state";
 import { estimatePotential, validPotential, type Potential } from "./potential";
 import { validWellbeing, type Wellbeing } from "./wellbeing-state";
+import { regression, validLifecycle, type PlayerLifecycle } from "./lifecycle-age";
 import type { MatchPlayer } from "../simulation/types";
 
 export type PlayerInstance = {
@@ -12,6 +13,7 @@ export type PlayerInstance = {
   baseOVR: number;
   base: number[];
   wellbeing?: Wellbeing;
+  lifecycle?: PlayerLifecycle;
   potential?: Potential;
   development?: {
     attributes?: Partial<Record<AttributeKey, number>>;
@@ -35,8 +37,9 @@ export function createInstance(careerId: string, clubId: string, player: Player,
 
 const weights = [3, 3, 1, 4, 1, 4, 5, 2, 1, 1, 1, 1, 1, 0];
 export function instanceAttribute(instance: PlayerInstance, key: AttributeKey) {
-  const base = instance.base[ATTRIBUTE_KEYS.indexOf(key)];
-  return Math.max(1, Math.min(DEVELOPMENT_CONFIG.attributeCap, base + (instance.development?.attributes?.[key] ?? 0)));
+  const index = ATTRIBUTE_KEYS.indexOf(key);
+  const base = instance.base[index];
+  return Math.max(1, Math.min(DEVELOPMENT_CONFIG.attributeCap, base + (instance.development?.attributes?.[key] ?? 0) - regression(instance, index)));
 }
 
 export function instanceOverall(instance: PlayerInstance) {
@@ -60,11 +63,12 @@ export function validInstance(value: unknown, expected: string): value is Player
   if (!record(value) || value.version !== 1 || value.id !== expected || typeof value.sourceVersion !== "string"
     || !bounded(value.baseOVR, 1, 99) || !Array.isArray(value.base) || value.base.length !== ATTRIBUTE_KEYS.length
     || !value.base.every(n => bounded(n, 1, 99)) || value.wellbeing !== undefined && !validWellbeing(value.wellbeing)
+    || value.lifecycle !== undefined && !validLifecycle(value.lifecycle)
     || value.potential !== undefined && !validPotential(value.potential, value.baseOVR as number)) return false;
   const d = value.development;
   if (d === undefined) return true;
   return record(d) && (d.attributes === undefined || record(d.attributes) && Object.entries(d.attributes)
-    .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98)))
+    .every(([key, n]) => ATTRIBUTE_KEYS.includes(key as AttributeKey) && bounded(n, -98, 98 + ((value.lifecycle as PlayerLifecycle | undefined)?.reviews.at(-1)?.[2][ATTRIBUTE_KEYS.indexOf(key as AttributeKey)] ?? 0))))
     && (d.training === undefined || validTraining(d.training))
     && (d.xp === undefined || bounded(d.xp, 0, Number.MAX_SAFE_INTEGER))
     && (d.form === undefined || bounded(d.form, 1, 99))

@@ -1,3 +1,4 @@
+import { hasRetired } from "./lifecycle";
 import type { SeasonPeriod } from "../competition/season-period";
 import { type EconomyRuleState } from "../../data/economy-calibration";
 import { playerSigningTerms } from "./domestic-value";
@@ -52,7 +53,8 @@ export function signingAssessment(career: Parameters<typeof financialSummary>[0]
   const payrollAfterEUR = current.monthlyPayrollEUR + monthlyWageEUR;
   const reasons: string[] = [];
   if (career.contracts.some((c) => c.playerId === player.id)) reasons.push("Hráč už je na tvojej súpiske.");
-  if (!canSignAgain(career, player.id, career.calendar?.day ?? career.payroll?.through)) reasons.push("Opätovný podpis je možný až po uplynutí ochrannej lehoty.");
+  if (hasRetired(career, player.id)) reasons.push("Hráč v tomto klube ukončil hernú kariéru.");
+  else if (!canSignAgain(career, player.id, career.calendar?.day ?? career.payroll?.through)) reasons.push("Opätovný podpis je možný až po uplynutí ochrannej lehoty.");
   if (current.unpaidWagesEUR > 0) reasons.push("Klub musí najskôr vyrovnať dlžné mzdy.");
   if (cashAfterEUR < 0) reasons.push("Na podpisový poplatok nemáš dostatok hotovosti.");
   const freeAfterEUR = current.uncommittedCashEUR - feeEUR - wagesEUR;

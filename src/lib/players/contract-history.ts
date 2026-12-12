@@ -8,7 +8,7 @@ export type ValuePoint = [day: number, market: number, rights: number];
 export type MarketOffer = { id: string; created: number; expires: number; price: number; fee: number; market: number; rights: number; rulesVersion?: 2; development?: number };
 export type ContractMarket = { history: ValuePoint[]; listed?: number; reviewed?: number; offer?: MarketOffer; offered?: number };
 export type Extension = { day: number; months: number; wage: number; fee: number };
-export type Departure = { contract: OwnedContract; day: number; reason: "sale" | "release" | "expired"; fee: number };
+export type Departure = { contract: OwnedContract; day: number; reason: "sale" | "release" | "expired" | "retired"; fee: number };
 type Ownership = { contracts: OwnedContract[]; departed?: Departure[] };
 
 export function allContracts(team: Ownership) {
@@ -26,5 +26,5 @@ export function instanceOnDay(career: Pick<CampaignCareer, "careerId" | "clubId"
 }
 export function canSignAgain(team: SeasonPeriod & { departed?: Departure[] }, playerId: string, day: number | undefined) {
   const prior = team.departed?.findLast(row => row.contract.playerId === playerId);
-  return !prior || (day !== undefined && day - prior.day >= rules.returnDays && day <= seasonStart(team) + rules.marketCloseDay);
+  return !prior || (prior.reason !== "retired" && day !== undefined && day - prior.day >= rules.returnDays && day <= seasonStart(team) + rules.marketCloseDay);
 }

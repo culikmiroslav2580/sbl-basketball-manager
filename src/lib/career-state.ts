@@ -23,6 +23,7 @@ import { PLAYER_CATALOG_VERSION, playerCatalog } from "../data/players/catalog";
 import { createCalendar, validCalendar, type GameCalendar } from "./game-calendar";
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
+import { validLifecycleTeam } from "./players/lifecycle";
 import { validInstance, instanceId, createInstance } from "./players/instances";
 import { competitionIncome, leagueIncome, validLeague, validPostseason } from "./competition/league-validation";
 import { postseasonView, type Postseason } from "./competition/postseason";
@@ -51,6 +52,7 @@ export type CampaignCareer = EconomyRuleState & SeasonPeriod & {
   contracts: OwnedContract[];
   departed?: Departure[];
   transferStartDay?: number;
+  lifecycleStart?: number;
   transactions: SigningTransaction[];
   confirmedMatchday: string[];
   tactics?: TacticsPlan;
@@ -136,6 +138,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const historical = allContracts(transferClub);
     if (historical.some(c => (c.generation && !c.instance) || (c.instance !== undefined
       && !validInstance(c.instance, instanceId(transferClub.careerId, transferClub.clubId, c.playerId, c.generation))))) return null;
+    if (!validLifecycleTeam(transferClub, transferDay)) return null;
     const transactions = data.transactions as SigningTransaction[];
     if (transactions.length !== historical.length || historical.some((c) => transactions.filter((t) => t.playerId === c.playerId && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length !== 1)) return null;
     if (data.development !== undefined && !isClubDevelopment(data.development)) return null;

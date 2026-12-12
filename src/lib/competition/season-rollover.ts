@@ -1,3 +1,4 @@
+import { reviewCareerLifecycle } from "../players/lifecycle";
 import type { CampaignCareer } from "../career-state";
 import { commercialCompetition } from "../commercial-fixtures";
 import { initializeCommercial } from "../commercial";
@@ -41,13 +42,14 @@ export function rollSeason(source: CampaignCareer): CampaignCareer {
       commercial: carryCommercial(team.commercial!, team.clubId, day, competition),
     })) },
   };
-  return processGameDay(pending, day + 1);
+  const review = day + 1;
+  return processGameDay(reviewCareerLifecycle(pending, review), review);
 }
 
 export function seasonClosure(previous: CampaignCareer) {
   return {
     identity: careerSeason(previous), careerId: previous.careerId, clubId: previous.clubId,
-    startedAt: previous.startedAt, initialBudgetEur: previous.initialBudgetEur, day: previous.calendar.day,
+    startedAt: previous.startedAt, initialBudgetEur: previous.initialBudgetEur, lifecycleStart: previous.lifecycleStart, day: previous.calendar.day,
     cash: new Map([previous, ...(previous.world?.clubs ?? [])].map(team => [team.clubId, team.budgetEur])),
   };
 }
@@ -58,6 +60,8 @@ export function followsClosure(next: CampaignCareer, prior: ReturnType<typeof se
   if (!opening || opening.ordinal !== prior.identity.ordinal + 1 || opening.startYear !== prior.identity.endYear
     || next.careerId !== prior.careerId || next.clubId !== prior.clubId || next.startedAt !== prior.startedAt
     || next.initialBudgetEur !== prior.initialBudgetEur || !next.world) return false;
+  if (prior.lifecycleStart !== undefined && next.lifecycleStart !== prior.lifecycleStart
+    || prior.lifecycleStart === undefined && next.lifecycleStart !== undefined && next.lifecycleStart !== prior.day + 1) return false;
   return prior.cash.size === 11 && [next, ...next.world.clubs].every(team => {
     const book = team.seasonAccounting;
     return !!book && book.previousSeasonId === prior.identity.seasonId && book.throughDay === prior.day

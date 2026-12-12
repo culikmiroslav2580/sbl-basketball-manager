@@ -83,3 +83,7 @@ Na `/hra/historia` možno archivovať ukončený ročník a otvárať jeho súhr
 ## Fáza 6.1.2 · Viacsezónna kariéra
 
 Po finále môže používateľ na `/hra/sezona` skontrolovať uzávierku a potvrdiť vstup do letnej prestávky. IndexedDB v jednej revízne chránenej transakcii pripojí nemenný archív, uloží obnovovací bod a aktivuje nový ročník. Všetkých 11 klubov prenáša skutočnú hotovosť, hráčske inštancie a platné zmluvy. Počas prestávky pokračujú mzdy, spracovanie končiacich zmlúv, tréning a rokovania až do štartu simulovanej prípravy. [Prechod](SEASON_ROLLOVER.md) · [Prestávka](OFFSEASON_SYSTEM.md) · [Výsledky](MULTI_SEASON_TEST_REPORT.md)
+
+## Fáza 6.1.3 · Starnutie a kariéra hráčov
+
+Hráčske inštancie sa rozvíjajú a starnú vo virtuálnom kalendári. Tréningové XP, historické zmluvy a zápasy zostávajú viazané na inštancie. Profil zobrazuje zdrojovaný vek alebo simulovanú fázu a história klubu eviduje ukončené kariéry. [Krivky](PLAYER_AGING_SYSTEM.md) · [Životný cyklus](PLAYER_CAREER_LIFECYCLE.md) · [Overenie](AGING_BALANCE_REPORT.md)

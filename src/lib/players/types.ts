@@ -16,6 +16,7 @@ export type RawPlayer = {
   id: string;
   fullName: string;
   birthDate: string | null;
+  birthYear?: number;
   nationality: string | null;
   foreignPlayerStatus: { status: ForeignStatus; sourceReferenceId: string | null };
   heightCm: number | null;

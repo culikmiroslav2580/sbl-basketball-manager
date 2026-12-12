@@ -7,3 +7,5 @@
 Ak kariéra má aktívny prestupový modul, historický bod sa ukladá každých 14 virtuálnych dní do limitu 32 bodov na inštanciu. Profil a ponuky používajú posledný zaznamenaný odhad. Pred prvým bodom sa zobrazuje počiatočný odhad. Zostávajúce trvanie kontraktu mení hodnotu práv aj medzi dvoma oceneniami. Progres v jednej kariére alebo klube nemení katalógové ceny a ratingy. Mzdová požiadavka pri rokovaní používa rovnaké signály kvality ako trhová hodnota a drží sa medzi 85 % a 150 % pôvodnej katalógovej mzdovej požiadavky podľa kvality inštancie.
 
 Fáza 6.0.4 používa nové koeficienty na budúce historické body a ponuky. Tieto pravidlá dávajú väčšiu váhu skutočnému rozvoju a počítajú aj strategickú hodnotu domácej spôsobilosti. Čísla v pôvodnom opise vyššie popisujú model fázy 6.0.3. [Koeficienty a kompatibilita](ECONOMY_CONFIGURATION.md)
+
+Od fázy 6.1.3 zohľadňujú budúce pravidelné ocenenia virtuálnu kariérnu fázu a oznámený dôchodok. [Životný cyklus](PLAYER_CAREER_LIFECYCLE.md).

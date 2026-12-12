@@ -49,6 +49,9 @@ export function validatePlayerCatalog(input: unknown): { schemaVersion: 1; catal
     }
     const positions = stringArray(row.positions, "positions");
     if (positions.some((p) => !POSITIONS.includes(p as typeof POSITIONS[number])) || new Set(positions).size !== positions.length) fail(`${id}: neplatná pozícia.`);
+    const birthYear = row.birthYear;
+    if (birthYear !== undefined && (typeof birthYear !== "number" || !Number.isInteger(birthYear) || birthYear < 1900 || birthYear > Number(RATING_AS_OF.slice(0, 4)))) fail(`${id}: neplatný rok narodenia.`);
+    if (birthYear !== undefined) supported("birthYear");
     const birthDate = row.birthDate == null ? null : date(row.birthDate, "birthDate");
     if (birthDate && birthDate > RATING_AS_OF) fail(`${id}: dátum narodenia je po referenčnom dátume hry.`);
     const nationality = row.nationality == null ? null : text(row.nationality, "nationality");
@@ -75,7 +78,7 @@ export function validatePlayerCatalog(input: unknown): { schemaVersion: 1; catal
     const foreignPlayerStatus = { status: foreign.status as RawPlayer["foreignPlayerStatus"]["status"], sourceReferenceId: foreign.sourceReferenceId == null ? null : text(foreign.sourceReferenceId, "sourceReferenceId") };
     if (foreignPlayerStatus.status !== "unknown" && !refs.some((ref) => ref.id === foreignPlayerStatus.sourceReferenceId && ref.fields.includes("foreignPlayerStatus"))) fail(`${id}: spôsobilosť vyžaduje samostatný overený zdroj.`);
     const player: RawPlayer = {
-      id, fullName: text(row.fullName, "fullName"), birthDate, nationality, foreignPlayerStatus,
+      id, fullName: text(row.fullName, "fullName"), birthDate, ...(typeof birthYear === "number" ? { birthYear } : {}), nationality, foreignPlayerStatus,
       heightCm, positions: positions as RawPlayer["positions"], realWorldClubId,
       season: text(row.season, "season"), sourceReferences: refs, stats, statsContext,
       notes: stringArray(row.notes ?? [], "notes"),

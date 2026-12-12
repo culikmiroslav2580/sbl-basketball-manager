@@ -16,6 +16,7 @@ import { gameDateLabel } from "../lib/game-calendar";
 import { contractEnd } from "../lib/payroll";
 import { coachContractEnd } from "../lib/coaching-staff-state";
 import { findCoach } from "../data/coaching-staff";
+import { activeLifecycleNotice } from "../lib/players/lifecycle";
 import { instanceOverall } from "../lib/players/instances";
 import { allContracts } from "../lib/players/contract-history";
 import { CalendarControls } from "./calendar-controls";
@@ -47,6 +48,7 @@ function Season({ career }: { career: CampaignCareer }) {
     const start = row.seasonOVR ?? row.instance.baseOVR;
     return [{ id: row.instance.id, name: row.fullName, delta: current - start, current }];
   }).sort((a,b) => b.delta - a.delta).slice(0,5);
+  const retiring = career.contracts.filter(activeLifecycleNotice);
   const expiring = [
     ...career.contracts.map(row => ({ id: row.instance?.id ?? row.playerId, name: row.fullName, day: contractEnd(career, row, career.calendar.day) })),
     ...(career.staff?.hires ?? []).map(row => ({ id: row[0], name: findCoach(row[0])?.name ?? row[0], day: coachContractEnd(row) })),
@@ -66,6 +68,13 @@ function Season({ career }: { career: CampaignCareer }) {
         : career.seasonOpening && <p className="mt-3 text-sm text-muted">Virtuálny rozpis simulovanej súťaže.</p>}
     </header>
     {error && <p role="alert" className="mt-4 text-sm text-accent-light">{error}</p>}
+    {retiring.length > 0 && <section className="game-panel mt-5 p-4 sm:p-6">
+      <h2 className="font-bold text-white">Možný koniec hráčskej kariéry</h2>
+      <p className="mt-2 text-sm text-muted">Títo hráči zvažujú odchod po skončení zmluvy.</p>
+      <ul className="mt-2 space-y-1 text-sm">{retiring.map(row => <li key={row.playerId}>
+        <Link href={`/hra/hraci/${row.playerId}`} className="text-primary underline">{row.fullName}</Link>
+      </li>)}</ul>
+    </section>}
     {history && <>
       <section className="game-panel mt-5 p-4 sm:p-6" aria-label="Sezónny súhrn">
         <h2 className="text-xl font-bold text-white">Súhrn ročníka</h2>

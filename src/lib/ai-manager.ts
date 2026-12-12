@@ -1,3 +1,6 @@
+import { AGING } from "../data/player-aging";
+import { playerAge } from "./players/lifecycle-age";
+import { canSignAgain } from "./players/contract-history";
 import { ECONOMY_CALIBRATION, type EconomyRules } from "../data/economy-calibration";
 import { playerSigningTerms } from "./players/domestic-value";
 import { INITIAL_BUDGET_EUR } from "../data/game-config";
@@ -27,7 +30,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "seasonAccounting" | "seasonOpening" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
+  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -56,7 +59,7 @@ export function managerFor(careerId: string, clubId: string, index: number): Man
     risk: 35 + seed % 56, preference: (seed >>> 9) % 101 };
 }
 
-function score(player: Player, club: AIClub, count: number) {
+function score(player: Player, club: AIClub, count: number, day: number) {
   const { archetype, risk, preference } = club.manager;
   const { offense, defense } = profiles.get(player.id)!;
   const fit = .53 * offense + .47 * defense;
@@ -82,6 +85,17 @@ function score(player: Player, club: AIClub, count: number) {
     case "budget": rating = .75 * fit + .25 * player.overallRating - 3.8 * penalty; break;
     default: rating = .50 * fit + .50 * player.overallRating - 2.9 * penalty;
   }
+  if (club.lifecycleStart !== undefined) {
+    const age = playerAge(player, day).age;
+    const longevity = Math.max(-1, Math.min(1, (AGING.market.veteranAge - age) / AGING.recruiting.window));
+    switch (archetype) {
+      case "youth": rating += longevity * AGING.recruiting.youth; break;
+      case "star": rating += Math.max(-1, 1 - Math.abs(age - AGING.groups.technical.peak) / AGING.recruiting.window) * AGING.recruiting.star; break;
+      case "moneyball": rating += longevity * AGING.recruiting.moneyball; break;
+      case "budget": rating += longevity * AGING.recruiting.budget; break;
+      default: rating += longevity * AGING.recruiting.other;
+    }
+  }
   return rating + noise + (player.positions.length ? preference / 100 : 0);
 }
 
@@ -93,7 +107,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
     let slots = 6 - team.contracts.reduce((n, c) => n + foreign(catalogById.get(c.playerId)!), 0);
-    const rank = (count: number) => playerCatalog.map(p => ({ p, score: score(p, club, count) }))
+    const rank = (count: number) => playerCatalog.map(p => ({ p, score: score(p, club, count, day) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
     const first = rank(0), bench = club.manager.archetype === "star" ? rank(5) : first;
     for (let count = team.contracts.length; count < ROSTER_SIZE; count++) {
@@ -106,7 +120,8 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
         let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
         for (const candidate of signingPools[club.economyRules ?? 1]) {
           if (found === need) break;
-          if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining) continue;
+          if (candidate.id === p.id || pool.has(candidate.id) || foreign(candidate) > remaining
+            || club.lifecycleStart !== undefined && !canSignAgain(team, candidate.id, day)) continue;
           remaining -= foreign(candidate); cost += total(candidate, club.economyRules); wages += playerSigningTerms(club, candidate).monthlyWageEUR; found++;
         }
         const buffer = !emergency && team.manager.archetype === "budget" ? 210000 : 0;

@@ -13,7 +13,7 @@ import { contractActionQuote, extensionFee, initializeTransfers, transactContrac
 import { playerValuation } from "../lib/players/valuation";
 import { CareerScreen } from "./career-screen";
 
-const reason = { sale: "Predaný", release: "Ukončená zmluva", expired: "Zmluva vypršala" } as const;
+const reason = { sale: "Predaný", release: "Ukončená zmluva", expired: "Zmluva vypršala", retired: "Ukončená kariéra" } as const;
 
 export function PlayerContractValue({ career, contract, departedDay }: {
   career: CampaignCareer; contract: OwnedContract; departedDay?: number;

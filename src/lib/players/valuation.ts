@@ -1,3 +1,5 @@
+import { AGING } from "../../data/player-aging";
+import { playerAge } from "./lifecycle-age";
 import { ECONOMY_CALIBRATION, marketRules, type EconomyRuleState } from "../../data/economy-calibration";
 import { domesticScarcity } from "./domestic-value";
 import { TRANSFERS } from "../../data/transfers";
@@ -21,7 +23,8 @@ export function playerValuation(club: EconomyRuleState & { payroll?: Payroll; tr
   const ovr = profile.overallRating;
   const gain = instance ? ATTRIBUTE_KEYS.reduce((sum, key, i) => sum + instanceAttribute(instance, key) - instance.base[i], 0) : 0;
   const potential = resolvePotential(source, instance);
-  const age = documentedPlayerAge(source);
+  const aging = instance?.lifecycle;
+  const age = aging ? playerAge(source, day).age : documentedPlayerAge(source);
   const ratings = playerWellbeing(contract)[6];
   const mean = (index: 1 | 2, neutral: number) => (ratings.reduce((sum, value) => sum + value[index], neutral * config.neutralSamples)) / (ratings.length + config.neutralSamples);
   const score = mean(1, 50), minutes = mean(2, 18);
@@ -32,7 +35,10 @@ export function playerValuation(club: EconomyRuleState & { payroll?: Payroll; tr
     + (age === null ? 0 : clamp(27 - age, -10, 8) * config.age)
     + (score - 50) * config.performance + (minutes - 18) * config.minutes + (form - 50) * config.form;
   const quality = growth + (club.economyRules ? clamp(context, config.contextFloor, config.contextCeiling) : context);
-  const estimate = Math.round(source.marketValueEUR * clamp(1 + quality - (unavailable(contract) ? config.injured : 0), rules.valueMin, rules.valueMax));
+  const model = AGING.market;
+  const lifecycleMarket = aging && age !== null ? clamp((model.youthAge - age) * config.age, 0, model.high)
+    - clamp((age - model.veteranAge) * model.veteranStep, 0, -model.floor) - (aging.notice === undefined ? 0 : model.notice) : 0;
+  const estimate = Math.round(source.marketValueEUR * clamp(1 + quality + lifecycleMarket - (unavailable(contract) ? config.injured : 0), rules.valueMin, rules.valueMax));
   const recorded = refresh ? undefined : contract.market?.history.findLast(point => point[0] <= day);
   const market = recorded?.[1] ?? estimate;
   const premium = club.economyRules ? domesticScarcity(source) * ECONOMY_CALIBRATION.domestic.rights : 0;

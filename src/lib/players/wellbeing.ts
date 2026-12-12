@@ -1,3 +1,5 @@
+import { AGING } from "../../data/player-aging";
+import { healthYears, instanceAge } from "./lifecycle";
 import { COACHING } from "../../data/coaching-staff";
 import { coachingEffects, combineCoaching } from "../coaching-effects";
 import type { CoachingStaff } from "../coaching-staff-state";
@@ -41,7 +43,8 @@ export function recoverPlayers(team: WellbeingTeam, day: number, playerRecovery:
     const returnDay = !stillInjured && returning(contract, day);
     const cap = returnDay ? rules.injury.returningFitnessCap : MAX_ENERGY;
     const rate = stillInjured && injury ? INJURY_LEVELS[injury[2]].recoveryRate : 1;
-    const fitness = Math.min(MAX_ENERGY, contract.fitness + Math.floor(playerRecovery * rate));
+    const reduction = Math.round(playerRecovery * rate * healthYears(contract, day) * AGING.health.recoveryPerYear);
+    const fitness = Math.min(MAX_ENERGY, contract.fitness + Math.floor(playerRecovery * rate) - reduction);
     const updated = { ...contract, fitness: Math.max(contract.fitness, Math.min(cap, fitness)),
       injuryStatus: stillInjured ? "injured" as const : "healthy" as const };
     const prior = contract.instance?.wellbeing;
@@ -59,7 +62,7 @@ function exposure(contract: OwnedContract, day: number, token: string, level: nu
   const [version, form, morale, load, omissions, reason, ratings, injuries, latestMinutes] = playerWellbeing(contract);
   const nextLoad = Math.min(rules.load.max, load + Math.round(amount));
   const injury = rules.injury;
-  const risk = baseRisk * (1 + Math.max(0, injury.fitnessThreshold - contract.fitness) * injury.fitnessRiskScale
+  const risk = baseRisk * (1 + healthYears(contract,day) * AGING.health.riskPerYear) * (1 + Math.max(0, injury.fitnessThreshold - contract.fitness) * injury.fitnessRiskScale
     + Math.max(0, nextLoad - injury.loadThreshold) * injury.loadRiskScale + (returning(contract, day) ? injury.returnRisk : 0))
     * (1 - combineCoaching(level * injury.facilityProtection, coaches.injuryProtection, COACHING.effects.totalProtection));
   const seed = `wellbeing-v${rules.version}:${contract.instance.id}:${day}:${token}`;
@@ -70,7 +73,7 @@ function exposure(contract: OwnedContract, day: number, token: string, level: nu
     : roll < INJURY_LEVELS[0].weight + INJURY_LEVELS[1].weight ? 1 : 2;
   const [minimum, maximum] = INJURY_LEVELS[severity].days;
   const days = minimum + Math.floor(draw(`${seed}:duration`) * (maximum - minimum + 1));
-  const absence = Math.max(injury.minimumDays, Math.round(days * (1 - combineCoaching(level * injury.facilityHealing, coaches.healing, COACHING.effects.totalHealing))));
+  const absence = Math.max(injury.minimumDays, Math.round(days * (1 + Math.max(0, Math.min(AGING.health.capYears, (instanceAge(contract,day) ?? 0) - AGING.health.returnAfter)) * AGING.health.returnScale) * (1 - combineCoaching(level * injury.facilityHealing, coaches.healing, COACHING.effects.totalHealing))));
   const entry: Injury = [day, Math.min(MAX_GAME_DAY, day + absence), severity, source, 0];
   return withWellbeing({ ...contract, injuryStatus: "injured" }, [version, form, morale, nextLoad, omissions, reason,
     ratings, [...injuries.slice(1 - rules.injuryHistoryLimit), entry], latestMinutes]);

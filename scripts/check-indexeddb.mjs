@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { load, playLeague, preparedCareer, preseason, repairInjuryLineup } from "./audit-league-season.mjs";
 import { measureSeasonArchives } from "./season-archive-stress.mjs";
-import { checkRolloverStorage, checkRolloverUI } from "./rollover-browser.mjs";
+import { checkRetirementStorage, checkRolloverStorage, checkRolloverUI } from "./rollover-browser.mjs";
 import { checkSeasonArchives, checkSeasonArchiveUI } from "./season-archive-browser.mjs";
 import { checkTransferStorage, checkTransferUI } from "./transfer-browser.mjs";
 import { checkCommercialStorage, checkCommercialUI } from "./commercial-browser.mjs";
@@ -390,6 +390,7 @@ try {
   console.log(JSON.stringify({ stressFailures: await checkStorageStressFailures(browser, origin, id + "-faults", complete, fixtures[0].expected) }));
   console.log(JSON.stringify({ archives: await page.evaluate(checkSeasonArchives, { id: id + "-archives", complete, fixtures: fixtures.slice(0,5) }) }));
   await checkRolloverStorage(page, id + "-rollover", complete);
+  if (process.env.SBL_AGING_FIXTURE) await checkRetirementStorage(page, id + "-aging", readFileSync(process.env.SBL_AGING_FIXTURE, "utf8"));
   await checkPayrollStorage(page, id + "-payroll", fixtures[0].expected);
   await checkCommercialStorage(page, id + "-commercial", fixtures[1].expected);
   await checkTransferStorage(page, id + "-transfers", fixtures[0].expected);

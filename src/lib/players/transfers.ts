@@ -1,3 +1,5 @@
+import { AGING } from "../../data/player-aging";
+import { activeLifecycleNotice, retirementNotice, retirementDecision } from "./lifecycle";
 import { seasonStart } from "../competition/season-period";
 import { ECONOMY_CALIBRATION, MARKET_RULES, type EconomyRules } from "../../data/economy-calibration";
 import { TRANSFERS as rules } from "../../data/transfers";
@@ -102,7 +104,7 @@ function rotate<T extends Team>(team: T): T {
 function depart<T extends Team>(team: T, row: OwnedContract, day: number, reason: Departure["reason"]): T {
   const offer = reason === "sale" ? currentOffer(row, day)! : undefined;
   const fee = reason === "release" ? releaseFee(team, row, day) : offer?.fee ?? 0;
-  return rotate({ ...team, contracts: team.contracts.filter(contract => contract !== row),
+  return rotate({ ...team, contracts: team.contracts.filter(contract => contract.playerId !== row.playerId),
     departed: [...(team.departed ?? []), { contract: row, day, reason, fee }], budgetEur: team.budgetEur + (offer?.price ?? 0) - fee });
 }
 
@@ -114,7 +116,7 @@ export function contractActionQuote(team: Team, row: OwnedContract, day: number)
   const peak = contractBudgetWage(team, row, day);
   const extensionsThisSeason = row.extensions?.filter(extension => extension.day > (team.seasonAccounting?.throughDay ?? 0)).length ?? 0;
   const extensionReady = openMarket(team, day) && row.instance !== undefined && termEnd > day && termEnd - day <= rules.extensionWindow
-    && extensionsThisSeason < rules.maxExtensions && finance.unpaidWagesEUR === 0;
+    && !activeLifecycleNotice(row) && extensionsThisSeason < rules.maxExtensions && finance.unpaidWagesEUR === 0;
   const canExtendAt = (wage: number) => extensionReady && Number.isSafeInteger(wage) && wage >= rate
     && finance.uncommittedCashEUR >= wage * rules.extensionMonths + extensionFee(wage)
     && finance.budgetedMonthlyPayrollEUR + Math.max(0, wage - peak) <= finance.monthlyWageCapacityEUR;
@@ -169,7 +171,13 @@ export function transactContract(career: CampaignCareer, id: string, action: Act
 function daily<T extends Team>(team: T, day: number): T {
   if (team.transferStartDay === undefined) return team;
   let next = team;
-  for (const row of team.contracts) if (contractEnd(team, row, day) <= day) next = depart(next, row, day, "expired");
+  for (const row of team.contracts) if (contractEnd(team, row, day) <= day) {
+    const decision = retirementDecision(next, row, day);
+    next = depart(next, decision.row, day, decision.retired ? "retired" : "expired");
+  }
+  if (team.contracts.some(row => row.instance?.lifecycle)) {
+    next = { ...next, contracts: next.contracts.map(row => retirementNotice(row, day, contractEnd(next, row, day))) };
+  }
   if (day > seasonStart(team) + rules.marketCloseDay) return next;
   return { ...next, contracts: next.contracts.map(row => updateMarket(next, row, day)) };
 }
@@ -296,7 +304,7 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
   const archive = team.departed ?? [];
   if (!archive.every((row, i) => row && validContract(row.contract) && isGameDay(row.day) && row.day >= initial
     && row.day >= (archive[i - 1]?.day ?? initial) && row.day <= day
-    && ["sale", "release", "expired"].includes(row.reason) && (row.reason === "expired" || row.day <= seasonStart(team) + rules.marketCloseDay))) return false;
+    && ["sale", "release", "expired", "retired"].includes(row.reason) && (row.reason === "expired" || row.reason === "retired" || row.day <= seasonStart(team) + rules.marketCloseDay))) return false;
   if (team.contracts.filter(row => row.market?.listed !== undefined).length > rules.listingLimit) return false;
   const byPlayer = new Map<string, number>();
   for (const row of [...archive.map(record => record.contract), ...team.contracts]) {
@@ -306,7 +314,7 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
     const end = archive.find(record => record.contract === row)?.day ?? day;
     const previous = archive.find(record => record.contract.playerId === row.playerId && (record.contract.generation ?? 0) === generation - 1);
     const started = contractualDay(row.signedAt);
-    if (generation && (!previous || started === undefined || started > end || started - previous.day < rules.returnDays)) return false;
+    if (generation && (!previous || previous.reason === "retired" || started === undefined || started > end || started - previous.day < rules.returnDays)) return false;
     if (row.extensions !== undefined) {
       if (!Array.isArray(row.extensions) || row.extensions.length > (team.seasonOpening?.ordinal ?? 1) * rules.maxExtensions) return false;
       for (const [i, extension] of row.extensions.entries()) {
@@ -330,6 +338,10 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
     const termEnd = contractEnd(team, contract, day);
     if (reason === "sale") return day < termEnd && fee === currentOffer(contract, day)?.fee && integer(fee, 0);
     if (reason === "release") return day < termEnd && fee === releaseFee(team, contract, day);
+    if (reason === "retired") {
+      const notice = contract.instance?.lifecycle?.notice;
+      if (notice === undefined || day - notice < AGING.retirement.noticeDays || contract.instance?.lifecycle?.deferred !== undefined) return false;
+    }
     return day >= termEnd && fee === 0;
   });
 }

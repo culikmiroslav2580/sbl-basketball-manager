@@ -14,6 +14,7 @@ import { validContract } from "./career-state";
 import { isClubDevelopment } from "./club-development-state";
 import { preseasonCompetition, preseasonSchedule } from "./competition/preseason";
 import { matchNet, type CompactLine, type GameWorld } from "./game-world";
+import { validLifecycleTeam } from "./players/lifecycle";
 import { instanceId, validInstance } from "./players/instances";
 import { financialSummary } from "./players/economy";
 import { cannotField } from "./players/roster";
@@ -40,7 +41,7 @@ function validClub(team: AIClub, careerId: string, season: string, day: number, 
   if (team.transactions.length !== historical.length || !historical.every(c => validInstance(c.instance, instanceId(careerId, team.clubId, c.playerId, c.generation))
     && team.transactions.filter(t => t?.type === "signing" && t.playerId === c.playerId
       && t.amountEUR === c.signingFeeEUR && t.date === c.signedAt).length === 1)) return false;
-  if (!validPayroll(team, day, payrollStart) || (payrollStart === undefined && team.payroll !== undefined)) return false;
+  if (!validLifecycleTeam(team, day) || !validPayroll(team, day, payrollStart) || (payrollStart === undefined && team.payroll !== undefined)) return false;
   const finance = financialSummary(team);
   return finance.monthlyPayrollEUR <= finance.monthlyWageCapacityEUR && (team.payroll !== undefined || finance.uncommittedCashEUR >= 0)
     && isTacticsPlan(team.tactics) && (validateTactics(team.tactics, team, playerCatalog).valid
@@ -60,14 +61,14 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod & { lifecycleStart?: number }): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
   const byId = new Map(world.clubs.map(team => [team?.clubId, team]));
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
-    return team && team.economyRules === economyRules
+    return team && team.economyRules === economyRules && team.lifecycleStart === period?.lifecycleStart
       && (period?.seasonAccounting ? validPeriod(team.seasonAccounting, day, team.seasonOpening)
         && JSON.stringify(team.seasonOpening) === JSON.stringify(period.seasonOpening)
         && team.seasonAccounting.previousSeasonId === period.seasonAccounting.previousSeasonId

@@ -38,3 +38,5 @@ Voliteľný stav tréningu verzie 1 je v každej hráčskej inštancii. Ukladá 
 Staršie kariéry bez tohto poľa začnú s nulovými tréningovými a zápasovými XP a bez používateľského plánu. Existujúci individuálny atribútový rozdiel sa zachová. História pred aktualizáciou sa ďalej číta z uložených zápasov. Denný kontrolný bod, nemenné identifikátory odohraných zápasov a existujúci zámok zápisu s kontrolou revízie bránia opakovaniu. Ak úložisko odmietne zápis, aktívne uloženie zostane zachované.
 
 Koeficienty sú v `src/data/player-development.ts`. Pozri [výsledky kalibrácie](TRAINING_BALANCE_REPORT.md) a [architektúru hráčskych inštancií](PLAYER_INSTANCE_ARCHITECTURE.md).
+
+Od fázy 6.1.3 upravujú kariérne krivky cenu zlepšenia jednotlivých atribútov. [Starnutie a dlhodobý vývoj](PLAYER_AGING_SYSTEM.md).

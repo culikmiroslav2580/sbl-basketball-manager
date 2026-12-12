@@ -110,7 +110,51 @@ export async function checkRolloverUI(browser, base, complete) {
       await page.getByRole("heading",{name:"Konečná ligová tabuľka"}).waitFor();
       await page.getByRole("combobox",{name:"Zápas",exact:true}).selectOption({index:1});
       await page.getByRole("region",{name:"Historický zápas"}).waitFor();
-      console.log(`PASS rollover UI ${width}px`);
+      await page.getByRole("heading",{name:"Ukončené hráčske kariéry"}).waitFor();
+      const active = (await readCareer(page)).payload;
+      const player = active.contracts.find(row=>row.instance?.lifecycle) ?? active.departed.find(row=>row.contract.instance?.lifecycle)?.contract;
+      assert.ok(player);
+      await page.goto(base+`/hra/hraci/${player.playerId}`);
+      await page.getByRole("heading",{name:"Životný cyklus hráča"}).first().waitFor();
+      await page.getByRole("button",{name:"Načítať kariérne štatistiky"}).first().click();
+      await page.getByText("Kariéra v klube",{exact:true}).first().waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      console.log(`PASS rollover and lifecycle UI ${width}px`);
     } finally { await context.close(); }
   }
+}
+
+export async function checkRetirementStorage(page, name, document) {
+  const result = await page.evaluate(async ({ name, document }) => {
+    const { IndexedDBCareerRepository, CareerManager, decodeTransfer } = globalThis.sblStorageTest;
+    const repo = new IndexedDBCareerRepository(name);
+    const clean = new IndexedDBCareerRepository(name+"-clean");
+    const manager = new CareerManager(repo);
+    const retired = career => [career, ...career.world.clubs].flatMap(team => (team.departed ?? []).filter(row => row.reason === "retired"));
+    function equal(actual, expected, message) {
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(message);
+    }
+    try {
+      const expected = await decodeTransfer(document);
+      const old = retired(expected.career);
+      if (!old.length) throw new Error("Missing retirements in completed careers");
+      await repo.importCareer(document);
+      const imported = await repo.loadCareer(expected.career.careerId);
+      equal(imported,expected.career,"initial import changed the completed career");
+      const exported = await repo.exportCareer(imported.careerId);
+      await clean.importCareer(exported);
+      const transported = await clean.loadCareer(imported.careerId);
+      equal(transported,imported,"lost lifecycle state during export/import");
+      equal((await clean.listSeasons(transported.careerId)).length,4,"missing four archive manifests");
+      const copy = await manager.duplicate(imported,"Vývoj hráčov");
+      const duplicated = await repo.loadCareer(copy.careerId);
+      equal(retired(duplicated).map(row=>row.contract.instance.lifecycle),old.map(row=>row.contract.instance.lifecycle),"copy lost retired reviews");
+      if (retired(duplicated).some(row=>JSON.parse(row.contract.instance.id)[0]!==copy.careerId)) throw new Error("copy did not rebind retired ID");
+      const backup = await manager.backup(imported);
+      const restored = await manager.restore(imported,backup.backupId);
+      equal(await repo.loadCareer(imported.careerId),{...imported,revision:restored.revision},"backup lost retirement records");
+      return { bytes:new Blob([exported]).size, archives:4, retired:old.length };
+    } finally { await Promise.all([repo.close(),clean.close()]); }
+  },{ name, document });
+  console.log(JSON.stringify({retirement:result}));
 }

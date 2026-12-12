@@ -1,3 +1,5 @@
+import { AGING } from "../../data/player-aging";
+import { instanceAge } from "./lifecycle";
 import { WELLBEING } from "../../data/player-wellbeing";
 import { playerWellbeing, returning, unavailable } from "./wellbeing-state";
 import { playerCatalog } from "../../data/players/catalog";
@@ -22,6 +24,9 @@ export function aiTrainingPlan(club: AIClub, day = gameStart) {
     const instance = contract.instance;
     if (!instance || unavailable(contract) || returning(contract, day) || contract.fitness < ai.recoveryBelow
       || playerWellbeing(contract)[3] >= WELLBEING.ai.restLoad || playerWellbeing(contract)[2] < WELLBEING.ai.lowMorale) return { plan: "recovery", intensity: "low" };
+    const age = instanceAge(contract, day);
+    if (age !== undefined && age >= AGING.health.highAfter && contract.fitness < AGING.health.highFitness) return { plan: "recovery", intensity: "low" };
+    const young = age === undefined ? isDocumentedYouth(contract.playerId) : age < AGING.phases[0];
     const starter = starters.has(contract.playerId);
     const attribute = (key: Parameters<typeof instanceAttribute>[1]) => instanceAttribute(instance, key);
     switch (club.manager.archetype) {
@@ -38,7 +43,7 @@ export function aiTrainingPlan(club: AIClub, day = gameStart) {
         const weakest = options.reduce((a, b) => a[1] <= b[1] ? a : b);
         return { plan: weakest[0], intensity: "medium" };
       }
-      case "youth": return { plan: "balanced", intensity: isDocumentedYouth(contract.playerId) ? "high" : "medium" };
+      case "youth": return { plan: "balanced", intensity: young ? "high" : "medium" };
       case "budget": return { plan: "balanced", intensity: starter ? "medium" : "low" };
       case "balanced": return DEFAULT_TRAINING;
     }

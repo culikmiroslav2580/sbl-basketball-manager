@@ -5,6 +5,9 @@ import type { CampaignCareer } from "../lib/career-state";
 import { mutateCareer } from "../lib/career";
 import { signPlayer } from "../lib/players/campaign-actions";
 import { ECONOMY_CONFIG, financialSummary, signingAssessment } from "../lib/players/economy";
+import { AGING } from "../data/player-aging";
+import { playerAge } from "../lib/players/lifecycle-age";
+import { lifecycleLabel } from "../lib/players/lifecycle";
 import type { Player } from "../lib/players/types";
 import { CURRENT_ECONOMY_RULES } from "../data/economy-calibration";
 import { formatBudget } from "../data/clubs";
@@ -37,6 +40,7 @@ export function SigningControl({ player, career, onSigned }: { player: Player; c
         <p className="eyebrow text-accent-light">POTVRDENIE ZMLUVY · HERNÁ EKONOMIKA</p>
         <h2 tabIndex={-1} id={`sign-${player.id}`} className="mt-3 text-2xl font-extrabold tracking-tight text-primary">{player.fullName}</h2>
         <p className="mt-3 text-xs leading-6 text-muted">Fiktívne herné sumy. Nie sú skutočnou prestupovou cenou ani platom hráča. Zmluva bude platiť iba v tejto kampani.</p>
+        {career.lifecycleStart !== undefined && playerAge(player, career.calendar.day).age >= AGING.retirement.earliest && <p className="mt-3 text-xs text-accent-light">{lifecycleLabel(player, career.calendar.day)}. Po skončení zmluvy môže hráč ukončiť hernú kariéru.</p>}
         {assessment.feeEUR > player.marketValueEUR && <p className="mt-3 text-xs text-primary">Príplatok za strategickú hodnotu domáceho hráča · {formatBudget(assessment.feeEUR - player.marketValueEUR)}</p>}
         <dl className="mt-6 space-y-3 border-y border-line py-5 text-sm">
           {[
