@@ -6,9 +6,9 @@ import { ATTRIBUTE_KEYS, type AttributeKey, type Player } from "./types";
 
 export type PlayerFilters = {
   search: string; position: string; nationality: string; minAge: string; maxAge: string;
-  club?: string; origin?: string; minOverall: string; maxValue: string; maxWage: string; sort: string;
+  club?: string; origin?: string; minPotential?: string; minOverall: string; maxValue: string; maxWage: string; sort: string;
 };
-export const EMPTY_FILTERS: PlayerFilters = { search: "", club: "", position: "", nationality: "", minAge: "", maxAge: "", minOverall: "", maxValue: "", maxWage: "", sort: "overallRating:desc" };
+export const EMPTY_FILTERS: PlayerFilters = { search: "", club: "", position: "", nationality: "", minAge: "", maxAge: "", minPotential: "", minOverall: "", maxValue: "", maxWage: "", sort: "overallRating:desc" };
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("sk");
 
 export function searchPlayers(players: Player[], ownedIds: string[], f: PlayerFilters, career?: { season: string; calendar: { day: number } }) {
@@ -27,6 +27,7 @@ export function searchPlayers(players: Player[], ownedIds: string[], f: PlayerFi
       && (!f.nationality || (f.nationality === "unknown" ? p.nationality === null : p.nationality === f.nationality))
       && (!f.minAge || (age !== null && age >= Number(f.minAge)))
       && (!f.maxAge || (age !== null && age <= Number(f.maxAge)))
+      && (!f.minPotential || resolvePotential(p)[2]>=Number(f.minPotential))
       && (!f.minOverall || p.overallRating >= Number(f.minOverall))
       && (!f.maxValue || p.marketValueEUR <= Number(f.maxValue))
       && (!f.maxWage || p.monthlyWageEUR <= Number(f.maxWage));

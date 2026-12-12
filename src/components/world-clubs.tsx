@@ -1,4 +1,5 @@
 "use client";
+import { visiblePlayer } from "../lib/scouting";
 import { useState } from "react";
 import { findClub, formatBudget } from "../data/clubs";
 import { resolveCatalogPlayer } from "../lib/players/generation";
@@ -23,7 +24,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
   const finance = financialSummary(team);
   const roster = team.contracts.flatMap(contract => {
     const source = resolveCatalogPlayer(contract.playerId);
-    return source ? [{ contract, player: currentProfile(source, contract.instance) }] : [];
+    return source ? [{ contract, player: !own && source.generated ? visiblePlayer(career,source) : currentProfile(source, contract.instance) }] : [];
   });
   const average = roster.length ? Math.round(roster.reduce((sum, row) => sum + row.player.overallRating, 0) / roster.length) : null;
   const preparation = preseasonCompetition(career.clubId, career.season, career.simulation?.results ?? [], career.world?.games).games;
@@ -56,7 +57,7 @@ export function WorldClubs({ career }: { career: CampaignCareer }) {
         const totals = statistics.get(contract.instance?.id ?? instanceId(career.careerId, selected, player.id));
         return <li key={player.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs">
           <span className="font-bold text-primary">{player.fullName}</span>
-          <span className="text-muted">{role ? `Základ · ${role}` : team.confirmedMatchday.includes(player.id) ? "Lavička" : "Mimo nominácie"} · OVR {player.overallRating} · energia {contract.fitness}{totals && ` · ${totals.games} záp. · ${totals.points} bodov`}</span>
+          <span className="text-muted">{role ? `Základ · ${role}` : team.confirmedMatchday.includes(player.id) ? "Lavička" : "Mimo nominácie"} · {!own && player.generated?"odhad ":""}OVR {player.overallRating} · energia {contract.fitness}{totals && ` · ${totals.games} záp. · ${totals.points} bodov`}</span>
         </li>;
       })}
     </ul>

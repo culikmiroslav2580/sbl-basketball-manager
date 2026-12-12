@@ -15,7 +15,7 @@ import { financialLedgers } from "../lib/financial-ledger";
 import { gameDateLabel } from "../lib/game-calendar";
 import { contractEnd } from "../lib/payroll";
 import { coachContractEnd } from "../lib/coaching-staff-state";
-import { findCoach } from "../data/coaching-staff";
+import { findStaff } from "../data/scouts";
 import { activeLifecycleNotice } from "../lib/players/lifecycle";
 import { instanceOverall } from "../lib/players/instances";
 import { allContracts } from "../lib/players/contract-history";
@@ -51,7 +51,7 @@ function Season({ career }: { career: CampaignCareer }) {
   const retiring = career.contracts.filter(activeLifecycleNotice);
   const expiring = [
     ...career.contracts.map(row => ({ id: row.instance?.id ?? row.playerId, name: row.fullName, day: contractEnd(career, row, career.calendar.day) })),
-    ...(career.staff?.hires ?? []).map(row => ({ id: row[0], name: findCoach(row[0])?.name ?? row[0], day: coachContractEnd(row) })),
+    ...(career.staff?.hires ?? []).map(row => ({ id: row[0], name: findStaff(row[0])?.name ?? row[0], day: coachContractEnd(row) })),
   ].sort((a,b) => a.day - b.day).filter(row => row.day <= Math.max(preparation, career.calendar.day + 60));
 
   async function continueSeason() {

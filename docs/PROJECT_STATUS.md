@@ -95,3 +95,9 @@ Audit ukončil 105 sezón, vrátane ročníka 2045/46 v záťažovej kariére. O
 ## Fáza 7.1 · Generačná obmena
 
 Od prvého ďalšieho ročníka pripája kariéra vlastné deterministické kohorty po šiestich fiktívnych hráčoch. Trh odlišuje pôvodné identity a nové talenty. Nezávislé hráčske inštancie používajú existujúce zmluvy, tréning, starnutie a nomináciu. [Systém generovania](PLAYER_GENERATION_SYSTEM.md) · [Archetypy](GENERATED_PLAYER_ARCHETYPES.md) · [Kalibrácia](GENERATION_BALANCE_REPORT.md)
+
+## Fáza 7.2 · Skauting
+
+Kancelária na `/hra/skauting` spravuje 24 fiktívnych skautov, tri platené úrovne reportov a zoznam sledovaných hráčov. Trh a nábor AI používajú odhady vlastného klubu. Reporty sa dokončujú vo virtuálnom kalendári a prenášajú sa v uloženiach kariéry. Izolovaná vzorka 12 000 talentov a 45 párovaných sezón sú v kalibračnom reporte.
+
+[Systém skautingu](SCOUTING_SYSTEM.md) · [Informačný model](SCOUTING_INFORMATION_MODEL.md) · [Kalibrácia](SCOUTING_BALANCE_REPORT.md)

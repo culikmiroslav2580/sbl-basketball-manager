@@ -1,0 +1,7 @@
+# Model skautských informácií
+
+Herný engine používa skutočné atribúty inštancie a interný modelový potenciál. Pri nepodpísanom generovanom hráčovi používa trh, profil, prehľad iných klubov, shortlist aj nábor AI odhad vlastného klubu. Filtre a zoradenie používajú tie isté hodnoty. Verejné štatistiky pôvodných hráčov sú stále dostupné. Katalógové ceny a zmluvné požiadavky sú verejné obchodné údaje a súvisia s kvalitou hráča.
+
+Základná informácia bez plateného reportu obsahuje hrubý herný odhad. Platený report používa deterministickú chybu viazanú na klub, katalógového hráča a hodnotenú veličinu. Vplyv chyby sa mení s kvalitou, špecializáciou, úrovňou reportu a počtom predošlých pozorovaní. Opakovanie zmenšuje hornú hranicu chyby s klesajúcim prínosom. Smer chyby sa neprežrebúva. Reporty zachovávajú dátum a výsledok z dokončenia. Komplexný report dopĺňa odhad vhodného herného zamerania z atribútov, orientačné vekové riziko a náborové odporúčanie.
+
+Interval potenciálu opisuje neistotu pri odhade interného modelového stropu. Výsledný rozvoj je samostatne neistý a závisí od tréningu, herných minút, zdravia a starnutia. Report sprístupňuje iba interval. Údaje generovaných hráčov a skautov sú fiktívne. Lokálny singleplayer môže skryť interné hodnoty v zobrazení. Pri skúmaní IndexedDB alebo zdrojového kódu si používateľ môže interné hodnoty odvodiť. Serverové utajenie patrí do multiplayera.

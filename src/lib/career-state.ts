@@ -1,3 +1,4 @@
+import { taskCosts, validScouting, type Scouting } from "./scouting";
 import { resolveCatalogPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { financialLedgers } from "./financial-ledger";
@@ -60,6 +61,7 @@ export type CampaignCareer = EconomyRuleState & SeasonPeriod & {
   tactics?: TacticsPlan;
   simulation?: SimulationState;
   development?: ClubDevelopment;
+  scouting?: Scouting;
   staff?: CoachingStaff;
   economy?: ClubEconomy;
   playerMarket?: PlayerMarketState;
@@ -182,7 +184,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     if (staff !== undefined && !validStaff(staff, data.initialBudgetEur, day)) return null;
     const staffTotals = staffFinances(staff, data.initialBudgetEur);
     const accounting = data as unknown as CampaignCareer;
-    if (!validPayroll(accounting, day)) return null;
+    if (!validScouting(accounting,day) || !validPayroll(accounting, day)) return null;
     const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
     if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules, accounting))) return null;
     const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;
@@ -196,7 +198,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
         return team.budgetEur !== book.openingCashEUR + book.entries.reduce((sum, row) =>
           sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0);
       })) return null;
-    } else if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub)) return null;
+    } else if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub) - taskCosts(accounting)) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;
       const lastPurchase = development?.purchases.at(-1);

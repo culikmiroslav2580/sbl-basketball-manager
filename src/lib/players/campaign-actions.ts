@@ -1,4 +1,5 @@
 import { resolveCatalogPlayer, withGenerated } from "./generation";
+import { marketCatalog } from "./market-rounds";
 import { gameDate } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
 import { ECONOMY_MODEL_VERSION, signingAssessment } from "./economy";
@@ -8,9 +9,10 @@ import { recruitLifecycle } from "./lifecycle";
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season">;
+type SigningClub = Pick<CampaignCareer, "playerMarket" | "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
+  if (player.scoutRange) player = marketCatalog(career,[resolveCatalogPlayer(player.id)!])[0];
   const assessment = signingAssessment(career, player);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
   if (player.id.startsWith("gen1-")) player = resolveCatalogPlayer(player.id)!;

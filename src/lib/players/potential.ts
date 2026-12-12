@@ -28,6 +28,7 @@ export function isDocumentedYoung(player: Pick<Player, "birthDate" | "sourceRefe
 }
 
 export function estimatePotential(player: Player | undefined, base: number): Potential {
+  if (player?.scoutRange) return player.scoutRange;
   const ceiling = Math.max(base, POTENTIAL.projectionLimit);
   const range = (lower: number, upper: number, modeled: 0 | 1): Potential =>
     [1, Math.min(ceiling, base + lower), Math.min(ceiling, base + upper), modeled];

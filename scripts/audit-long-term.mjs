@@ -32,6 +32,28 @@ const { seasonHistory, finalPlacements } = load("../src/lib/competition/season-h
 const { makeSeasonArchive } = load("../src/lib/storage/season-archive.ts");
 const { decodeTransfer, encodeTransfer, makeSnapshot } = load("../src/lib/storage/career-transfer.ts");
 
+const { hireScout, orderReport, activeScouts, visiblePlayer, taskCosts }=load("../src/lib/scouting.ts");
+const { scouts, findScout }=load("../src/data/scouts.ts");
+const { allStaffContracts, coachContractEnd }=load("../src/lib/coaching-staff-state.ts");
+
+function scoutCamp(game,tier) {
+  if(!tier) return game;
+  const s=scouts[tier===1?5:23];
+  const day=game.calendar.day;
+  const f=financialSummary(game);
+  if(!activeScouts(game).length && f.uncommittedCashEUR>20000 && !f.unpaidWagesEUR && f.staffMonthlyPayrollEUR+s.monthlyWageEUR<=f.staffMonthlyCapacityEUR)
+    game=hireScout(game,s.id,day);
+  const contract=activeScouts(game)[0];
+  if(!contract) return game;
+  const cohort=careerCatalog(game).filter(p=>p.generated?.entryYear===Number(game.season.slice(0,4)));
+  for(const p of cohort.slice(0,3)){
+    if(game.calendar.day+22>=Math.min(coachContractEnd(contract),game.seasonOpening.startDay) || financialSummary(game).uncommittedCashEUR<850) break;
+    game=orderReport(game,p.id,s.id,tier===1?0:2,game.calendar.day);
+    const due=game.scouting.tasks.at(-1).due;
+    while(game.calendar.day<due) game=advanceGameTime(game,"day");
+  }
+  return game;
+}
 const policies = ["reserve","star","development","moneyball","investment","reckless"];
 const teams = career => [career, ...career.world.clubs];
 const countBytes = data => Buffer.byteLength(JSON.stringify(data));
@@ -65,11 +87,11 @@ function manage(career, policy, stage) {
     const priority = player => {
       const offer = signingAssessment(career,player);
       if (policy === "star" || policy === "reckless") return player.overallRating;
-      if (policy === "development") return player.overallRating - playerAge(player,day).age * 2.8;
+      if (policy === "development") return (player.scoutRange ? .5*player.overallRating+.25*(player.scoutRange[1]+player.scoutRange[2]) : player.overallRating) - playerAge(player,day).age * 2.8;
       if (policy === "moneyball") return player.overallRating / Math.max(1000,offer.totalCostEUR);
       return -offer.totalCostEUR;
     };
-    const pool = careerCatalog(career).map(player=>({player,score:priority(player)})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
+    const pool = careerCatalog(career).map(player=>({player,score:priority(visiblePlayer(career,player))})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
     let foreign = career.contracts.filter(row=>gameForeignStatus(resolveCatalogPlayer(row.playerId))!=="domestic").length;
     for (const {player} of pool) {
       if (career.contracts.length >= setting.slots) break;
@@ -223,6 +245,12 @@ async function run(job, out) {
       career=manage(career,policy,"recruit");
       career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manage(game,policy,"round") : game});
       const result=seasonRow(career,year,injured,minimum);
+      if(job.tier!==undefined) {
+        const scouts=allStaffContracts(career.staff).filter(row=>findScout(row[0]));
+        result.cost=taskCosts(career)+scouts.reduce((n,[,fee,rate,months,start])=>n+fee+wageSchedule({rate,months,start},career.payroll.startDay).filter(r=>r.day<=career.calendar.day).reduce((a,r)=>a+r.amount,0),0);
+        result.reports=career.scouting?.tasks.length??0;
+        result.aiReports=career.world.clubs.reduce((n,c)=>n+(c.scouting?.tasks.length??0),0);
+      }
       await appendFile(file,JSON.stringify(result)+"\n");
       completed=year; last=career.season;
       if(id==="stress") {
@@ -239,7 +267,7 @@ async function run(job, out) {
       const next = rollSeason(career);
       assert.ok(followsSeason(next,career));
       assert.ok(parseCampaign(JSON.stringify(next)),`invalid rollover ${career.season}`);
-      career = advanceGameTime(next,"event");
+      career = advanceGameTime(scoutCamp(next,job.tier),"event");
       observe(career);
       assert.ok(parseCampaign(JSON.stringify(career)),`invalid offseason ${career.season}`);
     }
@@ -256,6 +284,9 @@ if(isMainThread) {
   for(const [club,policy] of [[leagueClubIds[0],"reserve"],[leagueClubIds[4],"development"],[leagueClubIds[8],"reckless"]])
     jobs.push({id:`ten-${policy}`,club,count:10,policy,seed:`sbl-long-term:ten:${policy}`});
   jobs.unshift({id:"stress",club:leagueClubIds[0],count:20,policy:"moneyball",seed:"sbl-long-term:stress"});
+  if(process.env.SBL_SCOUT_AUDIT) jobs.splice(0,jobs.length,...["development","moneyball","star"].flatMap((policy,index)=>[0,1,2].map(tier=>({
+    id:policy+"-"+tier,club:leagueClubIds[index],policy,tier,count:5,seed:"sbl-scout-"+policy
+  }))));
   await mkdir(out,{recursive:true});
   const queue=jobs.filter(job=>!process.env.SBL_LONG_ONLY || process.env.SBL_LONG_ONLY.split(",").includes(job.id));
   const results=[];

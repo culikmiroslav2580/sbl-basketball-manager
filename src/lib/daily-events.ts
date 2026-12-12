@@ -1,3 +1,4 @@
+import { completeReports, trackPrices } from "./scouting";
 import { offseason, seasonStart } from "./competition/season-period";
 import { expireStaff } from "./coaching-staff";
 import { runTransferDay } from "./players/transfers";
@@ -17,6 +18,8 @@ type DailyEvent = (career: CampaignCareer, day: number) => CampaignCareer;
 
 const dailyEvents: readonly DailyEvent[] = [
   (career, day) => expireStaff(payClub(career, day), day),
+  trackPrices,
+  completeReports,
   runCommercialDay,
   runTransferDay,
   (career, day) => {

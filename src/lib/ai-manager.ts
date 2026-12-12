@@ -1,3 +1,4 @@
+import { visiblePlayer } from "./scouting";
 import { careerCatalog, resolveCatalogPlayer } from "./players/generation";
 import { AGING } from "../data/player-aging";
 import { playerAge } from "./players/lifecycle-age";
@@ -31,7 +32,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "generation" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
+  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "scouting" | "generation" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -63,7 +64,7 @@ function score(player: Player, club: AIClub, count: number, day: number) {
   const { archetype, risk, preference } = club.manager;
   const { offense, defense } = profiles.get(player.id) ?? profile(player);
   const fit = .53 * offense + .47 * defense;
-  const price = total(player, club.economyRules) / 10000;
+  const price = total(resolveCatalogPlayer(player.id)!, club.economyRules) / 10000;
   const noise = stableHash(`${club.careerId}:${club.clubId}:${player.id}`) % 100 / 100 * (3 + preference / 25);
   const penalty = price * (1 - risk / 200);
   let rating: number;
@@ -108,7 +109,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
     let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveCatalogPlayer(c.playerId)!), 0);
-    const rank = (count: number) => available.map(p => ({ p, score: score(p, club, count, day) }))
+    const rank = (count: number) => available.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
     const supply = club.generation ? [...available].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
     const first = rank(0), bench = club.manager.archetype === "star" ? rank(5) : first;

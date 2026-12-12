@@ -29,6 +29,7 @@ export type RawPlayer = {
   notes: string[];
 };
 export type Player = RawPlayer & {
+  scoutRange?: import('./potential').Potential;
   generated?: import("./generation").GeneratedIdentity;
   sourceRosterId?: string;
   gameEligibility?: { status: ForeignStatus; nationalityAsListed: string; basis: "user-confirmed-roster" };

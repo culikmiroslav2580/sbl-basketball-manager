@@ -11,7 +11,14 @@ const { signingAssessment } = load("../src/lib/players/economy.ts");
 
 export async function checkRolloverStorage(page, name, complete) {
   // A separate closed second season supplies a reference for two real repository transitions.
-  const camp = advanceGameTime(rollSeason(complete),"event");
+  const {watch,orderReport,hireScout}=load("../src/lib/scouting.ts");
+  const {scouts}=load("../src/data/scouts.ts");
+  const summerState=rollSeason(complete);
+  const target=careerCatalog(summerState).find(p=>p.generated);
+  const start=summerState.calendar.day;
+  const signed=hireScout(summerState,scouts[0].id,start);
+  const camp=advanceGameTime(orderReport(watch(signed,target.id,"Test",3),target.id,scouts[0].id,1,start),"event");
+  assert.ok(camp.scouting.tasks[0].report);
   const prospect = careerCatalog(camp).find(player=>player.generated&&signingAssessment(camp,player).allowed);
   assert.ok(prospect);
   const second = playCurrent(orderPlayers(signPlayer(camp,prospect)));
@@ -64,7 +71,9 @@ export async function checkRolloverStorage(page, name, complete) {
         world:{...second.world,clubs:second.world.clubs.map(team=>({...team,
           seasonAccounting:{...team.seasonAccounting,sourceRevision:reached.revision}}))} };
       // The completed fixture was simulated above with the same opening state.
-      await repo.saveCareer(adjustment,summer.revision);
+      const saves=await Promise.allSettled([repo.saveCareer(adjustment,summer.revision),rival.saveCareer(adjustment,summer.revision)]);
+      ok(saves.filter(row=>row.status==="fulfilled").length===1 && saves.some(row=>row.status==="rejected" && row.reason.code==="conflict"),"scouting revision conflict");
+      equal((await repo.loadCareer(key)).scouting,adjustment.scouting,"one paid report committed");
       await rejects(repo.rolloverSeason(key,reached.revision),"conflict");
       const third = (await storage.rollover(adjustment)).career;
       equal(third,rollSeason(adjustment),"next rollover matches pure domain result");
@@ -77,6 +86,7 @@ export async function checkRolloverStorage(page, name, complete) {
       equal(await clean.loadSeason(key,second.season),adjustment,"portable latest archive");
       const copy = await manager.duplicate(third,"Kópia ročníkov");
       ok((await repo.listSeasons(copy.careerId)).length===2,"copy kept both archive refs");
+      equal((await repo.loadCareer(copy.careerId)).scouting,adjustment.scouting,"scouting survives copy and rollover");
       const copied = await repo.loadSeason(copy.careerId,complete.season);
       ok(JSON.parse(copied.contracts[0].instance.id)[0]===copy.careerId,"copy rebound archived instance");
       const copyNext = await repo.loadSeason(copy.careerId,second.season);
@@ -139,7 +149,22 @@ export async function checkRolloverUI(browser, base, complete) {
       await generated.first().getByRole("link").first().click();
       await page.getByText(/Modelový dátum narodenia/).waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-      console.log(`PASS rollover, generation and lifecycle UI ${width}px`);
+      await page.getByRole("button",{name:"Pridať medzi sledovaných"}).click();
+      await page.getByText("Uložené.",{exact:true}).first().waitFor();
+      await page.goto(base+"/hra/skauting");
+      await page.getByRole("heading",{name:"Skauting",exact:true}).waitFor();
+      await page.getByText(/Dostupní skauti/).click();
+      await page.getByRole("button",{name:/Podpísať ·/}).first().click();
+      await page.getByText("Voľný na pozorovanie").waitFor();
+      await page.getByLabel("Poznámka").fill("Test");
+      await page.getByRole("button",{name:"Uložiť",exact:true}).click();
+      await page.waitForFunction(()=>document.querySelectorAll("textarea").length===1);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.locator('form a[href*="/hra/hraci/gen1-"]').first().click();
+      await page.getByRole("button",{name:/Objednať report/}).click();
+      await page.getByText(/Report bude hotový/).waitFor();
+      assert.equal((await readCareer(page)).payload.scouting.shortlist[0].note,"Test");
+      console.log(`PASS scouting, rollover, generation and lifecycle UI ${width}px`);
     } finally { await context.close(); }
   }
 }

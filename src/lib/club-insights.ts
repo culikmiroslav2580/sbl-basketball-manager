@@ -1,4 +1,4 @@
-import { resolvePotential } from "./players/potential";
+import { visiblePotential } from "./scouting";
 import type { CampaignCareer } from "./career-state";
 import type { AttributeKey, Player } from "./players/types";
 import { clubBonuses } from "./club-bonuses";
@@ -20,6 +20,6 @@ export function developmentProfiles(career: CampaignCareer, catalog: readonly Pl
       basis: player.attributes[key].basis,
     }));
     const focus = [...ratings].sort((a,b) => a.base - b.base || a.key.localeCompare(b.key))[0].key;
-    return { id: player.id, name: player.fullName, player, potential: resolvePotential(player, contract.instance), ratings, focus };
+    return { id: player.id, name: player.fullName, player, potential: visiblePotential(career,player), ratings, focus };
   });
 }
