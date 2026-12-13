@@ -6,10 +6,10 @@ import Link from "next/link";
 import { DEFAULT_TRAINING, DEVELOPMENT_CONFIG, TRAINABLE_ATTRIBUTES, TRAINING_INTENSITIES, TRAINING_PLANS } from "../data/player-development";
 import { resolveContractPlayer } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
+import { dispatchCareerCommand } from "../lib/career";
 import { instanceAttribute, instanceOverall } from "../lib/players/instances";
 import { attributeLabels } from "../lib/players/labels";
-import { assignTraining, trainingFacilities } from "../lib/players/training";
+import { trainingFacilities } from "../lib/players/training";
 import { validAssignment, type TrainingAssignment } from "../lib/players/training-state";
 import { ATTRIBUTE_KEYS } from "../lib/players/types";
 import { CoachingBenefits } from "./coaching-benefits";
@@ -61,7 +61,7 @@ export function TrainingScreen({ career }: { career: CampaignCareer }) {
     setPending(true);
     setStatus(null);
     try {
-      await mutateCareer(career, current => assignTraining(current, ids, assignment));
+      await dispatchCareerCommand(career, {type:"setTrainingPlan", playerIds:ids, assignment});
       setStatus({ text: ids.length === 1 ? "Tréningový plán bol uložený." : "Plán bol uložený pre všetkých vybraných hráčov.", error: false });
     } catch (error) {
       setStatus({ text: error instanceof Error ? error.message : "Tréning sa nepodarilo uložiť.", error: true });

@@ -125,3 +125,9 @@ Tri desaťsezónne páry a dvadsaťsezónna záťažová kariéra uzavreli 80 ro
 Audit navrhuje samostatný asynchrónny pilot nad Next.js, Supabase Auth a PostgreSQL. Server prijíma overené príkazy a publikuje autorizované projekcie. Lokálny singleplayer, mechaniky a formát uloženia ostávajú zachované. Schéma, RLS a prevádzkové čísla sú návrhy pre ďalšie fázy.
 
 [Architektúra](MULTIPLAYER_ARCHITECTURE.md) · [Dátový model](DATABASE_SCHEMA_DESIGN.md) · [Bezpečnosť](SECURITY_THREAT_MODEL.md) · [Plán](MULTIPLAYER_ROADMAP.md) · [Náklady](INFRASTRUCTURE_COST_ESTIMATE.md)
+
+## Fáza 8.2 · Doménová vrstva a herné príkazy
+
+Lokálne herné zápisy prechádzajú typovanými príkazmi verzie 1 a pôvodnou transakčnou hranicou IndexedDB. Príkazy používajú existujúce pravidlá a výpočty. Explicitné projekcie oddeľujú verejnú ligu, vlastnú súpisku, financie a skautské odhady. Formát lokálnych kariér ostáva kompatibilný. Sieťová autentifikácia, serverové potvrdenky a ligový agregát pre viacerých manažérov patria do ďalších fáz.
+
+[Doménová architektúra](DOMAIN_ARCHITECTURE.md) · [Kontrakty](GAME_COMMAND_CONTRACTS.md) · [Regresie](DOMAIN_PARITY_REPORT.md)

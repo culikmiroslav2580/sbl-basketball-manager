@@ -4,9 +4,9 @@ import Link from "next/link";
 import { clubs, findClub, formatBudget } from "../data/clubs";
 import { careerPlayerName } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
+import { dispatchCareerCommand } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
-import { enterLeague, leagueScores, nextLeagueRound, seasonPhase } from "../lib/competition/league-state";
+import { leagueScores, nextLeagueRound, seasonPhase } from "../lib/competition/league-state";
 import { leagueFixtures, leagueStandings, phaseLabel, totalRounds } from "../lib/competition/league-rules";
 import { preseasonCompetition } from "../lib/competition/preseason";
 import { leaderboard, leaderMetrics, leaderValue, playerStatistics, type CompetitionFilter, type LeaderMetric } from "../lib/competition/statistics";
@@ -28,7 +28,7 @@ export function LeagueEntry({ career }: { career: CampaignCareer }) {
       {placement && ` · vyplatená odmena ${formatBudget(placement.amountEUR)}`}</p>
     {placement ? <button type="button" disabled={pending} className="button-primary mt-4" onClick={async () => {
       setPending(true); setError("");
-      try { await mutateCareer(career, enterLeague); } catch (cause) { setError(cause instanceof Error ? cause.message : "Vstup do ligy zlyhal."); }
+      try { await dispatchCareerCommand(career, {type:"enterLeague"}); } catch (cause) { setError(cause instanceof Error ? cause.message : "Vstup do ligy zlyhal."); }
       finally { setPending(false); }
     }}>Vstúpiť do ligy</button> : <Link className="button-secondary mt-4" href="/hra/financie">Pripísať prípravnú odmenu</Link>}
     {error && <p role="alert" className="mt-3 text-sm text-accent-light">{error}</p>}

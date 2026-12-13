@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { careerRosterCatalog, resolveCatalogPlayer } from "../lib/players/generation";
-import { mutateCareer } from "../lib/career";
+import { dispatchCareerCommand } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
 import { POSITIONS, type Position } from "../lib/players/types";
-import { automaticRotation, recommendStarters, emptyMinutes, emptyTactics, saveTactics, TACTICS_OPTIONS, validateTactics, type TacticsPlan, type TacticsSettings, type RotationPreference } from "../lib/tactics";
+import { automaticRotation, recommendStarters, emptyMinutes, emptyTactics, TACTICS_OPTIONS, validateTactics, type TacticsPlan, type TacticsSettings, type RotationPreference } from "../lib/tactics";
 import { energySnapshot } from "../lib/simulation/energy";
 import { LineupCourt } from "./lineup-court";
 import { CareerScreen } from "./career-screen";
@@ -64,7 +64,7 @@ function Editor({ career, clubName }: { career: CampaignCareer; clubName: string
   async function save() {
     setPending(true); setError("");
     try {
-      await mutateCareer(base, current => saveTactics(current, plan, careerRosterCatalog(current)));
+      await dispatchCareerCommand(base, { type:"saveTactics", tactics:plan });
       setBase({ ...career, revision: base.revision + 1, tactics: structuredClone(plan) });
       setNotice("Taktika a rotácie boli uložené. Nominácia a financie zostali zachované.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Taktiku sa nepodarilo uložiť."); }

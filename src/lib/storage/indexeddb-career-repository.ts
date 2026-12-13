@@ -1,4 +1,5 @@
-import { followsSeason, rollSeason } from "../competition/season-rollover";
+import { executeGameCommand } from "../domain/game-commands";
+import { followsSeason } from "../competition/season-rollover";
 import { leagueMatchReport } from "../competition/league-play";
 import type { LeagueGame } from "../competition/league-state";
 import type { CampaignCareer } from "../career-state";
@@ -619,7 +620,10 @@ export class IndexedDBCareerRepository implements CareerRepository {
       }
       throw new CareerStorageError("conflict");
     }
-    const next = makeSnapshot(rollSeason(career));
+    const plan = executeGameCommand(career, { version:1, requestId:`rollover:${expectedRevision}`, expectedRevision, command:{type:"rolloverSeason"} },
+      { actorId:"local", role:"local", careerId, clubId:career.clubId });
+    if (!plan.ok) throw new Error(plan.message);
+    const next = makeSnapshot(plan.state);
     const prior = refs.find(ref => ref.seasonId === career.season);
     let sealed: ArchivePackage;
     if (prior) {

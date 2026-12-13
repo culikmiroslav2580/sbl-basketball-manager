@@ -5,10 +5,10 @@ import Link from "next/link";
 import { findClub } from "../data/clubs";
 import { careerPlayerName } from "../lib/players/generation";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
+import type { GameCommand } from "../lib/domain/game-commands";
+import { dispatchCareerCommand } from "../lib/career";
 import { totalRounds } from "../lib/competition/league-rules";
-import { eliminated, enterPostseason, playoffLabels, postseasonView } from "../lib/competition/postseason";
-import { finishPostseason } from "../lib/competition/postseason-actions";
+import { eliminated, playoffLabels, postseasonView } from "../lib/competition/postseason";
 import { seasonHistory } from "../lib/competition/season-history";
 import { gameDateLabel } from "../lib/game-calendar";
 import { CalendarControls } from "./calendar-controls";
@@ -28,10 +28,10 @@ function Postseason({career}:{career: CampaignCareer}) {
   const history = view?.champion ? seasonHistory(career) : null;
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
-  async function apply(transform: (state: CampaignCareer) => CampaignCareer) {
+  async function apply(transform: GameCommand) {
     setPending(true);
     setError("");
-    try { await mutateCareer(career,transform); }
+    try { await dispatchCareerCommand(career,transform); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Zmenu sa nepodarilo uložiť."); }
     finally { setPending(false); }
   }
@@ -46,12 +46,12 @@ function Postseason({career}:{career: CampaignCareer}) {
           <p className="mt-2 text-sm text-subtle">Finalista · {clubName(history.runnerUp)} · 3. miesto · {clubName(history.third)}</p></div>
       </div>}
       {!view && (career.league?.nextRound === totalRounds + 1
-        ? <button className="button-primary mt-5" type="button" disabled={pending} onClick={() => apply(enterPostseason)}>Otvoriť play-in a play-off</button>
+        ? <button className="button-primary mt-5" type="button" disabled={pending} onClick={() => apply({type:"enterPostseason"})}>Otvoriť play-in a play-off</button>
         : <p className="mt-4 text-sm text-subtle">Pavúk sa otvorí po dokončení základnej časti.</p>)}
     </header>
     {error && <p role="alert" className="game-panel mt-4 p-4 text-accent-light">{error}</p>}
     {view && !history && <>
-      {eliminated(view,career.clubId) && <p className="mt-5"><button type="button" className="button-primary" disabled={pending} onClick={() => apply(finishPostseason)}>Dosimulovať sezónu</button></p>}
+      {eliminated(view,career.clubId) && <p className="mt-5"><button type="button" className="button-primary" disabled={pending} onClick={() => apply({type:"finishPostseason"})}>Dosimulovať sezónu</button></p>}
       <CalendarControls career={career} disabled={pending} />
     </>}
     {history && <section className="game-panel mt-5 p-5 sm:p-7">

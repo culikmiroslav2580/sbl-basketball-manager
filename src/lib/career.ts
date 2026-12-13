@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import type { GameCommand } from "./domain/game-commands";
 import { findClub } from "../data/clubs";
 import { initializeWorld, type CampaignCareer } from "./career-state";
 import { CareerManager } from "./storage/career-manager";
@@ -147,13 +148,13 @@ export async function saveCareer(clubId: string, expected: Expected | null, name
 }
 
 export async function startNextSeason(expected: Expected) {
-  if (view.phase !== "ready") throw new CareerStorageError("conflict");
-  await commit(() => storage.rollover(expected), { phase: "saving", career: view.career });
+  return dispatchCareerCommand(expected, { type:"rolloverSeason" });
 }
 
-export async function mutateCareer(expected: Expected, transform: (career: CampaignCareer) => CampaignCareer) {
+export async function dispatchCareerCommand(expected: Expected, command: GameCommand) {
   if (view.phase !== "ready") throw new CareerStorageError("conflict");
-  await commit(() => storage.mutate(expected, transform), { phase: "saving", career: view.career });
+  const envelope = { version:1 as const, requestId:crypto.randomUUID(), expectedRevision:expected.revision, command };
+  await commit(() => storage.command(expected,envelope), { phase:"saving", career:view.career });
 }
 
 export function exportLegacyCareer() {

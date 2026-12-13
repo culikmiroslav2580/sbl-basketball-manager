@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatBudget } from "../data/clubs";
 import { TRANSFERS } from "../data/transfers";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
+import { dispatchCareerCommand } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
 import { initializeAccounting, playerTerms, wageSchedule } from "../lib/payroll";
 import type { OwnedContract } from "../lib/players/types";
@@ -63,7 +63,10 @@ function Office({ career }: { career: CampaignCareer }) {
   const transition = async (id: string, action: Parameters<typeof transactContract>[2], value?: number | string) => {
     setPending(true); setNotice(""); setError("");
     try {
-      await mutateCareer(career, current => transactContract(current, id, action, value));
+      await dispatchCareerCommand(career, action === "accept" ? { type:"acceptTransferOffer", instanceId:id, offerId:String(value ?? "") }
+        : action === "reject" ? { type:"manageContract", instanceId:id, action, value:String(value ?? "") }
+        : action === "extend" ? { type:"manageContract", instanceId:id, action, value:Number(value) }
+        : { type:"manageContract", instanceId:id, action });
       setConfirm(null); setNotice("Zmena je uložená.");
     } catch (issue) { setError(issue instanceof Error ? issue.message : "Zmenu sa nepodarilo uložiť."); }
     finally { setPending(false); }

@@ -5,8 +5,7 @@ import { CLUB_ECONOMY } from "../data/club-economy";
 import { formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
 import { gameDateLabel } from "../lib/game-calendar";
-import { mutateCareer } from "../lib/career";
-import { settleCompletedTournament } from "../lib/club-economy";
+import { dispatchCareerCommand } from "../lib/career";
 import { preseasonCompetition } from "../lib/competition/preseason";
 
 export function ClubEconomyPanel({career}:{career:CampaignCareer}) {
@@ -14,7 +13,7 @@ export function ClubEconomyPanel({career}:{career:CampaignCareer}) {
   const results=career.simulation?.results??[],economy=career.economy;
   const tournament=preseasonCompetition(career.clubId,career.season,results,career.world?.games);
   const rank=tournament.standings.find(row=>row.club.id===career.clubId)!.rank;
-  async function claim(){setPending(true);setError("");try{await mutateCareer(career,current=>settleCompletedTournament(current));}catch(cause){setError(cause instanceof Error?cause.message:"Odmenu sa nepodarilo uložiť.");}finally{setPending(false);}}
+  async function claim(){setPending(true);setError("");try{await dispatchCareerCommand(career,{type:"claimTournamentPrize"});}catch(cause){setError(cause instanceof Error?cause.message:"Odmenu sa nepodarilo uložiť.");}finally{setPending(false);}}
   return <section className="game-panel mt-6 p-5 sm:p-7" aria-label="Ekonomika turnaja"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow text-accent-light">PRÍJMY A ZÚČTOVANIE</p><h2 className="mt-3 text-3xl font-bold uppercase text-white">Ekonomika turnaja</h2></div><span className="text-[10px] font-bold text-primary-light">{results.length} / 20 ZÁPASOV</span></div><p className="mt-4 text-xs leading-7 text-muted">Herný prípravný turnaj, nie skutočná súťaž ani sadzobník SBL. Výhra aj prehra majú odmenu. Náklady sa odpočítajú v tom istom zápise ako výsledok; prehrávanie a obnovenie stránky peniaze nepripíšu znovu.</p>
     <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["ZA ÚČASŤ",CLUB_ECONOMY.appearanceEUR],["NAVYŠE ZA VÝHRU",CLUB_ECONOMY.winEUR],["NAVYŠE ZA PREHRU",CLUB_ECONOMY.lossEUR],["NÁKLADY DOMA / VONKU",`${formatBudget(CLUB_ECONOMY.homeCostEUR)} / ${formatBudget(CLUB_ECONOMY.awayCostEUR)}`]].map(([label,value])=><div key={label} className="border border-line bg-surface p-4"><p className="text-[9px] font-bold text-muted">{label}</p><p className="mt-3 text-lg font-extrabold text-white">{typeof value==="number"?formatBudget(value):value}</p></div>)}</div>
     <div className="mt-5 border-l-2 border-brand bg-surface p-4"><h3 className="text-sm font-extrabold text-primary">Odmena za konečné umiestnenie</h3><p className="mt-2 text-xs leading-7 text-muted">{economy?.placement?`${economy.placement.rank}. miesto · ${formatBudget(economy.placement.amountEUR)} už pripísané.`:tournament.complete?`${rank}. miesto · pripravených ${formatBudget(CLUB_ECONOMY.placementEUR[rank-1])}.`:`Vyplatí sa po 20. zápase podľa konečnej tabuľky. ${results.length?`Aktuálne ${rank}. miesto je iba priebežné.`:"Turnaj sa ešte nezačal."}`}</p>{tournament.complete&&!economy?.placement&&<button type="button" disabled={pending} className="button-primary mt-4" onClick={claim}>{pending?"ZÚČTOVÁVAM…":"PRIPÍSAŤ ODMENU ZA UMIESTNENIE"}</button>}{error&&<p role="alert" className="mt-3 text-xs text-accent-light">{error}</p>}</div>

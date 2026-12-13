@@ -64,7 +64,13 @@ export async function checkMigrationCases({ id, fixtures }) {
   ensure(outcomes.every(result => result.status === "fulfilled" || result.reason.code === "conflict"), "migration race explicit conflict");
   const current = (await b.storage.load()).career;
   const transform = career => ({ ...career, revision: career.revision + 1 });
-  const writes = await Promise.allSettled([a.storage.mutate(current, transform), b.storage.mutate(current, transform)]);
+  const request = (requestId, command) => ({ version: 1, requestId, expectedRevision: current.revision, command });
+  await rejects(a.storage.command(current, request("invalid", { type:"advanceGameDay", mode:"day", xp:100 })), "Neplatný herný príkaz.");
+  same(await b.repo.loadCareer(current.careerId), current, "invalid typed command has no durable effects");
+  const writes = await Promise.allSettled([
+    a.storage.command(current, request("writer-a", { type:"markScoutingRead" })),
+    b.storage.command(current, request("writer-b", { type:"markScoutingRead" })),
+  ]);
   ensure(writes.filter(result => result.status === "fulfilled").length === 1, "one live writer");
   ensure(writes.some(result => result.status === "rejected" && result.reason.code === "conflict"), "one stale writer");
   await rejects(a.storage.create("inter", current), "conflict");

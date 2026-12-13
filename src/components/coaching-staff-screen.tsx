@@ -6,9 +6,9 @@ import { coachContractEnd } from "../lib/coaching-staff-state";
 import { gameDateLabel } from "../lib/game-calendar";
 import { COACHING_POSITIONS, COACHING_ROLES, coachCatalog, findCoach, type CoachingRole } from "../data/coaching-staff";
 import { formatBudget } from "../data/clubs";
-import { mutateCareer } from "../lib/career";
+import { dispatchCareerCommand } from "../lib/career";
 import type { CampaignCareer } from "../lib/career-state";
-import { assessCoach, hireCoach } from "../lib/coaching-staff";
+import { assessCoach } from "../lib/coaching-staff";
 import { financialSummary } from "../lib/players/economy";
 import { CoachingBenefits } from "./coaching-benefits";
 
@@ -35,7 +35,7 @@ export function CoachingStaffScreen({ career }: { career: CampaignCareer }) {
     setPending(true);
     setMessage(null);
     try {
-      await mutateCareer(career, current => hireCoach(current, selected.id, current.calendar.day));
+      await dispatchCareerCommand(career, {type:"hireCoach", staffId:selected.id});
       dialog.current?.close();
       setMessage({ text: `${selected.name} · zmluva uložená.`, error: false });
     } catch (error) {

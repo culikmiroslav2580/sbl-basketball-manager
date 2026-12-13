@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import { CLUB_UPGRADES, MAX_UPGRADE_LEVEL, upgradeEffects, upgradeDelta, upgradePrice, type UpgradeId } from "../data/club-upgrades";
 import { formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
-import { assessUpgrade, purchaseUpgrade } from "../lib/club-development";
+import { dispatchCareerCommand } from "../lib/career";
+import { assessUpgrade } from "../lib/club-development";
 import { Icon } from "./ui";
 export function ClubUpgrades({ career, only }: { career: CampaignCareer; only?: UpgradeId }) {
   const [selected, setSelected] = useState<{ id: UpgradeId; level: number; revision: number; careerId: string } | null>(null);
@@ -19,7 +19,7 @@ export function ClubUpgrades({ career, only }: { career: CampaignCareer; only?: 
     if (!selected || pending || stale) return;
     setPending(true); setError("");
     try {
-      await mutateCareer(selected, current => purchaseUpgrade(current, selected.id, selected.level));
+      await dispatchCareerCommand(selected, {type:"purchaseUpgrade", upgradeId:selected.id, expectedLevel:selected.level});
       dialog.current?.close(); setNotice(`${definition?.name}: stupeň ${selected.level + 1} je zakúpený. Peniaze aj tímová energia boli odpočítané.`);
     } catch (cause) { setError(cause instanceof DOMException ? "Nákup sa nepodarilo uložiť. Peniaze, energia a stupeň zostali nezmenené." : cause instanceof Error ? cause.message : "Vylepšenie sa nepodarilo uložiť."); }
     finally { setPending(false); }

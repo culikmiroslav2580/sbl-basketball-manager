@@ -11,8 +11,7 @@ import { marketCatalog } from "../lib/players/market-rounds";
 import { careerCatalog, resolveContractPlayer } from "../lib/players/generation";
 import { clubs, formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
-import { confirmMatchday } from "../lib/players/campaign-actions";
+import { dispatchCareerCommand } from "../lib/career";
 import { financialSummary } from "../lib/players/economy";
 import { gameForeignStatus, validateMatchday } from "../lib/players/roster";
 import { EMPTY_FILTERS, searchPlayers, type PlayerFilters } from "../lib/players/search";
@@ -44,7 +43,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
   async function save() {
     setPending(true); setError("");
     try {
-      await mutateCareer(career, (current) => confirmMatchday(current, ids, careerCatalog(current)));
+      await dispatchCareerCommand(career, {type:"submitLineup", playerIds:ids});
       onNotice("Zápasová nominácia bola uložená. Taktika používa túto nomináciu; po jej zmene skontroluj základnú päťku a minúty. Prípravné zápasy sú dostupné v sekcii Zápasy.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nomináciu sa nepodarilo uložiť."); }
     finally { setPending(false); }

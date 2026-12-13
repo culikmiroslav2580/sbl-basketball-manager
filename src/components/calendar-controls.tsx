@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
-import { advanceGameTime, advanceTarget, type AdvanceMode } from "../lib/daily-events";
+import { dispatchCareerCommand } from "../lib/career";
+import { advanceTarget, type AdvanceMode } from "../lib/daily-events";
 import { gameDate, gameDateLabel, nextScheduledMatch } from "../lib/game-calendar";
 import { offseason } from "../lib/competition/season-period";
 import { nextLeagueRound } from "../lib/competition/league-state";
 import { postseasonDayId, postseasonView } from "../lib/competition/postseason";
 import { byeId } from "../lib/competition/league-play";
-import { playNextMatch } from "../lib/simulation/campaign";
-import { playerCatalog } from "../data/players/catalog";
 import { recoveryRates } from "../lib/simulation/energy";
 
 export function CalendarControls({ career, disabled = false }: { career: CampaignCareer; disabled?: boolean }) {
@@ -28,7 +26,7 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
     setPending(true);
     setMessage("");
     try {
-      await mutateCareer(career, current => advanceGameTime(current, mode));
+      await dispatchCareerCommand(career, {type:"advanceGameDay", mode});
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Herný deň sa nepodarilo uložiť.");
     } finally {
@@ -53,7 +51,7 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
     {bye && <button className="button-secondary mt-3" type="button" disabled={pending || disabled} onClick={async () => {
       setPending(true); setMessage("");
       try {
-        await mutateCareer(career, current => playNextMatch(current, post ? postseasonDayId(post) : byeId(career.league!.competitionId, career.league!.nextRound), playerCatalog));
+        await dispatchCareerCommand(career, {type:"playFixture", fixtureId:post ? postseasonDayId(post) : byeId(career.league!.competitionId, career.league!.nextRound)});
       } catch (error) { setMessage(error instanceof Error ? error.message : "Kolo sa nepodarilo uložiť."); }
       finally { setPending(false); }
     }}>{post ? "Odohrať zápasy AI" : "Spracovať voľné kolo"}</button>}

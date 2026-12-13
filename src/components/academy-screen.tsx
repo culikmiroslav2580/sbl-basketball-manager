@@ -13,10 +13,11 @@ import {
 import type { CampaignCareer } from "../lib/career-state";
 import {
   academyReturn,
-  graduatePlayer,
+
   graduationQuote,
 } from "../lib/academy-graduation";
-import { mutateCareer } from "../lib/career";
+import type { GameCommand } from "../lib/domain/game-commands";
+import { dispatchCareerCommand } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
 import { instanceOverall } from "../lib/players/instances";
 import { playerAge } from "../lib/players/lifecycle-age";
@@ -24,7 +25,7 @@ import {
   activeScouts,
   latest,
   levels,
-  orderReport,
+
   visiblePotential,
 } from "../lib/scouting";
 import {
@@ -33,7 +34,7 @@ import {
   academyLevel,
   academyReadiness,
   academyRoster,
-  assignAcademyTraining,
+
   operatingCost,
 } from "../lib/youth-academy";
 import { ClubUpgrades } from "./club-upgrades";
@@ -60,10 +61,10 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
     .filter((p) => p.upgradeId === "academy")
     .reduce((sum, p) => sum + p.costEUR, 0);
 
-  async function save(change: (career: CampaignCareer) => CampaignCareer) {
+  async function save(change: GameCommand) {
     setPending(true);
     try {
-      await mutateCareer(career, change);
+      await dispatchCareerCommand(career, change);
       setNotice("Uložené.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Zápis zlyhal.");
@@ -222,12 +223,7 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
                       value={assignment.plan}
                       onChange={(event) => {
                         const plan = event.currentTarget.value as TrainingPlan;
-                        void save((c) =>
-                          assignAcademyTraining(c, profile.id, {
-                            ...assignment,
-                            plan,
-                          }),
-                        );
+                        void save({ type: "setAcademyTraining", playerId: profile.id, assignment: { ...assignment, plan } });
                       }}
                     >
                       {Object.entries(TRAINING_PLANS).map(([id, plan]) => (
@@ -246,12 +242,7 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
                       onChange={(event) => {
                         const intensity = event.currentTarget
                           .value as TrainingIntensity;
-                        void save((c) =>
-                          assignAcademyTraining(c, profile.id, {
-                            ...assignment,
-                            intensity,
-                          }),
-                        );
+                        void save({ type: "setAcademyTraining", playerId: profile.id, assignment: { ...assignment, intensity } });
                       }}
                     >
                       {Object.entries(TRAINING_INTENSITIES).map(
@@ -274,15 +265,7 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
                       className="button-secondary mt-3"
                       disabled={pending}
                       onClick={() =>
-                        save((c) =>
-                          orderReport(
-                            c,
-                            profile.id,
-                            scoutId,
-                            0,
-                            c.calendar.day,
-                          ),
-                        )
+                        save({ type: "startScouting", playerId: profile.id, scoutId: scoutId, level: 0 })
                       }
                     >
                       Základný report · {formatBudget(levels[0].cost)}
@@ -314,9 +297,7 @@ export function AcademyScreen({ career }: { career: CampaignCareer }) {
                           className="button-primary"
                           disabled={pending || !quote.allowed}
                           onClick={() =>
-                            save((c) =>
-                              graduatePlayer(c, profile.id, c.calendar.day),
-                            )
+                            save({ type: "promoteAcademyPlayer", playerId: profile.id })
                           }
                         >
                           Potvrdiť podpis

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { COMMERCIAL as rules, sponsorsById, type Sponsor } from "../data/commercial";
 import { findClub, formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
-import { activeSponsors, buyPromotion, canPromote, expectedGate, initializeCommercial, nextHomeCommercialFixture,
-  setTicketPrice, signSponsor, sponsorshipOffers } from "../lib/commercial";
+import type { GameCommand } from "../lib/domain/game-commands";
+import { dispatchCareerCommand } from "../lib/career";
+import { activeSponsors, canPromote, expectedGate, initializeCommercial, nextHomeCommercialFixture,
+  sponsorshipOffers } from "../lib/commercial";
 import { commercialCompetition } from "../lib/commercial-fixtures";
 import { commercialEntries, gateQuote, validTicket } from "../lib/commercial-state";
 import { gameDateLabel } from "../lib/game-calendar";
@@ -53,9 +54,9 @@ function CommercialOffice({ career }: { career: CampaignCareer }) {
     const game = past.get(gate[0])!;
     return { ...game, price: gate[1], ...gateQuote(gate, game, state.promotions) };
   });
-  async function save(change: (career: CampaignCareer) => CampaignCareer, message: string) {
+  async function save(change: GameCommand, message: string) {
     setPending(true); setFailure(""); setMessage("");
-    try { await mutateCareer(career, change); setMessage(message); }
+    try { await dispatchCareerCommand(career, change); setMessage(message); }
     catch (error) { setFailure(error instanceof Error ? error.message : "Zmenu sa nepodarilo uložiť."); }
     finally { setPending(false); }
   }
@@ -77,7 +78,7 @@ function CommercialOffice({ career }: { career: CampaignCareer }) {
         <h2 className="text-xl font-bold text-white">Vstupné a návštevnosť</h2>
         <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={event => {
           event.preventDefault();
-          void save(current => setTicketPrice(current, Number(priceInput)), "Cena vstupenky je uložená.");
+          void save({type:"setTicketPrice", price:Number(priceInput)}, "Cena vstupenky je uložená.");
         }}>
           <div className="min-w-0">
             <label htmlFor="ticket-price" className="text-sm">Cena vstupenky (€)</label>
@@ -101,7 +102,7 @@ function CommercialOffice({ career }: { career: CampaignCareer }) {
         <p className="mt-2 text-sm text-primary">Čistý výsledok {formatBudget(amount("merchandise") - amount("merchandise", "expense"))}</p>
         <p className="mt-3 text-sm text-muted">Kampaň za {formatBudget(rules.marketing.cost)} podporí dopyt na {rules.marketing.days} dní. Ďalšiu môžeš spustiť po {rules.marketing.cooldown} dňoch.</p>
         <button type="button" className="button-secondary mt-3" disabled={pending || !canPromote(model, day)}
-          onClick={() => void save(buyPromotion, "Marketingová kampaň je uložená.")}>Spustiť kampaň</button>
+          onClick={() => void save({type:"buyPromotion"}, "Marketingová kampaň je uložená.")}>Spustiť kampaň</button>
         <Link href="/hra/financie" className="mt-4 block text-sm font-bold text-primary underline">Účtovná história</Link>
       </section>
     </div>
@@ -123,7 +124,7 @@ function CommercialOffice({ career }: { career: CampaignCareer }) {
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {offers.map(offer => <article key={offer.id} className="min-w-0 border border-line p-3">
           <h3 className="mb-2 font-bold text-white">{offer.name}</h3><Terms offer={offer} />
-          <button type="button" className="button-secondary mt-3" disabled={pending} onClick={() => void save(current => signSponsor(current, offer.id),
+          <button type="button" className="button-secondary mt-3" disabled={pending} onClick={() => void save({type:"signSponsor", sponsorId:offer.id},
             `Zmluva s ${offer.name} je podpísaná.`)}>Podpísať zmluvu</button>
         </article>)}
       </div>

@@ -4,7 +4,8 @@ import { academyRoster } from "../lib/youth-academy";
 import { useState } from "react";
 import { formatBudget as euro } from "../data/clubs";
 import { scouts, findScout, scoutSlots } from "../data/scouts";
-import { mutateCareer } from "../lib/career";
+import type { GameCommand } from "../lib/domain/game-commands";
+import { dispatchCareerCommand } from "../lib/career";
 import type { CampaignCareer as Career } from "../lib/career-state";
 import {
   coachContractEnd,
@@ -19,17 +20,16 @@ import { EMPTY_FILTERS, searchPlayers } from "../lib/players/search";
 import { ATTRIBUTE_KEYS, POSITIONS, type Player } from "../lib/players/types";
 import { resolvePotential } from "../lib/players/potential";
 import {
-  acknowledge,
   activeScouts,
   duration,
-  hireScout,
+
   latest,
   levels,
-  orderReport,
+
   taskCosts,
   unread,
   visiblePlayer,
-  watch,
+
 } from "../lib/scouting";
 
 const panel = "game-panel mt-5 min-w-0 p-4 sm:p-6";
@@ -40,10 +40,10 @@ const grid = "mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3";
 function useAction(career: Career) {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  async function save(change: (c: Career) => Career) {
+  async function save(change: GameCommand) {
     setPending(true);
     try {
-      await mutateCareer(career, change);
+      await dispatchCareerCommand(career, change);
       setMessage("Uložené.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Zápis zlyhal.");
@@ -136,9 +136,7 @@ export function ScoutControls({
               className="button-primary"
               disabled={pending}
               onClick={() =>
-                save((c) =>
-                  orderReport(c, player.id, scout.id, level, c.calendar.day),
-                )
+                save({ type: "startScouting", playerId: player.id, scoutId: scout.id, level: level })
               }
             >
               Objednať report · {euro(levels[level].cost)}
@@ -153,7 +151,7 @@ export function ScoutControls({
           <button
             className="button-secondary"
             disabled={pending}
-            onClick={() => save((c) => watch(c, player.id))}
+            onClick={() => save({ type: "watchPlayer", playerId: player.id, note: "", priority: 1 })}
           >
             Pridať medzi sledovaných
           </button>
@@ -269,7 +267,7 @@ export function ScoutingScreen({ career }: { career: Career }) {
                     disabled={pending || active.length >= scoutSlots}
                     className="button-secondary mt-3"
                     onClick={() =>
-                      save((c) => hireScout(c, s.id, c.calendar.day))
+                      save({ type: "hireScout", staffId: s.id })
                     }
                   >
                     Podpísať · {euro(s.signingFeeEUR)}
@@ -286,7 +284,7 @@ export function ScoutingScreen({ career }: { career: Career }) {
           <button
             disabled={pending}
             className="button-secondary my-3"
-            onClick={() => save(acknowledge)}
+            onClick={() => save({ type: "markScoutingRead" })}
           >
             Označiť ako prečítané
           </button>
@@ -444,14 +442,7 @@ export function ScoutingScreen({ career }: { career: Career }) {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const data = new FormData(e.currentTarget);
-                      save((c) =>
-                        watch(
-                          c,
-                          p.id,
-                          String(data.get("note")),
-                          Number(data.get("priority")),
-                        ),
-                      );
+                      save({ type: "watchPlayer", playerId: p.id, note: String(data.get("note")), priority: Number(data.get("priority")) });
                     }}
                   >
                     {name(p.id)} · {p.positions.join("/")}
@@ -509,7 +500,7 @@ export function ScoutingScreen({ career }: { career: Career }) {
                       disabled={pending}
                       className="ml-3 text-accent-light"
                       type="button"
-                      onClick={() => save((c) => watch(c, p.id, "", 0))}
+                      onClick={() => save({ type: "watchPlayer", playerId: p.id, note: "", priority: 0 })}
                     >
                       Odobrať
                     </button>

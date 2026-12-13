@@ -1,9 +1,6 @@
 import { reviewCareerLifecycle } from "../players/lifecycle";
-import { activateEconomyRules } from "../economy-version";
-import { initializeTransfers } from "../players/transfers";
-import { initializeCommercial } from "../commercial";
-import { initializeAccounting } from "../payroll";
-import { CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY, createBaseCampaign, initializeWorld, legacyCampaign,
+import { executeGameCommand, prepareCareerForCommands, validCommandEnvelope, type CommandEnvelope } from "../domain/game-commands";
+import { CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY, createBaseCampaign, legacyCampaign,
   parseCampaign, type CampaignCareer } from "../career-state";
 import { CareerStorageError } from "./career-repository";
 import { checksum } from "./career-transfer";
@@ -164,7 +161,7 @@ export class ProductionCareerStorage {
     const current = marker ?? { phase: "empty", sourceHash };
     if (!marker) await this.repository.beginProduction(current, guard);
     if (current.phase === "empty") this.fence(source);
-    const initial = initializeTransfers(initializeCommercial(initializeAccounting(initializeWorld(activateEconomyRules(createBaseCampaign(clubId))))));
+    const initial = prepareCareerForCommands(createBaseCampaign(clubId));
     const career = { ...reviewCareerLifecycle(initial, initial.calendar.day), ...(name ? { name } : {}) };
     await this.repository.createProduction(career, current, expected?.revision, this.guardCutover(source));
     guard();
@@ -195,12 +192,31 @@ export class ProductionCareerStorage {
     return { phase: "ready", career, migrated: marker.migrated } as const;
   }
 
+  async command(expected: ExpectedCareer, envelope: CommandEnvelope) {
+    if (!validCommandEnvelope(envelope)) throw new Error("Neplatný herný príkaz.");
+    if (envelope.expectedRevision !== expected.revision) throw new CareerStorageError("conflict");
+    if (envelope.command.type === "rolloverSeason") return this.rollover(expected);
+    return this.writeMutation(expected, career => {
+      const result = executeGameCommand(career, envelope, { actorId: "local", role: "local", careerId: expected.careerId, clubId: career.clubId });
+      if (!result.ok) {
+        if (result.code === "conflict") throw new CareerStorageError("conflict");
+        throw new Error(result.message);
+      }
+      return result.state;
+    });
+  }
+
+  /** Compatibility hook for storage tooling. Gameplay uses typed commands. */
   async mutate(expected: ExpectedCareer, transform: (career: CampaignCareer) => CampaignCareer) {
+    return this.writeMutation(expected, career => transform(prepareCareerForCommands(career)));
+  }
+
+  private async writeMutation(expected: ExpectedCareer, transition: (career: CampaignCareer) => CampaignCareer) {
     const { marker, guard } = await this.checkedContext();
     if (marker?.phase !== "active" || marker.careerId !== expected.careerId) throw new CareerStorageError("conflict");
     const { career } = await this.active(marker);
     if (career.revision !== expected.revision) throw new CareerStorageError("conflict");
-    const next = transform(initializeTransfers(initializeCommercial(initializeAccounting(initializeWorld(activateEconomyRules(career))))));
+    const next = transition(career);
     if (!career.payroll) await this.repository.createBackup(career.careerId, career.revision, "payroll");
     else if (!career.commercial) await this.repository.createBackup(career.careerId, career.revision, "commercial");
     else if (career.transferStartDay === undefined) await this.repository.createBackup(career.careerId, career.revision, "transfers");

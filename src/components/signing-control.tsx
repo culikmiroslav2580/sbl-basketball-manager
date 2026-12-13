@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { CampaignCareer } from "../lib/career-state";
-import { mutateCareer } from "../lib/career";
-import { signPlayer } from "../lib/players/campaign-actions";
+import { dispatchCareerCommand } from "../lib/career";
 import { ECONOMY_CONFIG, financialSummary, signingAssessment } from "../lib/players/economy";
 import { AGING } from "../data/player-aging";
 import { playerAge } from "../lib/players/lifecycle-age";
@@ -25,7 +24,7 @@ export function SigningControl({ player, career, onSigned }: { player: Player; c
     if (!expected || pending || stale) return;
     setPending(true); setError("");
     try {
-      await mutateCareer(expected, (current) => signPlayer(current, player));
+      await dispatchCareerCommand(expected, {type:"signPlayer", playerId:player.id});
       dialog.current?.close();
       onSigned?.(player.fullName);
     } catch (cause) {
