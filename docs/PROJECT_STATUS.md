@@ -131,3 +131,9 @@ Audit navrhuje samostatný asynchrónny pilot nad Next.js, Supabase Auth a Postg
 Lokálne herné zápisy prechádzajú typovanými príkazmi verzie 1 a pôvodnou transakčnou hranicou IndexedDB. Príkazy používajú existujúce pravidlá a výpočty. Explicitné projekcie oddeľujú verejnú ligu, vlastnú súpisku, financie a skautské odhady. Formát lokálnych kariér ostáva kompatibilný. Sieťová autentifikácia, serverové potvrdenky a ligový agregát pre viacerých manažérov patria do ďalších fáz.
 
 [Doménová architektúra](DOMAIN_ARCHITECTURE.md) · [Kontrakty](GAME_COMMAND_CONTRACTS.md) · [Regresie](DOMAIN_PARITY_REPORT.md)
+
+## Fáza 8.3 · PostgreSQL a bezpečnosť databázy
+
+Izolovaná databázová vrstva obsahuje migrácie PostgreSQL 17, Supabase konfiguráciu, čítacie projekcie s RLS, zložené ligové referencie, celočíselnú účtovnú knihu a podmienené revízie. Lokálna hra naďalej používa IndexedDB. Nasledujúca fáza prepojí serverovú identitu, typované príkazy a databázové transakcie.
+
+[Lokálne spustenie a staging](SUPABASE_SETUP.md) · [Dátové migrácie](DATABASE_MIGRATIONS.md) · [Overenie RLS](RLS_SECURITY_REPORT.md)

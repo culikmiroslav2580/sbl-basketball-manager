@@ -1,0 +1,32 @@
+project_id = "sbl-basketball-manager"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["sbl_api"]
+extra_search_path = []
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false

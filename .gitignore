@@ -42,3 +42,8 @@ next-env.d.ts
 
 # Local pre-migration project archives
 /.backups/
+
+# Supabase local and linked CLI state
+!.env.example
+/supabase/.branches/
+/supabase/.temp/
