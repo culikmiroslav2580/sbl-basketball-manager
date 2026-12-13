@@ -1,6 +1,6 @@
 import { PLAYER_CATALOG_VERSION } from "../../data/players/catalog";
 import { CURRENT_ECONOMY_RULES } from "../../data/economy-calibration";
-import { parseCampaign, type CampaignCareer } from "../../lib/career-state";
+import { parseCampaign, type CampaignCareer, type SharedCareerCompetition } from "../../lib/career-state";
 import { allContracts } from "../../lib/players/contract-history";
 import type { GenerationState } from "../../lib/players/generation";
 
@@ -49,9 +49,10 @@ export type ClubCommandSource = {
   preparation_days: number[];
   cash_minor: string;
   opening_minor: string;
+  match_cash_minor?: string;
 };
 
-function euros(minor: string): number {
+export function euros(minor: string): number {
   const cents = BigInt(minor);
   const amount = Number(cents / BigInt(100));
   if (cents % BigInt(100) !== BigInt(0) || !Number.isSafeInteger(amount)) {
@@ -60,7 +61,7 @@ function euros(minor: string): number {
   return amount;
 }
 
-export function materializeClub(source: ClubCommandSource): CampaignCareer {
+export function materializeClub(source: ClubCommandSource, sport?: SharedCareerCompetition["sport"]): CampaignCareer {
   if (
     source.first_year === null ||
     source.catalog_version !== PLAYER_CATALOG_VERSION ||
@@ -104,6 +105,7 @@ export function materializeClub(source: ClubCommandSource): CampaignCareer {
         }),
       ),
     }),
+    sport && { sport, matchCashEUR: euros(source.match_cash_minor ?? "0") },
   );
   if (
     !career?.payroll ||

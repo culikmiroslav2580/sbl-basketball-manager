@@ -10,7 +10,6 @@ import {
   type GameCommand,
 } from "../../lib/domain/game-commands";
 import { financialLedgers } from "../../lib/financial-ledger";
-import { financialSummary } from "../../lib/players/economy";
 import {
   MandateDenied,
   minorUnits,
@@ -172,9 +171,10 @@ export class CommandService<Context> {
         // A pre-upgrade envelope may replay its existing receipt, but can no
         // longer execute against the league aggregate.
         if (calendarRevision === undefined) return fail("invalid-command");
-        const stored = await transaction.load();
-        if (!stored) return fail("forbidden");
-        if (stored.phase !== "preparation" || !stored.season_id)
+        const loaded = await transaction.load();
+        if (!loaded) return fail("forbidden");
+        const { source: stored, competition } = loaded;
+        if (!["preparation","league","postseason"].includes(stored.phase) || !stored.season_id)
           return fail("phase-closed");
         if (
           stored.calendar_revision !== String(calendarRevision) ||
@@ -182,7 +182,9 @@ export class CommandService<Context> {
         )
           return fail("conflict");
 
-        const state = materializeClub(stored);
+        if (await transaction.deadlinePassed(stored.season_id)) return fail("phase-closed");
+        const sport = competition?.sport;
+        const state = materializeClub(stored, sport);
         const command = translateOwnedPlayers(state, envelope.command);
         if (!command) return fail("rule-rejected");
         const result = executeGameCommand(
@@ -199,12 +201,12 @@ export class CommandService<Context> {
         if (!result.ok) return fail(result.code);
 
         const prior = new Set(
-          financialLedgers(state)
+          financialLedgers(state, sport)
             .get(state.clubId)
             ?.entries.map((row) => row.id),
         );
         const entries = (
-          financialLedgers(result.state).get(state.clubId)?.entries ?? []
+          financialLedgers(result.state, sport).get(state.clubId)?.entries ?? []
         ).filter((row) => !prior.has(row.id));
         if (
           entries.some(
@@ -223,16 +225,12 @@ export class CommandService<Context> {
             "Command cash does not reconcile with the domain ledger",
           );
         }
-        const finance = financialSummary(result.state);
+        if (await transaction.deadlinePassed(stored.season_id)) return fail("phase-closed");
         await transaction.save(envelope, digest, calendarRevision, {
           state: result.state,
           entries,
           events: result.events,
           seasonId: stored.season_id,
-          reservedMinor: minorUnits(
-            finance.committedWagesEUR + finance.staffCommittedWagesEUR,
-          ).toString(),
-          arrearsMinor: minorUnits(finance.unpaidWagesEUR).toString(),
         });
         return {
           ok: true,

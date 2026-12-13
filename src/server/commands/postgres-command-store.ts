@@ -7,10 +7,11 @@ import type {
 } from "../../lib/domain/game-commands";
 import type { LedgerEntry } from "../../lib/financial-ledger";
 
-import { clubState, type ClubCommandSource } from "./league-club-state";
+import { clubSources, persistClub, type ClubScope } from "./club-persistence";
 import { postgresTransaction } from "./postgres-transaction";
+import { playedFixtures, projectCompetition } from "../scheduling/competition";
 
-export type ClubScope = { leagueId: string; clubId: string };
+export { minorUnits, type ClubScope } from "./club-persistence";
 export type CommandTarget = ClubScope & { actorId: string };
 
 export class MandateDenied extends Error {}
@@ -28,14 +29,6 @@ type Effects = {
   entries: LedgerEntry[];
   events: DomainEvent[];
   seasonId: string;
-  reservedMinor: string;
-  arrearsMinor: string;
-};
-
-export const minorUnits = (euros: number): bigint => {
-  if (!Number.isSafeInteger(euros))
-    throw new Error("Non-integer domain amount");
-  return BigInt(euros) * BigInt(100);
 };
 
 async function requireMandate<T>(operation: () => Promise<T>): Promise<T> {
@@ -89,23 +82,25 @@ class ClubCommandTransaction {
     return rows[0];
   }
 
-  async load(): Promise<ClubCommandSource | undefined> {
-    const { rows } = await this.client.query<ClubCommandSource>(
-      `select p.state,l.career_id,l.phase,l.virtual_day,l.calendar_revision,s.id as season_id,s.first_year,
-        c.club_revision,c.template_id,g.catalog_version,g.generation,g.started_at,g.preparation_days,r.economy_version,
-        b.cash_minor,e.amount_minor as opening_minor
-        from sbl_private.club_command_states p
-        join sbl_private.leagues l on l.id=p.league_id
-        join sbl_private.league_command_contexts g on g.league_id=l.id
-        join sbl_private.league_clubs c on (c.league_id,c.id)=(p.league_id,p.club_id)
-        join sbl_private.club_balances b on (b.league_id,b.club_id)=(p.league_id,p.club_id)
-        join sbl_private.ledger_entries e on (e.league_id,e.club_id)=(p.league_id,p.club_id) and e.category='opening'
-        left join sbl_private.seasons s on s.league_id=p.league_id and s.status='active'
-        left join sbl_private.rulesets r on r.id=s.ruleset_id
-        where p.league_id=$1 and p.club_id=$2`,
-      [this.target.leagueId, this.target.clubId],
+  async load() {
+    const [source] = await clubSources(this.client, this.target.leagueId, this.target.clubId);
+    if (!source?.season_id) return source && { source, competition: undefined };
+    const games = await playedFixtures(this.client, this.target.leagueId, source.season_id);
+    const season = `${source.first_year}/${String(source.first_year! + 1).slice(-2)}`;
+    const competition = projectCompetition(season, source.season_start, source.career_id, games);
+    return { source, competition };
+  }
+
+  async deadlinePassed(seasonId: string) {
+    const { rows } = await this.client.query<{ closed: boolean }>(
+      `select exists(select 1 from sbl_private.fixture_sides t
+        join sbl_private.fixtures f on (f.league_id,f.season_id,f.id)=(t.league_id,t.season_id,t.fixture_id)
+        join sbl_private.rounds r on (r.league_id,r.season_id,r.id)=(f.league_id,f.season_id,f.round_id)
+        where t.league_id=$1 and t.club_id=$2 and t.season_id=$3 and f.fixture_key is not null
+          and r.settled_at is null and r.locks_at <= clock_timestamp()) as closed`,
+      [this.target.leagueId, this.target.clubId, seasonId],
     );
-    return rows[0];
+    return rows[0].closed;
   }
 
   async save(
@@ -115,7 +110,7 @@ class ClubCommandTransaction {
     effects: Effects,
   ): Promise<void> {
     const { leagueId, clubId, actorId } = this.target;
-    const { state, entries, events, seasonId, reservedMinor, arrearsMinor } =
+    const { state, entries, events, seasonId } =
       effects;
     const { rows } = await requireMandate(() =>
       this.client.query<{ revision: string | null }>(
@@ -127,40 +122,7 @@ class ClubCommandTransaction {
       throw new Error("Inconsistent command revision");
 
     const eventId = entries.length ? randomUUID() : null;
-    for (const [leg, entry] of entries.entries()) {
-      const amount =
-        minorUnits(entry.amountEUR) *
-        BigInt(entry.direction === "expense" ? -1 : 1);
-      await this.client.query(
-        `insert into sbl_private.ledger_entries
-          (league_id,club_id,event_id,leg_no,season_id,virtual_day,category,amount_minor)
-          values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [
-          leagueId,
-          clubId,
-          eventId,
-          leg,
-          seasonId,
-          entry.day,
-          entry.category,
-          amount.toString(),
-        ],
-      );
-    }
-    const balance = await this.client.query<{ cash_minor: string }>(
-      "update sbl_private.club_balances set reserved_minor=$3,arrears_minor=$4 where league_id=$1 and club_id=$2 returning cash_minor",
-      [leagueId, clubId, reservedMinor, arrearsMinor],
-    );
-    if (
-      balance.rows[0]?.cash_minor !== minorUnits(state.budgetEur).toString()
-    ) {
-      throw new Error("Posted cash does not match the domain result");
-    }
-    const saved = await this.client.query(
-      "update sbl_private.club_command_states set state=$3 where league_id=$1 and club_id=$2",
-      [leagueId, clubId, JSON.stringify(clubState(state))],
-    );
-    if (saved.rowCount !== 1) throw new Error("Missing command state");
+    await persistClub(this.client, this.target, seasonId, eventId, state, entries);
 
     await this.client.query(
       `insert into sbl_private.command_receipts

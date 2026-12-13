@@ -28,16 +28,16 @@ export function gameDateLabel(day: number, options: Intl.DateTimeFormatOptions =
   return new Intl.DateTimeFormat("sk-SK", { ...options, timeZone: "UTC" }).format(day * DAY_MS);
 }
 
-export function preseasonDays(weekdays: readonly number[] = PRESEASON_MATCH_DAYS, startDay = GAME_START_DAY) {
+export function preseasonDays(weekdays: readonly number[] = PRESEASON_MATCH_DAYS, startDay = GAME_START_DAY, count = PRESEASON_MATCH_COUNT) {
   const unique = Array.from(new Set(weekdays)).sort((a, b) => a - b);
   if (!unique.length || unique.some((day, index) => !Number.isInteger(day) || day < 0 || day > 6
     || (unique[index + 1] ?? unique[0] + 7) - day < MIN_MATCH_GAP)) throw new Error("Termíny vyžadujú aspoň tri herné dni odstupu.");
   if (!isGameDay(startDay)) throw new Error("Neplatný začiatok herného kalendára.");
   const days: number[] = [];
-  for (let day = startDay; day <= MAX_GAME_DAY && days.length < PRESEASON_MATCH_COUNT; day++) {
+  for (let day = startDay; day <= MAX_GAME_DAY && days.length < count; day++) {
     if (unique.includes(new Date(day * DAY_MS).getUTCDay())) days.push(day);
   }
-  if (days.length !== PRESEASON_MATCH_COUNT) throw new Error("Rozpis presahuje podporovaný herný kalendár.");
+  if (days.length !== count) throw new Error("Rozpis presahuje podporovaný herný kalendár.");
   return days;
 }
 

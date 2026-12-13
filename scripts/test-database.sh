@@ -16,8 +16,8 @@ if [[ $mode == supabase ]]; then
   node scripts/check-database-api.mjs
   exit
 fi
-if [[ $mode != postgres && $mode != postgrest && $mode != commands ]]; then
-  printf 'Usage: %s [postgres|postgrest|supabase|commands]\n' "$0" >&2
+if [[ $mode != postgres && $mode != postgrest && $mode != commands && $mode != scheduler ]]; then
+  printf 'Usage: %s [postgres|postgrest|supabase|commands|scheduler]\n' "$0" >&2
   exit 2
 fi
 
@@ -40,7 +40,7 @@ if [[ $mode == postgrest ]]; then
   docker network create "$network" >/dev/null
 fi
 database_options=(-e POSTGRES_HOST_AUTH_METHOD=trust)
-if [[ $mode == commands ]]; then
+if [[ $mode == commands || $mode == scheduler ]]; then
   network=bridge
   password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
   database_options=(-p 127.0.0.1::5432 -e "POSTGRES_PASSWORD=$password" -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256)
@@ -63,9 +63,11 @@ for migration in supabase/migrations/*.sql; do db -f - < "$migration"; done
 } | db -f - | sed -n '/^PASS/p'
 db -f - < supabase/tests/fixtures.sql
 
-if [[ $mode == commands ]]; then
+if [[ $mode == commands || $mode == scheduler ]]; then
   gateway=$(docker port "$container" 5432/tcp)
-  SBL_TEST_DB_PORT="${gateway##*:}" SBL_TEST_DB_PASSWORD="$password" node --test scripts/check-command-transactions.mjs
+  suite=scripts/check-command-transactions.mjs
+  if [[ $mode == scheduler ]]; then suite=scripts/check-league-scheduler.mjs; fi
+  SBL_TEST_DB_PORT="${gateway##*:}" SBL_TEST_DB_PASSWORD="$password" node --test "$suite"
   exit
 fi
 

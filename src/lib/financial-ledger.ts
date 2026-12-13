@@ -2,7 +2,7 @@ import { operatingCost } from "./youth-academy";
 import { allStaffContracts } from "./coaching-staff-state";
 import { allContracts } from "./players/contract-history";
 import { transferEntries } from "./players/transfers";
-import { commercialCompetition } from "./commercial-fixtures";
+import { commercialCompetition, type CommercialCompetition } from "./commercial-fixtures";
 import { commercialEntries } from "./commercial-state";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import type { CampaignCareer } from "./career-state";
@@ -28,7 +28,7 @@ export type LedgerEntry = {
 };
 
 /** Source receipts remain authoritative. Only salary payments require new stored rows. */
-export function financialLedgers(career: CampaignCareer) {
+export function financialLedgers(career: CampaignCareer, competition?: CommercialCompetition) {
   const teams = [career, ...(career.world?.clubs ?? [])];
   const books = new Map(teams.map(team => [team.clubId, {
     version: LEDGER_VERSION, openingCashEUR: team.seasonAccounting?.openingCashEUR ?? team.payroll?.openingCashEUR ?? team.initialBudgetEur,
@@ -107,7 +107,7 @@ export function financialLedgers(career: CampaignCareer) {
     match(game.awayId, game.day, game.id, !won, false);
   }
   if (career.commercial) {
-    const sport = commercialCompetition(career);
+    const sport = competition ?? commercialCompetition(career);
     for (const team of teams) if (team.commercial) {
       for (const row of commercialEntries(team.commercial, team.clubId, career.calendar.day, sport)) {
         add(team.clubId, row.day, row.category, row.amountEUR, row.source, row.direction, row.description);

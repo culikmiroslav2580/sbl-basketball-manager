@@ -24,18 +24,26 @@ const dailyEvents: readonly DailyEvent[] = [
   runCommercialDay,
   runTransferDay,
   academyDay,
-  (career, day) => {
-    const playing = matchClubs(career, day);
-    const recovery = recoveryRates(career, playing.has(career.clubId));
-    const contracts = recoverPlayers(career, day, recovery.player);
-    return {
-      ...career,
-      ...(career.world ? { world: runWorldDay(career.world, day, playing) } : {}),
-      calendar: { ...career.calendar, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
-      contracts: trainContracts({ ...career, contracts }, day, playing.has(career.clubId)),
-    };
-  },
 ];
+
+function recoverAndTrain(career: CampaignCareer, day: number, playing: ReadonlySet<string>) {
+  const matchday = playing.has(career.clubId);
+  const recovery = recoveryRates(career, matchday);
+  const contracts = recoverPlayers(career, day, recovery.player);
+  return {
+    ...career,
+    ...(career.world ? { world: runWorldDay(career.world, day, playing) } : {}),
+    calendar: { ...career.calendar, day, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
+    contracts: trainContracts({ ...career, contracts }, day, matchday),
+  };
+}
+
+/** The server supplies the participating clubs from its committed round schedule. */
+export function applyDailyEvents(career: CampaignCareer, day: number, playing: ReadonlySet<string>) {
+  if (day !== career.calendar.day + 1 || !Number.isInteger(day) || day > MAX_GAME_DAY)
+    throw new Error("Herné dni musíš spracovať postupne.");
+  return recoverAndTrain(dailyEvents.reduce((state, event) => event(state, day), career), day, playing);
+}
 
 function matchClubs(career: CampaignCareer, day: number) {
   if (mandatoryFixture(career)?.day !== day) return new Set<string>();
@@ -53,7 +61,7 @@ export function processGameDay(career: CampaignCareer, day: number) {
   if (career.postseason && !fixture) throw new Error("Najprv potvrď prechod do ďalšej sezóny.");
   if (fixture && fixture.day < day) throw new Error("Najprv spracuj povinný zápas alebo voľné ligové kolo.");
   const processed = dailyEvents.reduce((state, event) => event(state, day), career);
-  return { ...processed, calendar: { ...processed.calendar, day } };
+  return recoverAndTrain(processed, day, matchClubs(processed, day));
 }
 
 function mandatoryFixture(career: CampaignCareer) {

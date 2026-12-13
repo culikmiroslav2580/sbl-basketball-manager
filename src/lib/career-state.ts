@@ -8,7 +8,7 @@ import { validSeasonOpening } from "./competition/season-identity";
 import { type EconomyRuleState } from "../data/economy-calibration";
 import { transferNet, validTransferState } from "./players/transfers";
 import { allContracts, type Departure } from "./players/contract-history";
-import { commercialCompetition } from "./commercial-fixtures";
+import { commercialCompetition, type CommercialCompetition } from "./commercial-fixtures";
 import { commercialEntries, commercialNet, validCommercial, type CommercialState } from "./commercial-state";
 import { paidWages, validPayroll, type Payroll } from "./payroll";
 import { staffFinances, validStaff, type CoachingStaff } from "./coaching-staff-state";
@@ -24,7 +24,7 @@ import { isTacticsPlan, type TacticsPlan } from "./tactics";
 import { findClub } from "../data/clubs";
 import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
 import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
-import { createCalendar, validCalendar, type GameCalendar } from "./game-calendar";
+import { createCalendar, GAME_START_DAY, isGameDay, validCalendar, type GameCalendar } from "./game-calendar";
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
 import { validLifecycleTeam } from "./players/lifecycle";
@@ -122,7 +122,10 @@ export function validContract(value: unknown): value is OwnedContract {
     && ["healthy", "injured"].includes(String(value.injuryStatus));
 }
 
-export function parseCampaign(raw: string | null): CampaignCareer | null {
+/** Server-only callers may validate shared competition receipts from PostgreSQL. */
+export type SharedCareerCompetition = { sport: CommercialCompetition; matchCashEUR: number };
+
+export function parseCampaign(raw: string | null, shared?: SharedCareerCompetition): CampaignCareer | null {
   if (!raw) return null;
   try {
     const data: unknown = JSON.parse(raw);
@@ -189,7 +192,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
     const staffTotals = staffFinances(staff, data.initialBudgetEur);
     const accounting = data as unknown as CampaignCareer;
     if (!validAcademy(accounting, day) || !validGraduations(accounting) || !validScouting(accounting,day) || !validPayroll(accounting, day)) return null;
-    const sport = accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined;
+    const sport = shared?.sport ?? (accounting.commercial && data.calendar ? commercialCompetition(accounting) : undefined);
     if (accounting.commercial !== undefined && (!sport || !validCommercial(accounting.commercial, day, accounting.commercial?.startDay, accounting.clubId, sport, accounting.economyRules, accounting))) return null;
     const commerce = accounting.commercial && sport ? commercialNet(commercialEntries(accounting.commercial, accounting.clubId, day, sport)) : 0;
     if (data.payroll === undefined && staff && data.budgetEur - staffTotals.staffCommittedWagesEUR - ECONOMY_CONFIG.operatingReserveEUR
@@ -202,7 +205,7 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
         return team.budgetEur !== book.openingCashEUR + book.entries.reduce((sum, row) =>
           sum + (row.direction === "income" ? row.amountEUR : -row.amountEUR), 0);
       })) return null;
-    } else if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub) - taskCosts(accounting) - academyCosts(accounting)) return null;
+    } else if (data.budgetEur !== data.initialBudgetEur - historical.reduce((sum, c) => sum + c.signingFeeEUR, 0) - staffTotals.staffSigningFeesEUR - (development?.purchases.reduce((sum, purchase) => sum + purchase.costEUR, 0) ?? 0) + matchIncome + (economy?.placement?.amountEUR ?? 0) + (leagueNet.get(data.clubId as string) ?? 0) - paidWages(accounting.payroll) + commerce + transferNet(transferClub) - taskCosts(accounting) - academyCosts(accounting) + (shared?.matchCashEUR ?? 0)) return null;
     if (data.condition !== undefined) {
       if (!isCareerCondition(data.condition)) return null;
       const lastPurchase = development?.purchases.at(-1);
@@ -219,8 +222,12 @@ export function parseCampaign(raw: string | null): CampaignCareer | null {
       const energy = career.condition?.teamEnergy ?? career.simulation?.teamEnergy;
       return { ...career, calendar: createCalendar(simulationResults.length, energy) };
     }
-    if (!validCalendar(data.calendar, simulationResults.length)) return null;
-    const calendar = data.calendar;
+    // Shared fixtures govern the virtual day. The legacy preparation dates
+    // are still validated for structure, without imposing its next-match cap.
+    if (shared && (!isObject(data.calendar) || !isGameDay(data.calendar.day)
+      || !validCalendar({ ...data.calendar, day: GAME_START_DAY }, 0))) return null;
+    if (!shared && !validCalendar(data.calendar, simulationResults.length)) return null;
+    const calendar = data.calendar as CampaignCareer["calendar"];
     if (development?.purchases.some(purchase => purchase.gameDay !== undefined && purchase.gameDay > calendar.day)) return null;
     return { ...career, calendar };
   } catch { /* Preserve malformed saves for explicit user-approved replacement. */ }

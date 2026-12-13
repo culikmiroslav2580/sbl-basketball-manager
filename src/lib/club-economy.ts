@@ -3,10 +3,16 @@ import type { CampaignCareer } from "./career-state";
 import { preseasonCompetition } from "./competition/preseason";
 import type { MatchResult } from "./simulation/types";
 import { gameActionTime } from "./game-calendar";
-export function matchSettlement(result:MatchResult):MatchSettlement {
-  const resultAwardEUR=result.ownScore>result.opponentScore?CLUB_ECONOMY.winEUR:CLUB_ECONOMY.lossEUR;
-  const operatingCostEUR=result.home?CLUB_ECONOMY.homeCostEUR:CLUB_ECONOMY.awayCostEUR;
-  return {fixtureId:result.fixtureId,round:result.round,settledAt:result.playedAt,resultAwardEUR,appearanceEUR:CLUB_ECONOMY.appearanceEUR,operatingCostEUR,netEUR:resultAwardEUR+CLUB_ECONOMY.appearanceEUR-operatingCostEUR};
+export function matchAmounts(won: boolean, home: boolean) {
+  const resultAwardEUR = won ? CLUB_ECONOMY.winEUR : CLUB_ECONOMY.lossEUR;
+  const operatingCostEUR = home ? CLUB_ECONOMY.homeCostEUR : CLUB_ECONOMY.awayCostEUR;
+  const appearanceEUR = CLUB_ECONOMY.appearanceEUR;
+  return { resultAwardEUR, operatingCostEUR, appearanceEUR, netEUR: resultAwardEUR + appearanceEUR - operatingCostEUR };
+}
+
+export function matchSettlement(result: MatchResult): MatchSettlement {
+  return { fixtureId: result.fixtureId, round: result.round, settledAt: result.playedAt,
+    ...matchAmounts(result.ownScore > result.opponentScore, result.home) };
 }
 function placement(career:Pick<CampaignCareer,"clubId"|"season"|"world">,results:MatchResult[],now:number) {
   const competition=preseasonCompetition(career.clubId,career.season,results,career.world?.games);

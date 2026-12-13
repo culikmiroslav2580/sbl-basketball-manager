@@ -26,16 +26,22 @@ export function commercialCompetition(career: CampaignCareer) {
   const post = postseasonView(career);
   for (const { fixture, game } of post?.played ?? []) fixtures.push({ ...fixture, phase: fixture.stage,
     winner: game.homeScore > game.awayScore ? fixture.homeId : fixture.awayId, administrative: !!game.administrative });
+  const ranks = new Map(scores.length ? leagueStandings(scores, career.standingsSeed ?? career.careerId).map(row => [row.clubId, row.rank]) : []);
+  return commercialSchedule(fixtures, ranks, post?.champion, post?.champion ? post.played.at(-1)?.fixture.day : undefined);
+}
+
+export function commercialSchedule(
+  entries: readonly CommercialFixture[], ranks: ReadonlyMap<string, number>,
+  champion?: string, championshipDay?: number,
+) {
+  const fixtures = [...entries].sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
   const byClub = new Map<string, CommercialFixture[]>();
-  // Stable order also covers the isolated historical prep rounds containing several fixtures on a day.
-  fixtures.sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
   for (const fixture of fixtures) for (const id of [fixture.homeId, fixture.awayId]) {
     const played = byClub.get(id) ?? [];
     played.push(fixture);
     byClub.set(id, played);
   }
-  const ranks = new Map(scores.length ? leagueStandings(scores, career.standingsSeed ?? career.careerId).map(row => [row.clubId, row.rank]) : []);
-  return { fixtures, byClub, ranks, champion: post?.champion, championshipDay: post?.champion ? post.played.at(-1)?.fixture.day : undefined };
+  return { fixtures, byClub, ranks, champion, championshipDay };
 }
 
-export type CommercialCompetition = ReturnType<typeof commercialCompetition>;
+export type CommercialCompetition = ReturnType<typeof commercialSchedule>;

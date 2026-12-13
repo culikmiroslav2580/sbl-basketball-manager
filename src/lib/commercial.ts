@@ -3,7 +3,7 @@ import { COMMERCIAL as rules, sponsorCatalog, sponsorsById, sponsorStyles, type 
 import type { CampaignCareer } from "./career-state";
 import type { AIClub } from "./ai-manager";
 import { upgradeLevel } from "./club-bonuses";
-import { commercialCompetition, type CommercialFixture } from "./commercial-fixtures";
+import { commercialCompetition, type CommercialFixture, type CommercialCompetition } from "./commercial-fixtures";
 import { clamp, commercialEntries, commercialNet, derby, gateQuote, promotionActive, sponsorAgreement, sponsorCashAtDay,
   validTicket, type CommercialState, type Gate } from "./commercial-state";
 import { leagueFixtures } from "./competition/league-rules";
@@ -151,24 +151,37 @@ function updateFans(team: Team, fixture: CommercialFixture, rank: number | undef
 export function settleCommercialFixtures(previous: CampaignCareer, next: CampaignCareer): CampaignCareer {
   if (!previous.commercial) return next;
   const before = commercialCompetition(previous), after = commercialCompetition(next);
-  const processed = new Set(before.fixtures.map(game => game.id));
-  const teams = new Map<string, CampaignCareer | AIClub>([next, ...(next.world?.clubs ?? [])].map(team => [team.clubId, team]));
-  for (const fixture of after.fixtures) {
-    if (fixture.day <= previous.commercial.startDay || processed.has(fixture.id)) continue;
-    const home = teams.get(fixture.homeId), away = teams.get(fixture.awayId);
-    if (home?.commercial) teams.set(home.clubId, { ...home, commercial: updateFans(home, fixture, after.ranks.get(home.clubId), gateFor(home, away, fixture.id)) });
-    if (away?.commercial) teams.set(away.clubId, { ...away, commercial: updateFans(away, fixture, after.ranks.get(away.clubId)) });
-  }
-  const projects = (original: CampaignCareer | AIClub) => {
-    const team = teams.get(original.clubId)!;
-    if (!team.commercial || !original.commercial) return team;
-    const net = commercialNet(commercialEntries(team.commercial, team.clubId, next.calendar.day, after))
-      - commercialNet(commercialEntries(original.commercial, original.clubId, previous.calendar.day, before));
-    return { ...team, budgetEur: team.budgetEur + net };
-  };
-  return { ...projects(previous) as CampaignCareer, ...(next.world && previous.world ? {
-    world: { ...next.world, clubs: previous.world.clubs.map(team => projects(team) as AIClub) },
+  const teams = settleCommercialTeams(
+    [previous, ...(previous.world?.clubs ?? [])], [next, ...(next.world?.clubs ?? [])],
+    before, after, previous.calendar.day, next.calendar.day, previous.commercial.startDay,
+  );
+  return { ...teams.get(next.clubId)! as CampaignCareer, ...(next.world && previous.world ? {
+    world: { ...next.world, clubs: previous.world.clubs.map(team => teams.get(team.clubId)! as AIClub) },
   } : {}) };
+}
+
+export function settleCommercialTeams<T extends BudgetTeam>(
+  previous: readonly T[], next: readonly T[], before: CommercialCompetition, after: CommercialCompetition,
+  previousDay: number, day: number, commonStart?: number,
+) {
+  const processed = new Set(before.fixtures.map(game => game.id));
+  const teams = new Map(next.map(team => [team.clubId, team]));
+  for (const fixture of after.fixtures) {
+    if (processed.has(fixture.id)) continue;
+    const home = teams.get(fixture.homeId), away = teams.get(fixture.awayId);
+    if (home?.commercial && fixture.day > (commonStart ?? home.commercial.startDay))
+      teams.set(home.clubId, { ...home, commercial: updateFans(home, fixture, after.ranks.get(home.clubId), gateFor(home, away, fixture.id)) });
+    if (away?.commercial && fixture.day > (commonStart ?? away.commercial.startDay))
+      teams.set(away.clubId, { ...away, commercial: updateFans(away, fixture, after.ranks.get(away.clubId)) });
+  }
+  for (const original of previous) {
+    const team = teams.get(original.clubId)!;
+    if (!team.commercial || !original.commercial) continue;
+    const net = commercialNet(commercialEntries(team.commercial, team.clubId, day, after))
+      - commercialNet(commercialEntries(original.commercial, original.clubId, previousDay, before));
+    teams.set(team.clubId, { ...team, budgetEur: team.budgetEur + net });
+  }
+  return teams;
 }
 
 export function expectedGate(career: CampaignCareer, fixture: Pick<CommercialFixture, "id" | "homeId" | "awayId" | "phase" | "day">) {

@@ -149,3 +149,9 @@ Interný Command Service vykonáva podpis hráča, nomináciu a tréningový pl�
 Server inicializuje 11 klubov s prázdnymi súpiskami a samostatnými otváracími dokladmi. Kluby zdieľajú sezónu, kalendár a katalóg. Príkazy kontrolujú klubovú aj kalendárnu revíziu, vlastníctvo inštancie a aktuálny mandát. Spoločné odohrávanie zápasov ostáva ďalšou etapou.
 
 [Agregát](LEAGUE_AGGREGATE.md) · [Inicializácia ligy](LEAGUE_INITIALIZATION.md) · [Testy integrity](LEAGUE_INTEGRITY_REPORT.md)
+
+## Fáza 8.4.3 · Autoritatívny kalendár a zúčtovanie
+
+Spoločný serverový kalendár spracúva denné udalosti a termíny prípravy, ligy, play-in a play-off. Pracovník používa časovo obmedzené prenájmy, uzamknuté vstupy a pôvodný zápasový engine. Výsledky, klubové účinky a tabuľka sa potvrdzujú v jednej transakcii.
+
+[Kalendár](SERVER_GAME_CALENDAR.md) · [Plánovač](MATCH_SCHEDULER.md) · [Overenie](MATCH_SETTLEMENT_REPORT.md)
