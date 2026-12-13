@@ -119,3 +119,9 @@ Pripravený odchovanec môže z akadémie podpísať prvý profesionálny kontra
 Tri desaťsezónne páry a dvadsaťsezónna záťažová kariéra uzavreli 80 ročníkov. Audit potvrdil účtovnú kontinuitu, praktické využitie odchovancov a prenos sezónnych archívov. Koeficienty sa nemenili. Otvorenými oblasťami pred multiplayerom sú vyúčtovanie kontumácií, obnova súpisiek v kríze a veľkosť prenositeľných kariér.
 
 [Rovnováha singleplayera](FINAL_SINGLEPLAYER_BALANCE.md) · [Rozvoj mladých](YOUTH_DEVELOPMENT_BALANCE.md) · [Pripravenosť](SINGLEPLAYER_READINESS_REPORT.md)
+
+## Fáza 8.1 · Návrh multiplayera
+
+Audit navrhuje samostatný asynchrónny pilot nad Next.js, Supabase Auth a PostgreSQL. Server prijíma overené príkazy a publikuje autorizované projekcie. Lokálny singleplayer, mechaniky a formát uloženia ostávajú zachované. Schéma, RLS a prevádzkové čísla sú návrhy pre ďalšie fázy.
+
+[Architektúra](MULTIPLAYER_ARCHITECTURE.md) · [Dátový model](DATABASE_SCHEMA_DESIGN.md) · [Bezpečnosť](SECURITY_THREAT_MODEL.md) · [Plán](MULTIPLAYER_ROADMAP.md) · [Náklady](INFRASTRUCTURE_COST_ESTIMATE.md)
