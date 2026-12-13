@@ -137,3 +137,9 @@ Lokálne herné zápisy prechádzajú typovanými príkazmi verzie 1 a pôvodnou
 Izolovaná databázová vrstva obsahuje migrácie PostgreSQL 17, Supabase konfiguráciu, čítacie projekcie s RLS, zložené ligové referencie, celočíselnú účtovnú knihu a podmienené revízie. Lokálna hra naďalej používa IndexedDB. Nasledujúca fáza prepojí serverovú identitu, typované príkazy a databázové transakcie.
 
 [Lokálne spustenie a staging](SUPABASE_SETUP.md) · [Dátové migrácie](DATABASE_MIGRATIONS.md) · [Overenie RLS](RLS_SECURITY_REPORT.md)
+
+## Fáza 8.4.1 · Autoritatívne spracovanie príkazov
+
+Interný Command Service vykonáva podpis hráča, nomináciu a tréningový plán nad pôvodnou doménou. PostgreSQL transakcia spája revíziu, snímku, účtovný zápis, potvrdenku a outbox. Pilot drží jediný riadený klub na ligu v prípravnej fáze. Spoločný ligový agregát patrí do 8.4.2.
+
+[Command Service](SERVER_COMMAND_SERVICE.md) · [Transakčné testy](COMMAND_TRANSACTION_REPORT.md)

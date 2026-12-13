@@ -16,8 +16,8 @@ if [[ $mode == supabase ]]; then
   node scripts/check-database-api.mjs
   exit
 fi
-if [[ $mode != postgres && $mode != postgrest ]]; then
-  printf 'Usage: %s [postgres|postgrest|supabase]\n' "$0" >&2
+if [[ $mode != postgres && $mode != postgrest && $mode != commands ]]; then
+  printf 'Usage: %s [postgres|postgrest|supabase|commands]\n' "$0" >&2
   exit 2
 fi
 
@@ -25,11 +25,11 @@ scratch=$(mktemp -d)
 container="sbl-db-test-${scratch##*.}"
 network=none
 cleanup() {
-  if [[ $network != none ]]; then
+  if [[ $mode == postgrest ]]; then
     docker rm -f "$container-api" >/dev/null 2>&1 || true
   fi
   docker rm -f "$container" >/dev/null 2>&1 || true
-  if [[ $network != none ]]; then
+  if [[ $mode == postgrest ]]; then
     docker network rm "$network" >/dev/null 2>&1 || true
   fi
   rm -r -- "$scratch"
@@ -39,7 +39,13 @@ if [[ $mode == postgrest ]]; then
   network="$container-net"
   docker network create "$network" >/dev/null
 fi
-docker run --rm -d --network "$network" --name "$container" -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine >/dev/null
+database_options=(-e POSTGRES_HOST_AUTH_METHOD=trust)
+if [[ $mode == commands ]]; then
+  network=bridge
+  password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
+  database_options=(-p 127.0.0.1::5432 -e "POSTGRES_PASSWORD=$password" -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256)
+fi
+docker run --rm -d --network "$network" --name "$container" "${database_options[@]}" postgres:17-alpine >/dev/null
 db() {
   docker exec -i "$container" psql -U postgres -Xqt -v ON_ERROR_STOP=1 "$@"
 }
@@ -56,6 +62,12 @@ for migration in supabase/migrations/*.sql; do db -f - < "$migration"; done
   printf 'rollback;\n'
 } | db -f - | sed -n '/^PASS/p'
 db -f - < supabase/tests/fixtures.sql
+
+if [[ $mode == commands ]]; then
+  gateway=$(docker port "$container" 5432/tcp)
+  SBL_TEST_DB_PORT="${gateway##*:}" SBL_TEST_DB_PASSWORD="$password" node --test scripts/check-command-transactions.mjs
+  exit
+fi
 
 if [[ $mode == postgrest ]]; then
   db -c 'create role sbl_api_test login noinherit; grant anon, authenticated to sbl_api_test'
