@@ -1,0 +1,73 @@
+{
+  "recruitment": [
+    {
+      "tier": 0,
+      "picks": 500,
+      "optimal": 203,
+      "meanRegret": 2.5336000000000007,
+      "reportFeesPerCohort": 0,
+      "scoutFirstTerm": 0
+    },
+    {
+      "tier": 1,
+      "picks": 500,
+      "optimal": 253,
+      "meanRegret": 1.576899999999999,
+      "reportFeesPerCohort": 900,
+      "scoutFirstTerm": 2250
+    },
+    {
+      "tier": 2,
+      "picks": 500,
+      "optimal": 424,
+      "meanRegret": 0.14689999999999975,
+      "reportFeesPerCohort": 5100,
+      "scoutFirstTerm": 12370
+    }
+  ],
+  "facility": [
+    {
+      "level": 1,
+      "capacity": 4,
+      "build": 25000,
+      "annualOperations": 4562.5
+    },
+    {
+      "level": 2,
+      "capacity": 6,
+      "build": 67500,
+      "annualOperations": 7821.428571428572
+    },
+    {
+      "level": 3,
+      "capacity": 8,
+      "build": 139500,
+      "annualOperations": 11080.357142857143
+    },
+    {
+      "level": 4,
+      "capacity": 10,
+      "build": 262500,
+      "annualOperations": 15642.857142857143
+    },
+    {
+      "level": 5,
+      "capacity": 12,
+      "build": 471500,
+      "annualOperations": 20205.35714285714
+    }
+  ],
+  "forfeit": {
+    "loserHome": 500,
+    "loserAway": 2000,
+    "winnerHome": 6000,
+    "winnerAway": 7500
+  },
+  "replacement": {
+    "ready": 35,
+    "matched": 32,
+    "feeSaving": 4605.625,
+    "monthlyWageSaving": 143.15625,
+    "annualizedOver18MonthHorizon": 4788.291666666666
+  }
+}

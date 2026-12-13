@@ -26,6 +26,7 @@ const { initializeCommercial, sponsorshipOffers, signSponsor, setTicketPrice, ca
 const { initializeAccounting, playerTerms, wageSchedule } = load("../src/lib/payroll.ts");
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
 const { commercialCompetition } = load("../src/lib/commercial-fixtures.ts");
+const { matchNet }=load("../src/lib/game-world.ts");
 const { leagueClubIds } = load("../src/lib/competition/league-rules.ts");
 const { postseasonView } = load("../src/lib/competition/postseason.ts");
 const { seasonHistory, finalPlacements } = load("../src/lib/competition/season-history.ts");
@@ -59,7 +60,7 @@ const { academyLevel, academyRoster, academyCosts, academyReadiness }=load("../s
 const { academyReturn, graduatePlayer, graduationQuote }=load("../src/lib/academy-graduation.ts");
 function manageAcademy(career, limit, graduate=false) {
   if(graduate) for(const row of academyRoster(career)) {
-    if(career.contracts.length>=12) break;
+    if(career.contracts.length>=(typeof graduate==="number"?graduate:12)) break;
     if(graduationQuote(career,row.profile.id,career.calendar.day)?.allowed) career=graduatePlayer(career,row.profile.id,career.calendar.day);
   }
   if (limit === undefined || academyLevel(career)>=limit) return career;
@@ -95,7 +96,7 @@ function manage(career, policy, stage) {
     if (offer) career = signSponsor(career,offer.id);
   }
   if (career.commercial.price !== setting.price) career = setTicketPrice(career,setting.price);
-  if (stage === "recruit") {
+  if (stage === "recruit" || stage === "rescue") {
     const priority = player => {
       const offer = signingAssessment(career,player);
       if (policy === "star" || policy === "reckless") return player.overallRating;
@@ -106,16 +107,19 @@ function manage(career, policy, stage) {
     const pool = careerCatalog(career).map(player=>({player,score:priority(visiblePlayer(career,player))})).sort((a,b)=>b.score-a.score || a.player.id.localeCompare(b.player.id));
     let foreign = career.contracts.filter(row=>gameForeignStatus(resolveContractPlayer(row))!=="domestic").length;
     for (const {player} of pool) {
-      if (career.contracts.length >= setting.slots) break;
+      if (stage==="rescue"
+        ? availableMatchday(career.contracts,careerCatalog(career)).length>=8 || career.contracts.length>=14
+        : career.contracts.length >= setting.slots) break;
       const isForeign = gameForeignStatus(player) !== "domestic";
       if (foreign >= 6 && isForeign) continue;
       const offer = signingAssessment(career,player);
-      const reserve = policy === "reserve" && career.contracts.length >= 5 ? 50000 : 0;
-      if (offer.allowed && (offer.monthlyWageEUR <= setting.wage || career.contracts.length < 5) && offer.freeAfterEUR >= reserve) {
+      const reserve = stage !== "rescue" && policy === "reserve" && career.contracts.length >= 5 ? 50000 : 0;
+      if (offer.allowed && (offer.monthlyWageEUR <= setting.wage || stage === "rescue" || career.contracts.length < 5) && offer.freeAfterEUR >= reserve) {
         career = signPlayer(career,player);
         foreign += Number(isForeign);
       }
     }
+    if(stage==="rescue") return career;
     const ids = career.contracts.filter(row=>row.instance).map(row=>row.playerId);
     if (ids.length) career = assignTraining(career,ids,{ plan:policy==="development" ? "physical" : "balanced", intensity:setting.intensity });
     const optional = policy === "investment" || policy === "reckless";
@@ -151,7 +155,7 @@ function median(rows) {
   return sorted.length ? (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2 : null;
 }
 
-function seasonRow(career, year, injured, minimum) {
+function seasonRow(career, year, injured, minimum, finalAudit) {
   const sport = commercialCompetition(career);
   const post = postseasonView(career);
   const placements = new Map(finalPlacements(seasonHistory(career),[...sport.ranks].map(([clubId,rank])=>({clubId,rank}))).map(row=>[row.clubId,row.rank]));
@@ -187,11 +191,17 @@ function seasonRow(career, year, injured, minimum) {
         domestic:gameForeignStatus(resolveContractPlayer(row))==="domestic",
         xp:instance.development?.training?.trainingXp??0};
     });
+    const audit = finalAudit ? {
+      externalFees: book.entries.filter(row=>row.category==="playerSigning" && !row.source.startsWith("youth1:")).reduce((n,row)=>n+row.amountEUR,0),
+      externalSignings: book.entries.filter(row=>row.category==="playerSigning" && !row.source.startsWith("youth1:")).length,
+      domestic: roster.filter(row=>row.domestic).length, foreign: roster.filter(row=>!row.domestic).length,
+      meanPotential:mean(team.contracts.flatMap(row=>row.instance?.potential?[row.instance.potential[2]]:[])),
+    } : {};
     const phases=[0,0,0,0];
     for (const row of roster) phases[row.age<24?0:row.age<31?1:row.age<35?2:3]++;
     const market=roster.map(row=>row.value), wages=roster.map(row=>row.wage);
     const developed=roster.filter(row=>row.xp>0);
-    return { club:team.clubId, manager:team.manager?.archetype??"user", rank:placements.get(team.clubId), regularRank:sport.ranks.get(team.clubId),
+    return { ...audit, club:team.clubId, manager:team.manager?.archetype??"user", rank:placements.get(team.clubId), regularRank:sport.ranks.get(team.clubId),
       opening, cash:team.budgetEur, free:finance.uncommittedCashEUR,income,expense,
       playerWages:-(amounts.playerWages??0),staffWages:-(amounts.staffWages??0), arrears:finance.unpaidWagesEUR,
       playerDue:finance.committedWagesEUR,staffDue:finance.staffCommittedWagesEUR,
@@ -215,7 +225,26 @@ function seasonRow(career, year, injured, minimum) {
     ...post.played.map(({game})=>[game.homeScore,game.awayScore,game.administrative])];
   assert.equal(games.length,sport.fixtures.length);
   assert.equal(new Set(sport.fixtures.map(row=>row.id)).size,games.length);
-  return {year,season:career.season,champion:post.champion,games:games.length,administrative:games.filter(row=>row[2]).length,
+  const administrativeDetail = finalAudit ? games.flatMap(([a,b,status], index)=>{
+    if(!status) return [];
+    // The game groups below follow stored score orientation, not chronological sort.
+    const prep = career.simulation.results;
+    const background = career.world.games;
+    const league=career.league.games;
+    const fixtureId=(index<prep.length?prep[index].fixtureId:
+      index<prep.length+background.length?background[index-prep.length].id:
+      index<prep.length+background.length+league.length?league[index-prep.length-background.length].id:
+      post.played[index-prep.length-background.length-league.length].fixture.id);
+    const fixture=sport.fixtures.find(row=>row.id===fixtureId);
+    assert.ok(fixture?.administrative);
+    const first=index<prep.length?career.clubId:fixture.homeId;
+    const second=first===fixture.homeId?fixture.awayId:fixture.homeId;
+    const missing=status==="both"?[first,second]:[status==="first"?first:second];
+    const net=Object.fromEntries([fixture.homeId,fixture.awayId].map(ref=>[ref,matchNet(ref===fixture.winner,ref===fixture.homeId)]));
+    assert.equal(a>b?first:second,fixture.winner);
+    return [{fixtureId,missing,net}];
+  }) : undefined;
+  return {year,season:career.season,administrativeDetail,champion:post.champion,games:games.length,administrative:games.filter(row=>row[2]).length,
     averageScore:mean(games.filter(row=>!row[2]).flatMap(row=>row.slice(0,2))), clubs};
 }
 
@@ -254,10 +283,25 @@ async function run(job, out) {
         }
         return game;
       }
+      let rescueAttempts=0, rescueSignings=0;
+      const manageBeforeFixture=(game,phase,round)=>{
+        if(round%4===0) game=manageAcademy(manage(game,policy,"round"),job.academy,job.final && job.graduation ? priorities[policy].slots : job.graduation);
+        if(!job.final || availableMatchday(game.contracts,careerCatalog(game)).length>=8) return game;
+        rescueAttempts++;
+        const size=game.contracts.length;
+        game=manage(game,policy,"rescue");
+        rescueSignings+=game.contracts.length-size;
+        return game;
+      };
+      if(job.final && job.graduation) career=manageAcademy(career,job.academy,priorities[policy].slots);
       career=manage(career,policy,"recruit");
-      career=manageAcademy(career,job.academy,job.graduation);
-      career=playCurrent(career,{observe,manage:(game,phase,round)=>round%4===0 ? manageAcademy(manage(game,policy,"round"),job.academy,job.graduation) : game});
-      const result=seasonRow(career,year,injured,minimum);
+      career=manageAcademy(career,job.academy,job.final && job.graduation ? priorities[policy].slots : job.graduation);
+      career=playCurrent(career,{observe,manage:manageBeforeFixture, ...(job.final?{managePostseason:manageBeforeFixture}:{})});
+      const result=seasonRow(career,year,injured,minimum,job.final);
+      if(job.final) {
+        result.activeBytes=countBytes(career);
+        result.rescue={attempts:rescueAttempts,signings:rescueSignings};
+      }
       if(job.academy!==undefined) {
         result.academies=teams(career).map(team=>{
           const all=academyRoster(team,true);
@@ -269,7 +313,7 @@ async function run(job, out) {
             meanOVRGain:mean(active.map(row=>instanceOverall(row.instance)-row.instance.baseOVR))};
         });
       }
-      if(job.graduation) {
+      if(job.graduation || job.final) {
         const statistics=playerStatistics(career,"all");
         result.graduation=teams(career).map(team=>({club:team.clubId,manager:team.manager?.archetype??"user",
           ...academyReturn(team,career.calendar.day), senior:team.contracts.filter(row=>row.academyOrigin).length,
@@ -321,6 +365,12 @@ if(isMainThread) {
   if(process.env.SBL_ACADEMY_AUDIT || process.env.SBL_GRADUATION_AUDIT) jobs.splice(0,jobs.length,...["reserve","development","moneyball"].map((policy,index)=>({
     id:policy,club:leagueClubIds[index],policy,graduation:!!process.env.SBL_GRADUATION_AUDIT,academy:[1,5,3][index],count:5,seed:"sbl-academy-"+policy
   })));
+  if(process.env.SBL_FINAL_AUDIT) {
+    const pairs = ["reserve","development","reckless"].flatMap((policy,index)=>[0,[1,3,5][index]].map(academy=>({
+      id:`${policy}-a${academy}`,club:leagueClubIds[index],policy,academy,graduation:academy>0,count:10,seed:`sbl75:${policy}`,final:true
+    })));
+    jobs.splice(0,jobs.length,{id:"stress",club:leagueClubIds[0],count:20,policy:"reserve",academy:1,graduation:true,seed:"sbl75:stress",final:true},...pairs);
+  }
   await mkdir(out,{recursive:true});
   const queue=jobs.filter(job=>!process.env.SBL_LONG_ONLY || process.env.SBL_LONG_ONLY.split(",").includes(job.id));
   const results=[];
@@ -344,4 +394,5 @@ if(isMainThread) {
     return {...row,completed:seasons.length,last:seasons.at(-1)?.season,seasons};
   }))};
   await writeFile(resolve(out,"results.json"),JSON.stringify(report)+"\n");
+  if (results.some(row=>row.completed!==row.count)) process.exitCode=1;
 } else parentPort.postMessage(await run(workerData.job,workerData.out));

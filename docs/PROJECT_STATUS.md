@@ -113,3 +113,9 @@ Akadémia na `/hra/akademia` spravuje fiktívnych odchovancov vlastného klubu, 
 Pripravený odchovanec môže z akadémie podpísať prvý profesionálny kontrakt. Zachová progres a klubovú identitu. AI používa rovnaké podmienky a akadémia sleduje podpisy, zastúpenie v A-mužstve aj priamu finančnú návratnosť.
 
 [Pravidlá postupu](ACADEMY_GRADUATION.md) · [Integračný audit](ACADEMY_INTEGRATION_REPORT.md)
+
+## Fáza 7.5 · Záverečný audit singleplayera
+
+Tri desaťsezónne páry a dvadsaťsezónna záťažová kariéra uzavreli 80 ročníkov. Audit potvrdil účtovnú kontinuitu, praktické využitie odchovancov a prenos sezónnych archívov. Koeficienty sa nemenili. Otvorenými oblasťami pred multiplayerom sú vyúčtovanie kontumácií, obnova súpisiek v kríze a veľkosť prenositeľných kariér.
+
+[Rovnováha singleplayera](FINAL_SINGLEPLAYER_BALANCE.md) · [Rozvoj mladých](YOUTH_DEVELOPMENT_BALANCE.md) · [Pripravenosť](SINGLEPLAYER_READINESS_REPORT.md)

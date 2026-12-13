@@ -66,7 +66,7 @@ function renew(career) {
   });
   return row ? transactContract(career,row.instance.id,"extend",contractActionQuote(career,row,career.calendar.day).request) : career;
 }
-export function playCurrent(career, { observe = career => career, manage = career => career, renewContracts = renew } = {}) {
+export function playCurrent(career, { observe = career => career, manage = career => career, renewContracts = renew, managePostseason = career => career } = {}) {
   for (let i=0;i<20;i++) {
     const fixture = nextScheduledMatch(career);
     if (fixture?.day !== career.calendar.day) career=advanceGameTime(career,"event");
@@ -84,8 +84,9 @@ export function playCurrent(career, { observe = career => career, manage = caree
   assertValid(career,"league end");
   career=renewContracts(career);
   career=enterPostseason(career);
+  let postseasonDay=0;
   while (!postseasonView(career).champion) {
-    career=advanceGameTime(career,"event");
+    career=managePostseason(advanceGameTime(career,"event"),"postseason",postseasonDay++);
     const expected=nextScheduledMatch(career)?.fixtureId ?? postseasonDayId(postseasonView(career).pending[0]);
     career=observe(playNextMatch(repair(career),expected,playerCatalog));
   }

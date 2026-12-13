@@ -1,0 +1,50 @@
+{
+  "sponsorCases": [
+    {
+      "sponsored": false,
+      "debt": 2251,
+      "closing": 4991,
+      "cash": 0,
+      "expired": 5,
+      "available": 0,
+      "canRecruit": false,
+      "afterPreparation": {
+        "debt": 0,
+        "cash": 35009,
+        "canRecruit": false,
+        "forfeits": 20
+      }
+    },
+    {
+      "sponsored": true,
+      "debt": 2251,
+      "closing": 1921,
+      "cash": 0,
+      "expired": 5,
+      "available": 0,
+      "canRecruit": false,
+      "afterPreparation": {
+        "debt": 0,
+        "cash": 47289,
+        "canRecruit": false,
+        "forfeits": 20
+      }
+    }
+  ],
+  "forfeit": {
+    "cash": 509,
+    "score": [
+      0,
+      20
+    ],
+    "day": 21086,
+    "next": 21090
+  },
+  "marketLoop": {
+    "cases": 900,
+    "cycles": 20,
+    "highestMargin": -158,
+    "repeatedMargin": -3160,
+    "wageIncluded": false
+  }
+}
