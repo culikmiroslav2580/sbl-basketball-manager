@@ -143,3 +143,9 @@ Izolovaná databázová vrstva obsahuje migrácie PostgreSQL 17, Supabase konfig
 Interný Command Service vykonáva podpis hráča, nomináciu a tréningový plán nad pôvodnou doménou. PostgreSQL transakcia spája revíziu, snímku, účtovný zápis, potvrdenku a outbox. Pilot drží jediný riadený klub na ligu v prípravnej fáze. Spoločný ligový agregát patrí do 8.4.2.
 
 [Command Service](SERVER_COMMAND_SERVICE.md) · [Transakčné testy](COMMAND_TRANSACTION_REPORT.md)
+
+## Fáza 8.4.2 · Autoritatívny ligový agregát
+
+Server inicializuje 11 klubov s prázdnymi súpiskami a samostatnými otváracími dokladmi. Kluby zdieľajú sezónu, kalendár a katalóg. Príkazy kontrolujú klubovú aj kalendárnu revíziu, vlastníctvo inštancie a aktuálny mandát. Spoločné odohrávanie zápasov ostáva ďalšou etapou.
+
+[Agregát](LEAGUE_AGGREGATE.md) · [Inicializácia ligy](LEAGUE_INITIALIZATION.md) · [Testy integrity](LEAGUE_INTEGRITY_REPORT.md)

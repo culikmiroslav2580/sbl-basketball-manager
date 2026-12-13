@@ -1,5 +1,7 @@
 # Autoritatívne herné príkazy · fáza 8.4.1
 
+Aktuálnu správu viacerých klubov popisuje dokumentácia fázy 8.4.2. [Ligový agregát](LEAGUE_AGGREGATE.md)
+
 `CommandService` a `PostgresCommandStore` sú interné serverové moduly. Podporujú `signPlayer`, `submitLineup` a `setTrainingPlan` z obálky verzie 1. Identitu aktéra vráti adaptér dôveryhodného serverového kontextu. Testy používajú neprenosné referencie objektov z vlastnej `WeakMap`. Liga a klub sú cieľom požiadavky a vyžadujú živé členstvo a aktívny mandát. Kód nemá sieťovú trasu ani pripojené produkčné účty. [Kontrakty domény](GAME_COMMAND_CONTRACTS.md)
 
 ## Hranica pilotu

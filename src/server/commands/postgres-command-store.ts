@@ -7,6 +7,9 @@ import type {
 } from "../../lib/domain/game-commands";
 import type { LedgerEntry } from "../../lib/financial-ledger";
 
+import { clubState, type ClubCommandSource } from "./league-club-state";
+import { postgresTransaction } from "./postgres-transaction";
+
 export type ClubScope = { leagueId: string; clubId: string };
 export type CommandTarget = ClubScope & { actorId: string };
 
@@ -17,15 +20,7 @@ type Receipt = {
   input_digest: Buffer;
   committed_revision: string;
   result_code: string;
-};
-
-type SnapshotRow = {
-  state: CampaignCareer;
-  phase: string;
-  virtual_day: number;
-  season_id: string;
-  season_status: string;
-  first_year: number;
+  expected_calendar_revision: string | null;
 };
 
 type Effects = {
@@ -66,14 +61,7 @@ export class PostgresCommandStore {
     target: CommandTarget,
     apply: (command: ClubCommandTransaction) => Promise<T>,
   ): Promise<T> {
-    const client = await this.pool.connect();
-    let discard = false;
-    const lostConnection = () => {
-      discard = true;
-    };
-    client.on("error", lostConnection);
-    try {
-      await client.query("begin isolation level read committed");
+    return postgresTransaction(this.pool, async (client) => {
       await requireMandate(() =>
         client.query("select sbl_private.lock_command_mandate($1,$2,$3)", [
           target.leagueId,
@@ -81,22 +69,8 @@ export class PostgresCommandStore {
           target.actorId,
         ]),
       );
-      const result = await apply(new ClubCommandTransaction(client, target));
-      await client.query("commit");
-      return result;
-    } catch (error) {
-      // A transport failure during COMMIT has an unknown outcome. The caller
-      // retries the same envelope and uses the durable receipt.
-      try {
-        await client.query("rollback");
-      } catch {
-        discard = true;
-      }
-      throw error;
-    } finally {
-      client.removeListener("error", lostConnection);
-      client.release(discard);
-    }
+      return apply(new ClubCommandTransaction(client, target));
+    });
   }
 }
 
@@ -108,19 +82,26 @@ class ClubCommandTransaction {
 
   async receipt(requestId: string): Promise<Receipt | undefined> {
     const { rows } = await this.client.query<Receipt>(
-      `select club_id,input_digest,committed_revision,result_code
+      `select club_id,input_digest,committed_revision,result_code,expected_calendar_revision
         from sbl_private.command_receipts where league_id=$1 and actor_id=$2 and request_id=$3`,
       [this.target.leagueId, this.target.actorId, requestId],
     );
     return rows[0];
   }
 
-  async load(): Promise<SnapshotRow | undefined> {
-    const { rows } = await this.client.query<SnapshotRow>(
-      `select p.state,l.phase,l.virtual_day,p.season_id,s.status as season_status,s.first_year
+  async load(): Promise<ClubCommandSource | undefined> {
+    const { rows } = await this.client.query<ClubCommandSource>(
+      `select p.state,l.career_id,l.phase,l.virtual_day,l.calendar_revision,s.id as season_id,s.first_year,
+        c.club_revision,c.template_id,g.catalog_version,g.generation,g.started_at,g.preparation_days,r.economy_version,
+        b.cash_minor,e.amount_minor as opening_minor
         from sbl_private.club_command_states p
         join sbl_private.leagues l on l.id=p.league_id
-        join sbl_private.seasons s on (s.league_id,s.id)=(p.league_id,p.season_id)
+        join sbl_private.league_command_contexts g on g.league_id=l.id
+        join sbl_private.league_clubs c on (c.league_id,c.id)=(p.league_id,p.club_id)
+        join sbl_private.club_balances b on (b.league_id,b.club_id)=(p.league_id,p.club_id)
+        join sbl_private.ledger_entries e on (e.league_id,e.club_id)=(p.league_id,p.club_id) and e.category='opening'
+        left join sbl_private.seasons s on s.league_id=p.league_id and s.status='active'
+        left join sbl_private.rulesets r on r.id=s.ruleset_id
         where p.league_id=$1 and p.club_id=$2`,
       [this.target.leagueId, this.target.clubId],
     );
@@ -130,6 +111,7 @@ class ClubCommandTransaction {
   async save(
     envelope: CommandEnvelope,
     digest: Buffer,
+    expectedCalendarRevision: number,
     effects: Effects,
   ): Promise<void> {
     const { leagueId, clubId, actorId } = this.target;
@@ -165,20 +147,25 @@ class ClubCommandTransaction {
         ],
       );
     }
-    await this.client.query(
-      "update sbl_private.club_balances set reserved_minor=$3,arrears_minor=$4 where league_id=$1 and club_id=$2",
+    const balance = await this.client.query<{ cash_minor: string }>(
+      "update sbl_private.club_balances set reserved_minor=$3,arrears_minor=$4 where league_id=$1 and club_id=$2 returning cash_minor",
       [leagueId, clubId, reservedMinor, arrearsMinor],
     );
+    if (
+      balance.rows[0]?.cash_minor !== minorUnits(state.budgetEur).toString()
+    ) {
+      throw new Error("Posted cash does not match the domain result");
+    }
     const saved = await this.client.query(
       "update sbl_private.club_command_states set state=$3 where league_id=$1 and club_id=$2",
-      [leagueId, clubId, JSON.stringify(state)],
+      [leagueId, clubId, JSON.stringify(clubState(state))],
     );
     if (saved.rowCount !== 1) throw new Error("Missing command state");
 
     await this.client.query(
       `insert into sbl_private.command_receipts
-        (league_id,actor_id,request_id,club_id,command_version,input_digest,expected_revision,committed_revision,result_code,ledger_event_id)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,'committed',$9)`,
+        (league_id,actor_id,request_id,club_id,command_version,input_digest,expected_revision,committed_revision,result_code,ledger_event_id,expected_calendar_revision)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,'committed',$9,$10)`,
       [
         leagueId,
         actorId,
@@ -189,6 +176,7 @@ class ClubCommandTransaction {
         envelope.expectedRevision,
         state.revision,
         eventId,
+        expectedCalendarRevision,
       ],
     );
     for (const [ordinal, event] of events.entries()) {

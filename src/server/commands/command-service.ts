@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import { parseCampaign } from "../../lib/career-state";
+import type { CampaignCareer } from "../../lib/career-state";
+import { POSITIONS } from "../../lib/players/types";
+import { materializeClub } from "./league-club-state";
 import {
   executeGameCommand,
+  isClubAggregateCommand,
   validCommandEnvelope,
   type CommandEnvelope,
+  type GameCommand,
 } from "../../lib/domain/game-commands";
 import { financialLedgers } from "../../lib/financial-ledger";
 import { financialSummary } from "../../lib/players/economy";
@@ -30,13 +34,17 @@ export type ServerCommandResult =
   | { ok: false; code: FailureCode };
 
 const fail = (code: FailureCode): ServerCommandResult => ({ ok: false, code });
-const uuid = (value: string) =>
+export const isUuid = (value: string) =>
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
 
-function digestRequest(clubId: string, envelope: CommandEnvelope) {
+function digestRequest(
+  clubId: string,
+  envelope: CommandEnvelope,
+  expectedCalendarRevision?: number,
+) {
   // Sort property names recursively and preserve array order (lineup order is meaningful).
   const normalized = JSON.stringify(
-    { clubId, ...envelope },
+    { clubId, ...envelope, expectedCalendarRevision },
     (_key, value: unknown) =>
       value && typeof value === "object" && !Array.isArray(value)
         ? Object.fromEntries(
@@ -47,6 +55,52 @@ function digestRequest(clubId: string, envelope: CommandEnvelope) {
         : value,
   );
   return createHash("sha256").update(normalized).digest();
+}
+
+/**
+ * Offline commands identify catalogue players. A league command selects a
+ * particular owned instance for training and tactical roles.
+ */
+function translateOwnedPlayers(
+  career: CampaignCareer,
+  command: GameCommand,
+): GameCommand | null {
+  if (command.type !== "submitLineup" && command.type !== "setTrainingPlan")
+    return command;
+  const owned = new Map(
+    career.contracts.flatMap((row) =>
+      row.instance ? [[row.instance.id, row.playerId] as const] : [],
+    ),
+  );
+  const tactics = command.type === "submitLineup" ? command.tactics : undefined;
+  const references = tactics
+    ? [
+        ...command.playerIds,
+        ...Object.values(tactics.starters),
+        ...tactics.rotation.map((row) => row.playerId),
+      ]
+    : command.playerIds;
+  if (references.some((reference) => !owned.has(reference))) return null;
+
+  const playerIds = command.playerIds.map((reference) => owned.get(reference)!);
+  if (!tactics) return { ...command, playerIds };
+  return {
+    type: "submitLineup",
+    playerIds,
+    tactics: {
+      ...tactics,
+      starters: Object.fromEntries(
+        POSITIONS.map((position) => [
+          position,
+          owned.get(tactics.starters[position])!,
+        ]),
+      ) as typeof tactics.starters,
+      rotation: tactics.rotation.map((row) => ({
+        ...row,
+        playerId: owned.get(row.playerId)!,
+      })),
+    },
+  };
 }
 
 export class CommandService<Context> {
@@ -63,28 +117,35 @@ export class CommandService<Context> {
     const actorId = await this.resolveActor(context);
     if (
       !actorId ||
-      !uuid(actorId) ||
-      !uuid(scope.leagueId) ||
-      !uuid(scope.clubId)
+      !isUuid(actorId) ||
+      !isUuid(scope.leagueId) ||
+      !isUuid(scope.clubId)
     )
       return fail("forbidden");
+    if (!input || typeof input !== "object") return fail("invalid-command");
+    const { expectedCalendarRevision, ...envelopeInput } = input as Record<
+      string,
+      unknown
+    >;
     if (
-      !validCommandEnvelope(input) ||
-      input.requestId.includes("\0") ||
-      input.expectedRevision >= Number.MAX_SAFE_INTEGER ||
-      !["signPlayer", "submitLineup", "setTrainingPlan"].includes(
-        input.command.type,
-      )
-    ) {
+      !validCommandEnvelope(envelopeInput) ||
+      envelopeInput.requestId.includes("\0") ||
+      envelopeInput.expectedRevision >= Number.MAX_SAFE_INTEGER ||
+      !isClubAggregateCommand(envelopeInput.command) ||
+      (Object.hasOwn(input, "expectedCalendarRevision") &&
+        (typeof expectedCalendarRevision !== "number" ||
+          !Number.isSafeInteger(expectedCalendarRevision) ||
+          expectedCalendarRevision < 0))
+    )
       return fail("invalid-command");
-    }
-    const envelope = structuredClone(input);
+    const calendarRevision = expectedCalendarRevision as number | undefined;
+    const envelope = structuredClone(envelopeInput);
     const target = {
       actorId,
       leagueId: scope.leagueId.toLowerCase(),
       clubId: scope.clubId.toLowerCase(),
     };
-    const digest = digestRequest(target.clubId, envelope);
+    const digest = digestRequest(target.clubId, envelope, calendarRevision);
 
     try {
       return await this.store.transaction(target, async (transaction) => {
@@ -92,6 +153,10 @@ export class CommandService<Context> {
         if (receipt) {
           if (
             receipt.club_id !== target.clubId ||
+            receipt.expected_calendar_revision !==
+              (calendarRevision === undefined
+                ? null
+                : String(calendarRevision)) ||
             !receipt.input_digest.equals(digest)
           )
             return fail("conflict");
@@ -104,37 +169,33 @@ export class CommandService<Context> {
           };
         }
 
+        // A pre-upgrade envelope may replay its existing receipt, but can no
+        // longer execute against the league aggregate.
+        if (calendarRevision === undefined) return fail("invalid-command");
         const stored = await transaction.load();
         if (!stored) return fail("forbidden");
-        if (stored.phase !== "preparation" || stored.season_status !== "active")
+        if (stored.phase !== "preparation" || !stored.season_id)
           return fail("phase-closed");
-        const state = parseCampaign(JSON.stringify(stored.state));
         if (
-          !state?.world ||
-          !state.payroll ||
-          !state.commercial ||
-          state.transferStartDay === undefined
-        ) {
-          throw new Error("Invalid authoritative command snapshot");
-        }
-        const label = `${stored.first_year}/${String(stored.first_year + 1).slice(-2)}`;
-        if (
-          state.calendar.day !== stored.virtual_day ||
-          state.season !== label ||
-          state.league ||
-          state.postseason
-        ) {
-          throw new Error("Command snapshot does not match the pilot calendar");
-        }
-        if (state.revision !== envelope.expectedRevision)
+          stored.calendar_revision !== String(calendarRevision) ||
+          stored.club_revision !== String(envelope.expectedRevision)
+        )
           return fail("conflict");
 
-        const result = executeGameCommand(state, envelope, {
-          ...target,
-          careerId: state.careerId,
-          clubId: state.clubId,
-          role: "manager",
-        });
+        const state = materializeClub(stored);
+        const command = translateOwnedPlayers(state, envelope.command);
+        if (!command) return fail("rule-rejected");
+        const result = executeGameCommand(
+          state,
+          { ...envelope, command },
+          {
+            actorId: target.actorId,
+            careerId: state.careerId,
+            clubId: state.clubId,
+            role: "manager",
+          },
+          "league-club",
+        );
         if (!result.ok) return fail(result.code);
 
         const prior = new Set(
@@ -163,7 +224,7 @@ export class CommandService<Context> {
           );
         }
         const finance = financialSummary(result.state);
-        await transaction.save(envelope, digest, {
+        await transaction.save(envelope, digest, calendarRevision, {
           state: result.state,
           entries,
           events: result.events,

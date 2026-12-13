@@ -8,10 +8,11 @@ const { CommandService } = load("../src/server/commands/command-service.ts");
 const { PostgresCommandStore } = load(
   "../src/server/commands/postgres-command-store.ts",
 );
-const { createBaseCampaign } = load("../src/lib/career-state.ts");
-const { executeGameCommand, prepareCareerForCommands } = load(
-  "../src/lib/domain/game-commands.ts",
+const { LeagueInitializer } = load(
+  "../src/server/commands/league-initializer.ts",
 );
+const { materializeClub } = load("../src/server/commands/league-club-state.ts");
+const { executeGameCommand } = load("../src/lib/domain/game-commands.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { gameForeignStatus } = load("../src/lib/players/roster.ts");
 
@@ -24,13 +25,18 @@ const connection = {
   database: "postgres",
   connectionTimeoutMillis: 5000,
 };
-const pilot = { leagueId: id(21), clubId: id(31) };
-const other = { leagueId: id(22), clubId: id(31) };
 const envelope = (requestId, expectedRevision, command) => ({
   version: 1,
   requestId,
   expectedRevision,
+  expectedCalendarRevision: 0,
   command,
+});
+const domainEnvelope = (input) => ({
+  version: input.version,
+  requestId: input.requestId,
+  expectedRevision: input.expectedRevision,
+  command: input.command,
 });
 const signer = (playerId) => ({ type: "signPlayer", playerId });
 const domestic = playerCatalog
@@ -54,8 +60,18 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
     user: "sbl_command_test",
     password,
   });
+  const provisioningPassword = randomBytes(24).toString("hex");
+  await admin.query(
+    `create role sbl_provisioning_test login password '${provisioningPassword}'; grant sbl_provisioner to sbl_provisioning_test`,
+  );
+  const provisioning = new pg.Pool({
+    ...connection,
+    user: "sbl_provisioning_test",
+    password: provisioningPassword,
+  });
   t.after(async () => {
     await pool.end();
+    await provisioning.end();
     await admin.end();
   });
 
@@ -75,29 +91,43 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
     resolveActor,
   );
 
-  async function seed(scope, careerId, seasonId) {
-    const state = prepareCareerForCommands(
-      createBaseCampaign("levice", careerId, "2026-09-24T00:00:00.000Z"),
-    );
+  const initializer = new LeagueInitializer(provisioning, resolveActor);
+  const primaryRequest = { requestId: id(781), name: "Aggregate one" };
+  const [league, repeatedLeague] = await Promise.all([
+    initializer.initialize(manager, primaryRequest),
+    initializer.initialize(manager, primaryRequest),
+  ]);
+  assert.ok(league.ok);
+  assert.deepEqual(repeatedLeague, league);
+  const rivalLeague = await initializer.initialize(rival, {
+    requestId: id(781),
+    name: "Aggregate two",
+  });
+  assert.ok(rivalLeague.ok);
+  const scope = (target, template = "levice") => ({
+    leagueId: target.leagueId,
+    clubId: target.clubs.find((row) => row.templateId === template).clubId,
+  });
+  const pilot = scope(league),
+    other = scope(rivalLeague);
+  async function assign(target, user) {
     await admin.query(
-      "update sbl_private.leagues set phase='preparation',virtual_day=$2 where id=$1",
-      [scope.leagueId, state.calendar.day],
+      `insert into sbl_private.club_assignments(league_id,club_id,user_id,source)
+       values ($1,$2,$3,'aggregate-test')`,
+      [target.leagueId, target.clubId, user],
     );
-    await admin.query(
-      "insert into sbl_private.club_command_states(league_id,club_id,season_id,state) values ($1,$2,$3,$4)",
-      [scope.leagueId, scope.clubId, seasonId, JSON.stringify(state)],
-    );
-    return state;
   }
-  const first = await seed(pilot, id(11), id(41));
-  const second = await seed(other, id(12), id(42));
+  await assign(pilot, id(1));
+  await assign(other, id(3));
 
   async function persisted({
     leagueId = pilot.leagueId,
     clubId = pilot.clubId,
   } = {}) {
     const { rows } = await admin.query(
-      `select p.state,c.club_revision,b.cash_minor,b.reserved_minor,
+      `select p.state,l.career_id,l.virtual_day,c.template_id,c.club_revision,b.cash_minor,b.reserved_minor,
+        s.first_year,g.catalog_version,g.generation,g.started_at,g.preparation_days,r.economy_version,
+        opening.amount_minor as opening_minor,
         (select count(*) from sbl_private.command_receipts r where r.league_id=p.league_id and r.club_id=p.club_id) as receipts,
         (select count(*) from sbl_private.outbox o where o.league_id=p.league_id) as events,
         (select count(*) from sbl_private.ledger_entries e where e.league_id=p.league_id and e.club_id=p.club_id and category='playerSigning') as fees,
@@ -105,12 +135,133 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
         from sbl_private.club_command_states p
         join sbl_private.league_clubs c on (c.league_id,c.id)=(p.league_id,p.club_id)
         join sbl_private.club_balances b on (b.league_id,b.club_id)=(p.league_id,p.club_id)
+        join sbl_private.leagues l on l.id=p.league_id
+        join sbl_private.league_command_contexts g on g.league_id=l.id
+        join sbl_private.seasons s on s.league_id=l.id and s.season_no=1
+        join sbl_private.rulesets r on r.id=s.ruleset_id
+        join sbl_private.ledger_entries opening on (opening.league_id,opening.club_id)=(p.league_id,p.club_id) and opening.category='opening'
         where p.league_id=$1 and p.club_id=$2`,
       [leagueId, clubId],
     );
-    return rows[0];
+    const row = rows[0];
+    const {
+      club_revision,
+      cash_minor,
+      reserved_minor,
+      receipts,
+      events,
+      fees,
+      ledger_cash,
+    } = row;
+    return {
+      club_revision,
+      cash_minor,
+      reserved_minor,
+      receipts,
+      events,
+      fees,
+      ledger_cash,
+      state: materializeClub(row),
+    };
   }
 
+  await t.test(
+    "league bootstrap is complete, atomic and idempotent",
+    async () => {
+      assert.equal(league.clubs.length, 11);
+      assert.equal(new Set(league.clubs.map((row) => row.templateId)).size, 11);
+      for (const team of league.clubs) {
+        const row = await persisted({
+          leagueId: league.leagueId,
+          clubId: team.clubId,
+        });
+        assert.equal(row.cash_minor, "75000000");
+        assert.equal(row.ledger_cash, row.cash_minor);
+        assert.equal(row.reserved_minor, "0");
+        assert.deepEqual(row.state.contracts, []);
+        assert.deepEqual(row.state.confirmedMatchday, []);
+      }
+      const shared = await admin.query(
+        `select (select count(*) from sbl_private.league_command_contexts where league_id=$1) as catalogs,
+              (select count(*) from sbl_private.seasons where league_id=$1) as seasons,
+              (select count(*) from sbl_private.league_initializations where league_id=$1) as initializations`,
+        [league.leagueId],
+      );
+      assert.deepEqual(shared.rows, [
+        { catalogs: "1", seasons: "1", initializations: "1" },
+      ]);
+      assert.deepEqual(
+        await initializer.initialize(manager, {
+          ...primaryRequest,
+          name: "Different",
+        }),
+        { ok: false, code: "conflict" },
+      );
+      assert.deepEqual(
+        await initializer.initialize(manager, {
+          ...primaryRequest,
+          budgetEur: 1,
+        }),
+        { ok: false, code: "invalid-request" },
+      );
+      assert.deepEqual(
+        await initializer.initialize(manager, {
+          ...primaryRequest,
+          contracts: [],
+        }),
+        { ok: false, code: "invalid-request" },
+      );
+      assert.deepEqual(
+        await initializer.initialize({ userId: id(1) }, primaryRequest),
+        { ok: false, code: "forbidden" },
+      );
+      await assert.rejects(
+        () =>
+          pool.query(
+            "insert into sbl_private.league_initializations default values",
+          ),
+        { code: "42501" },
+      );
+
+      await admin.query(`
+      create function sbl_private.test_abort_bootstrap() returns trigger language plpgsql security definer set search_path = '' as $$
+      begin
+        if exists(select from sbl_private.leagues where id=new.league_id and name='Interrupted setup')
+           and (select count(*) from sbl_private.club_command_states where league_id=new.league_id)=5
+        then raise exception 'test interrupted bootstrap'; end if;
+        return new;
+      end $$;
+      create trigger test_abort_bootstrap before insert on sbl_private.club_command_states
+        for each row execute function sbl_private.test_abort_bootstrap();
+    `);
+      const interrupted = { requestId: id(782), name: "Interrupted setup" };
+      const before = await admin.query(`
+      select (select count(*) from sbl_private.leagues) as leagues,
+             (select count(*) from sbl_private.league_initializations) as requests,
+             (select count(*) from sbl_private.ledger_entries) as entries
+    `);
+      await assert.rejects(
+        () => initializer.initialize(manager, interrupted),
+        /test interrupted bootstrap/,
+      );
+      const after = await admin.query(`
+      select (select count(*) from sbl_private.leagues) as leagues,
+             (select count(*) from sbl_private.league_initializations) as requests,
+             (select count(*) from sbl_private.ledger_entries) as entries
+    `);
+      assert.deepEqual(after.rows, before.rows);
+      await admin.query(
+        "drop trigger test_abort_bootstrap on sbl_private.club_command_states; drop function sbl_private.test_abort_bootstrap()",
+      );
+      assert.equal(
+        (await initializer.initialize(manager, interrupted)).clubs.length,
+        11,
+      );
+    },
+  );
+
+  const first = (await persisted()).state;
+  const second = (await persisted(other)).state;
   const original = envelope("paired-sign", 0, signer(domestic[0].id));
   await t.test(
     "trusted identity, strict inputs and league isolation",
@@ -129,11 +280,7 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
         code: "forbidden",
       });
       assert.deepEqual(
-        await service.execute(
-          manager,
-          { leagueId: pilot.leagueId, clubId: id(32) },
-          original,
-        ),
+        await service.execute(manager, scope(league, "inter"), original),
         { ok: false, code: "forbidden" },
       );
       for (const input of [
@@ -166,12 +313,14 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
   );
 
   await t.test(
-    "database requires the snapshot, revision and posted cash to agree at commit",
+    "club storage rejects copied league metadata and financial values",
     async () => {
       const before = await persisted();
       for (const [field, value] of [
         ["budgetEur", "1"],
         ["revision", "1"],
+        ["world", "{}"],
+        ["calendar", "{}"],
       ]) {
         await assert.rejects(
           () =>
@@ -180,7 +329,7 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
           set state=jsonb_set(state,array[$3],$4::jsonb) where league_id=$1 and club_id=$2`,
               [pilot.leagueId, pilot.clubId, field, value],
             ),
-          { code: "23503" },
+          { code: "23514" },
         );
       }
       assert.deepEqual(await persisted(), before);
@@ -190,12 +339,17 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
   await t.test(
     "concurrent same request posts one fee, receipt and event set",
     async () => {
-      const expected = executeGameCommand(first, original, {
-        actorId: id(1),
-        careerId: id(11),
-        clubId: "levice",
-        role: "manager",
-      });
+      const expected = executeGameCommand(
+        first,
+        domainEnvelope(original),
+        {
+          actorId: id(1),
+          careerId: league.careerId,
+          clubId: "levice",
+          role: "manager",
+        },
+        "league-club",
+      );
       assert.ok(expected.ok);
       const outcomes = await Promise.all([
         service.execute(manager, pilot, original),
@@ -203,6 +357,7 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
           command: { playerId: domestic[0].id, type: "signPlayer" },
           requestId: original.requestId,
           expectedRevision: 0,
+          expectedCalendarRevision: 0,
           version: 1,
         }),
       ]);
@@ -318,13 +473,25 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
           assignment: { plan: "shooting", intensity: "medium" },
         },
       ]) {
-        const input = envelope(command.type, state.revision, command);
-        const direct = executeGameCommand(state, input, {
-          actorId: id(1),
-          careerId: id(11),
-          clubId: "levice",
-          role: "manager",
+        const input = envelope(command.type, state.revision, {
+          ...command,
+          playerIds: command.playerIds.map(
+            (playerId) =>
+              state.contracts.find((row) => row.playerId === playerId).instance
+                .id,
+          ),
         });
+        const direct = executeGameCommand(
+          state,
+          domainEnvelope({ ...input, command }),
+          {
+            actorId: id(1),
+            careerId: league.careerId,
+            clubId: "levice",
+            role: "manager",
+          },
+          "league-club",
+        );
         assert.ok(direct.ok);
         assert.deepEqual(await service.execute(manager, pilot, input), {
           ok: true,
@@ -342,7 +509,7 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
           pilot,
           envelope("invalid-nomination", state.revision, {
             type: "submitLineup",
-            playerIds: [ids[0]],
+            playerIds: [state.contracts[0].instance.id],
           }),
         ),
         { ok: false, code: "rule-rejected" },
@@ -398,6 +565,182 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
         ),
       );
       assert.deepEqual(await persisted(), before);
+    },
+  );
+
+  await t.test(
+    "all eleven clubs sign independently and only train their owned instances",
+    async () => {
+      const otherBefore = await persisted(other);
+      const teams = [{ context: manager, target: pilot }];
+      for (const [index, template] of league.clubs
+        .filter((row) => row.clubId !== pilot.clubId)
+        .entries()) {
+        const actor = id(101 + index);
+        await admin.query("insert into auth.users(id,email) values ($1,$2)", [
+          actor,
+          `team-${index}@example.invalid`,
+        ]);
+        await admin.query(
+          "insert into sbl_api.profiles(user_id,display_name) values ($1,$2)",
+          [actor, `Team ${index}`],
+        );
+        await admin.query(
+          "insert into sbl_private.league_memberships(league_id,user_id,role) values ($1,$2,'manager')",
+          [league.leagueId, actor],
+        );
+        const context = {},
+          target = { leagueId: league.leagueId, clubId: template.clubId };
+        identities.set(context, actor);
+        await assign(target, actor);
+        teams.push({ context, target });
+      }
+      const before = await Promise.all(
+        teams.map(({ target }) => persisted(target)),
+      );
+      const prospect = domestic.find(
+        (player) =>
+          !before[0].state.contracts.some((row) => row.playerId === player.id),
+      );
+      const signed = await Promise.all(
+        teams.map(({ context, target }, index) =>
+          service.execute(
+            context,
+            target,
+            envelope(
+              "same-catalog-player",
+              before[index].state.revision,
+              signer(prospect.id),
+            ),
+          ),
+        ),
+      );
+      assert.equal(signed.filter((row) => row.ok).length, 11);
+
+      const states = await Promise.all(
+        teams.map(({ target }) => persisted(target)),
+      );
+      const copies = states.map(
+        (row) =>
+          row.state.contracts.find((entry) => entry.playerId === prospect.id)
+            .instance,
+      );
+      assert.equal(new Set(copies.map((row) => row.id)).size, 11);
+      for (const [index, row] of states.entries()) {
+        assert.equal(row.cash_minor, row.ledger_cash);
+        assert.equal(Number(row.fees), Number(before[index].fees) + 1);
+      }
+      const training = (reference, plan = "shooting") => ({
+        type: "setTrainingPlan",
+        playerIds: [reference],
+        assignment: { plan, intensity: "medium" },
+      });
+      assert.deepEqual(
+        await service.execute(
+          manager,
+          pilot,
+          envelope(
+            "foreign-instance",
+            states[0].state.revision,
+            training(copies[1].id),
+          ),
+        ),
+        { ok: false, code: "rule-rejected" },
+      );
+      assert.deepEqual(
+        await service.execute(
+          manager,
+          pilot,
+          envelope("foreign-lineup", states[0].state.revision, {
+            type: "submitLineup",
+            playerIds: [copies[1].id],
+          }),
+        ),
+        { ok: false, code: "rule-rejected" },
+      );
+
+      // Keep a club row locked and require another club in the same league to finish.
+      const holding = await admin.connect();
+      try {
+        await holding.query("begin");
+        await holding.query(
+          "select id from sbl_private.league_clubs where league_id=$1 and id=$2 for update",
+          [pilot.leagueId, pilot.clubId],
+        );
+        const { context, target } = teams[1];
+        const result = await Promise.race([
+          service.execute(
+            context,
+            target,
+            envelope(
+              "independent-lock",
+              states[1].state.revision,
+              training(copies[1].id, "defense"),
+            ),
+          ),
+          new Promise((_, reject) =>
+            setTimeout(
+              () => reject(new Error("other clubs are blocked")),
+              8000,
+            ).unref(),
+          ),
+        ]);
+        assert.ok(result.ok);
+      } finally {
+        await holding.query("rollback");
+        holding.release();
+      }
+      assert.ok(
+        (
+          await service.execute(
+            manager,
+            pilot,
+            envelope(
+              "own-copy",
+              states[0].state.revision,
+              training(copies[0].id),
+            ),
+          )
+        ).ok,
+      );
+      for (const [index, { target }] of teams.entries()) {
+        const current = (await persisted(target)).state.contracts.find(
+          (row) => row.playerId === prospect.id,
+        ).instance;
+        assert.deepEqual(current.base, copies[index].base);
+        assert.equal(
+          current.development?.training?.assignment?.plan,
+          index === 0 ? "shooting" : index === 1 ? "defense" : undefined,
+        );
+        assert.equal(current.development?.training?.trainingXp ?? 0, 0);
+      }
+      const beforeCalendarChange = await persisted(pilot);
+      await admin.query("select sbl_private.advance_calendar_revision($1,0)", [
+        pilot.leagueId,
+      ]);
+      const reset = envelope(
+        "calendar-fence",
+        beforeCalendarChange.state.revision,
+        {
+          type: "setTrainingPlan",
+          playerIds: [copies[0].id],
+          assignment: null,
+        },
+      );
+      assert.deepEqual(await service.execute(manager, pilot, reset), {
+        ok: false,
+        code: "conflict",
+      });
+      assert.deepEqual(await persisted(pilot), beforeCalendarChange);
+      assert.ok(
+        (
+          await service.execute(manager, pilot, {
+            ...reset,
+            expectedCalendarRevision: 1,
+          })
+        ).ok,
+      );
+      assert.deepEqual(await persisted(other), otherBefore);
     },
   );
 

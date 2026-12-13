@@ -264,6 +264,14 @@ export function validCommandEnvelope(value: unknown): value is CommandEnvelope {
   );
 }
 
+export function prepareClubForCommands(state: CampaignCareer) {
+  return initializeTransfers(initializeCommercial(initializeAccounting(activateEconomyRules(state))));
+}
+
+export function isClubAggregateCommand(command: GameCommand) {
+  return command.type === "signPlayer" || command.type === "submitLineup" || command.type === "setTrainingPlan";
+}
+
 export function prepareCareerForCommands(state: CampaignCareer) {
   return initializeTransfers(
     initializeCommercial(
@@ -433,8 +441,9 @@ export function executeGameCommand(
   previous: CampaignCareer,
   envelope: unknown,
   authority: CommandAuthority,
+  scope: "career" | "league-club" = "career",
 ): CommandResult {
-  if (!validCommandEnvelope(envelope))
+  if (!validCommandEnvelope(envelope) || (scope === "league-club" && !isClubAggregateCommand(envelope.command)))
     return {
       ok: false,
       code: "invalid-command",
@@ -466,7 +475,7 @@ export function executeGameCommand(
     const state = apply(
       command.type === "rolloverSeason"
         ? previous
-        : prepareCareerForCommands(previous),
+        : scope === "league-club" ? prepareClubForCommands(previous) : prepareCareerForCommands(previous),
       structuredClone(command),
     );
     if (state.revision !== expectedRevision + 1)
