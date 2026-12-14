@@ -1,0 +1,13 @@
+# Konzistencia projekcií · 8.4.4
+
+Čítanie používa krátku transakciu `REPEATABLE READ READ ONLY`. Oprávnenia a čítané údaje pochádzajú z rovnakej potvrdenej snímky. Každé nové čítanie znovu načíta oprávnenia. Pre čítanie, ktoré už začalo pred potvrdením revokácie, platí jeho pôvodná snímka. Ligové odpovede nesú kalendárnu revíziu a klubové odpovede aj revíziu klubu. Pri skladaní viacerých odpovedí môže budúci klient obnoviť údaje, ak dostal rozdielne revízie.
+
+Výsledky, box skóre a prehrávky čakajú na príznak zúčtovania kola. Priame projekcie aktualizuje potvrdenie zdrojovej transakcie bez potreby prepisovať kópie ligového stavu. `projectReadNotices` spracuje najviac 100 potvrdených záznamov z outboxu v jednej operácii. Zložený kľúč ligy a udalosti je zároveň potvrdenkou tohto spotrebiteľa. Súbežný alebo opakovaný beh rovnakú udalosť nepridá znova. Po prerušení sa spracovanie obnoví zo zdrojového outboxu. Zdrojové udalosti musí správca zachovať, kým sú potrebné na obnovu oznámení.
+
+PostgreSQL test spracoval jedno kolo s piatimi zápasmi. Po uzávierke a pred potvrdením kolo nemalo verejné skóre ani prehrávku. Po potvrdení súhlasili kalendár, tabuľka, štatistiky, prehrávka, klubové účtovníctvo a referencie inštancií. Dva súbežné projektory pridali jedno oznámenie. Projektor nevidel nepotvrdenú udalosť, ignoroval súkromnú udalosť a po zmazaní odvodenej projekcie vytvoril rovnaký výstup.
+
+Prestupový test používa syntetickú ponuku ako vstup do existujúcej doménovej operácie prijatia ponuky a transakčného uloženia. Prerušený zápis ponechal pôvodný zostatok a súpisku. Potvrdený zápis presunul hráča do histórie, zaúčtoval príjem aj poplatok a zachoval jeho referenciu v historickej prehrávke. Sieťový prestupový príkaz ostáva mimo tejto fázy.
+
+Pridané indexy podporujú dohľadanie verejnej referencie, kalendár, výpis účtovných dokladov a dávkové čítanie oznámení. PostgreSQL pri zmluvách a prehrávkach posiela len vyžiadané položky. Filtrácia trhu stále zostavuje katalóg danej ligy v serverovej pamäti. Pri veľkom počte ročníkov bude potrebné zmerať JSON dotazy nad dlhou klubovou históriou, zmeniť hlboké stránkovanie na kurzorové a podľa výsledkov indexovať bezpečné polia trhu. Oznámenia majú oproti priamym projekciám oneskorenie do ďalšieho behu interného projektora.
+
+Overenie zahŕňa herné regresie, PostgreSQL integritu a revokácie, databázové príkazy, samostatný PostgREST, lint a TypeScript. Sieťový Supabase stack ostáva na overenie pred nasadením. Priamy build zablokovalo externé sťahovanie fontov Manrope a Barlow Condensed. Náhradný produkčný build prešiel s lokálne uloženými súbormi rovnakých fontov a nezmenenou konfiguráciou aplikácie.

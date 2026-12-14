@@ -155,3 +155,9 @@ Server inicializuje 11 klubov s prázdnymi súpiskami a samostatnými otvárací
 Spoločný serverový kalendár spracúva denné udalosti a termíny prípravy, ligy, play-in a play-off. Pracovník používa časovo obmedzené prenájmy, uzamknuté vstupy a pôvodný zápasový engine. Výsledky, klubové účinky a tabuľka sa potvrdzujú v jednej transakcii.
 
 [Kalendár](SERVER_GAME_CALENDAR.md) · [Plánovač](MATCH_SCHEDULER.md) · [Overenie](MATCH_SETTLEMENT_REPORT.md)
+
+## Fáza 8.4.4 · Bezpečné serverové čítanie
+
+Interné služby vracajú explicitné ligové a klubové DTO s nepriehľadnými identifikátormi. Každé čítanie overuje aktuálne členstvo a pri súkromných klubových údajoch aj platný mandát. Potvrdené zápasy sa sprístupňujú z autoritatívnych tabuliek a oznámenia sa dajú idempotentne obnoviť z outboxu. Verejná sieťová vrstva patrí do neskoršej fázy.
+
+[Čítacie modely](SERVER_READ_MODELS.md) · [Informačná izolácia](INFORMATION_ISOLATION_REPORT.md) · [Konzistencia projekcií](PROJECTION_CONSISTENCY_REPORT.md)

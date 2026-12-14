@@ -27,7 +27,7 @@ export function contractualDay(value: string) {
     ? day : undefined;
 }
 
-type Dates = { payroll?: Payroll; transferStartDay?: number };
+type Dates = { payroll?: Pick<Payroll, "startDay" | "assumedPlayers">; transferStartDay?: number };
 export function playerTerms(club: Dates, row: OwnedContract, fallback: number): Term[] {
   const assumed = !row.generation && club.payroll?.assumedPlayers?.includes(row.playerId);
   const start = assumed ? fallback : contractualDay(row.signedAt) ?? fallback;
