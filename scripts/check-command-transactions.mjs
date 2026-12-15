@@ -39,6 +39,18 @@ const domainEnvelope = (input) => ({
   command: input.command,
 });
 const signer = (playerId) => ({ type: "signPlayer", playerId });
+async function waitForLock(admin, queryPrefix) {
+  const end = performance.now() + 1500;
+  while (performance.now() < end) {
+    const { rows:[row] } = await admin.query(
+      "select exists(select 1 from pg_stat_activity where query like $1 and wait_event_type='Lock') as waiting",
+      [queryPrefix],
+    );
+    if (row.waiting) return;
+    await new Promise(resolve => setTimeout(resolve,10));
+  }
+  assert.fail("Expected a PostgreSQL lock wait");
+}
 const domestic = playerCatalog
   .filter((row) => gameForeignStatus(row) === "domestic")
   .sort(
@@ -300,6 +312,17 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
           ok: false,
           code: "invalid-command",
         });
+      assert.deepEqual(await initializer.initialize(manager,{
+        ...primaryRequest,requestId:id(799),career:{...first,budgetEur:9_000_000},
+      }),{ok:false,code:"invalid-request"});
+      for (const sql of [
+        "select internal_seed from sbl_private.match_results",
+        "select replay from sbl_private.match_results",
+        "select * from sbl_private.locked_lineups",
+        "select * from sbl_private.catalog_ratings",
+        "select * from sbl_private.season_archives",
+        "select * from sbl_private.league_invites",
+      ]) await assert.rejects(() => pool.query(sql),{code:"42501"});
       assert.deepEqual(await persisted(), before);
       assert.deepEqual((await persisted(other)).state, second);
       await assert.rejects(
@@ -763,7 +786,7 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
 
   await t.test(
     "response lost after COMMIT, phase closes, then permissions are revoked",
-    async () => {
+    async (t) => {
       const before = await persisted(other);
       const next = envelope(
         "lost-response",
@@ -779,6 +802,34 @@ test("authoritative PostgreSQL commands, retries, revocation and failures", asyn
         /test response lost/,
       );
       const saved = await persisted(other);
+      await t.test("receipt is denied when the mandate expires while waiting", async (t) => {
+        const { rows:[mandate] } = await admin.query(
+          `update sbl_private.club_assignments set valid_until=clock_timestamp()+interval '2 seconds'
+           where (league_id,club_id,user_id)=($1,$2,$3) returning valid_until`,
+          [other.leagueId,other.clubId,id(3)],
+        );
+        const blocker = await admin.connect();
+        let pending;
+        let observedAt;
+        try {
+          await blocker.query("begin");
+          await blocker.query("select id from sbl_private.league_clubs where (league_id,id)=($1,$2) for update",[other.leagueId,other.clubId]);
+          pending = service.execute(rival,other,next);
+          await waitForLock(admin,"select sbl_private.lock_command_mandate%");
+          observedAt = performance.now();
+          await admin.query("select pg_sleep(greatest(0,extract(epoch from ($1::timestamptz-clock_timestamp()))))",[mandate.valid_until]);
+        } finally {
+          await blocker.query("rollback");
+          blocker.release();
+        }
+        try {
+          assert.deepEqual(await pending,{ok:false,code:"forbidden"});
+          t.diagnostic(JSON.stringify({ minimumObservedClubLockWaitMs: Math.round(performance.now()-observedAt) }));
+          assert.deepEqual(await persisted(other),saved);
+        } finally {
+          await admin.query("update sbl_private.club_assignments set valid_until=null where (league_id,club_id,user_id)=($1,$2,$3)",[other.leagueId,other.clubId,id(3)]);
+        }
+      });
       assert.equal(saved.fees, "2");
       assert.equal(saved.receipts, "2");
       assert.equal(saved.events, "4");

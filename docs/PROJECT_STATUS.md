@@ -161,3 +161,9 @@ Spoločný serverový kalendár spracúva denné udalosti a termíny prípravy, 
 Interné služby vracajú explicitné ligové a klubové DTO s nepriehľadnými identifikátormi. Každé čítanie overuje aktuálne členstvo a pri súkromných klubových údajoch aj platný mandát. Potvrdené zápasy sa sprístupňujú z autoritatívnych tabuliek a oznámenia sa dajú idempotentne obnoviť z outboxu. Verejná sieťová vrstva patrí do neskoršej fázy.
 
 [Čítacie modely](SERVER_READ_MODELS.md) · [Informačná izolácia](INFORMATION_ISOLATION_REPORT.md) · [Konzistencia projekcií](PROJECTION_CONSISTENCY_REPORT.md)
+
+## Fáza 8.4.5 · Integračný a bezpečnostný audit servera
+
+V izolovanom PostgreSQL sa ukončil celý serverový ročník a súbežne prešlo kolo druhej ligy. Audit overil revokácie, jednorazové zúčtovanie, zotavenie úloh a obnovu oznámení. Opravené boli dve časové medzery pri kontrole mandátu a uzávierky. Príkazová rola má užšie práva pri čítaní citlivých tabuliek. Supabase Auth, autorizované sieťové rozhranie a serverový sezónny prechod zostávajú podmienkami pilotu.
+
+[Integračný audit](SERVER_INTEGRATION_REPORT.md) · [Bezpečnostný audit](MULTIPLAYER_SECURITY_AUDIT.md) · [Kontrolný zoznam pilotu](ONLINE_PILOT_READINESS.md)

@@ -32,6 +32,8 @@ export type ServerCommandResult =
   | { ok: true; requestId: string; revision: number }
   | { ok: false; code: FailureCode };
 
+class CommandDeadlinePassed extends Error {}
+
 const fail = (code: FailureCode): ServerCommandResult => ({ ok: false, code });
 export const isUuid = (value: string) =>
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
@@ -232,6 +234,10 @@ export class CommandService<Context> {
           events: result.events,
           seasonId: stored.season_id,
         });
+        // Persistence may wait on the database. If the cutoff passed during
+        // that wait, roll back the state, ledger, receipt and outbox together.
+        if (await transaction.deadlinePassed(stored.season_id))
+          throw new CommandDeadlinePassed();
         return {
           ok: true,
           requestId: envelope.requestId,
@@ -239,6 +245,7 @@ export class CommandService<Context> {
         };
       });
     } catch (error) {
+      if (error instanceof CommandDeadlinePassed) return fail("phase-closed");
       if (error instanceof MandateDenied) return fail("forbidden");
       throw error;
     }
