@@ -36,3 +36,7 @@ supabase migration list --linked
 ```
 
 Pred aplikovaním over cieľový projekt a diff migrácií. Po aplikovaní over nastavenie schém, rolí a migrácie na stagingu. SQL testy s fixture dátami spúšťaj v izolovanom lokálnom prostredí. Oprávnenia na budúce serverové spojenie budú pridelené osobitnej identite pre pracovníka a plánovač. Skupinové roly z migrácie sa samy neprihlasujú.
+
+## Online účty
+
+Lokálna konfigurácia Auth používa šablóny overenia adresy a obnovy hesla. Pre schválený jednorazový integračný test spusti `npm run test:auth` z pripraveného produkčného buildu. Skript používa samostatné obrázky GoTrue, PostgreSQL, PostgREST, Kong a Mailpit. Bežná konfigurácia naďalej blokuje signup. Výslovné zapnutie účtov, produkčné požiadavky na HTTPS a konfiguráciu podpisu popisuje dokumentácia účtov. [Online účty](USER_ACCOUNT_SYSTEM.md)

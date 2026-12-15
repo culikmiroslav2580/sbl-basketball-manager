@@ -30,3 +30,14 @@ enabled = false
 
 [realtime]
 enabled = false
+
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Overenie e-mailu · SBL Basketball Manager"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Obnova hesla · SBL Basketball Manager"
+content_path = "./supabase/templates/recovery.html"

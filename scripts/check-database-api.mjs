@@ -32,7 +32,7 @@ async function request(path, headers = {}, method = "GET", body) {
 const summaryHeaders = { "Accept-Profile": "sbl_api" };
 let summary;
 for (let attempt = 0; attempt < 30; attempt++) {
-  summary = await request("league_summaries", summaryHeaders).catch(() => undefined);
+  summary = await request("catalog_public", summaryHeaders).catch(() => undefined);
   if (summary?.ok) break;
   await sleep(250);
 }
@@ -40,7 +40,7 @@ assert.equal(summary?.status, 200);
 const rows = await summary.json();
 assert.ok(Array.isArray(rows));
 if (standalone) {
-  assert.deepEqual(rows.map(row => row.title), ["Public league"]);
+  assert.deepEqual(rows.map(row => row.player_name), ["Synthetic original"]);
   const secret = process.env.SBL_TEST_JWT_SECRET;
   assert.ok(secret?.length >= 32, "disposable JWT signer missing");
   const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -52,12 +52,15 @@ if (standalone) {
     const signature = createHmac("sha256", secret).update(content).digest("base64url");
     return { ...summaryHeaders, authorization: `Bearer ${content}.${signature}` };
   }
-  for (const [user, league] of [[1, 21], [3, 22]]) {
-    const finances = await request("club_finances", signedManager(user));
-    assert.equal(finances.status, 200);
-    const visible = await finances.json();
-    assert.equal(visible.length, 1);
-    assert.ok(visible[0].league_id.endsWith(String(league)));
+  for (const user of [1,3]) {
+    const profile = await request("profiles", signedManager(user));
+    assert.equal(profile.status,200);
+    assert.deepEqual((await profile.json()).map(row=>row.display_name),[`Test ${user}`]);
+    for (const projection of ["careers","league_summaries","league_results","club_rosters","club_finances","club_scouting"]) {
+      const withheld = await request(projection,signedManager(user));
+      assert.equal(withheld.status,403);
+      assert.equal((await withheld.json()).code,"42501");
+    }
   }
 }
 const unexposed = await request("catalog_ratings", { "Accept-Profile": "sbl_private" });

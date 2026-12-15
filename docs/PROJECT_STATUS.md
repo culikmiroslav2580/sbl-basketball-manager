@@ -167,3 +167,9 @@ Interné služby vracajú explicitné ligové a klubové DTO s nepriehľadnými 
 V izolovanom PostgreSQL sa ukončil celý serverový ročník a súbežne prešlo kolo druhej ligy. Audit overil revokácie, jednorazové zúčtovanie, zotavenie úloh a obnovu oznámení. Opravené boli dve časové medzery pri kontrole mandátu a uzávierky. Príkazová rola má užšie práva pri čítaní citlivých tabuliek. Supabase Auth, autorizované sieťové rozhranie a serverový sezónny prechod zostávajú podmienkami pilotu.
 
 [Integračný audit](SERVER_INTEGRATION_REPORT.md) · [Bezpečnostný audit](MULTIPLAYER_SECURITY_AUDIT.md) · [Kontrolný zoznam pilotu](ONLINE_PILOT_READINESS.md)
+
+## Fáza 8.5.1 · Supabase Auth a online účty
+
+Online sekcia obsahuje registráciu v schválenom testovacom prostredí, overenie e-mailu, prihlásenie, odhlásenie, obnovu hesla a profil. Serverový resolver kontroluje podpis JWT aj platnosť relácie v Supabase. Klientsky prístup k pomocným projekciám s internými identifikátormi je odobratý. Lokálny režim je dostupný bez účtu.
+
+[Architektúra](AUTH_ARCHITECTURE.md) · [Online účty](USER_ACCOUNT_SYSTEM.md) · [Overenie](AUTH_SECURITY_REPORT.md)

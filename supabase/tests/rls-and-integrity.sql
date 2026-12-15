@@ -1,6 +1,6 @@
 set role anon;
-select pg_temp.assert_that((select count(*) from sbl_api.league_summaries) = 1, 'anonymous sees public league');
-select pg_temp.assert_that((select league_id from sbl_api.league_results) = pg_temp.id(22), 'anonymous sees public results only');
+select pg_temp.denied('select * from sbl_api.league_summaries','42501','legacy summary is not a client projection');
+select pg_temp.denied('select * from sbl_api.league_results','42501','legacy result IDs are private');
 select pg_temp.assert_that((select player_name from sbl_api.catalog_public) = 'Synthetic original', 'anonymous catalog excludes private profiles');
 select pg_temp.denied('select * from sbl_api.careers','42501','anonymous career access');
 select pg_temp.denied('select * from sbl_api.club_rosters','42501','anonymous roster access');
@@ -9,13 +9,12 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(1)),false);
 select pg_temp.assert_that((select user_id from sbl_api.profiles) = pg_temp.id(1), 'manager sees only own profile');
-select pg_temp.assert_that((select id from sbl_api.careers) = pg_temp.id(11), 'manager sees only own career');
-select pg_temp.assert_that((select count(*) from sbl_api.league_summaries) = 2, 'active manager sees private and public summaries');
-select pg_temp.assert_that((select count(*) from sbl_api.club_rosters) = 2, 'manager sees own roster');
-select pg_temp.assert_that((select league_id from sbl_api.club_finances) = pg_temp.id(21), 'manager sees only own finances even with same club UUID across leagues');
-select pg_temp.assert_that((select count(*) from sbl_api.club_scouting) = 1, 'manager sees only own scouting');
-select pg_temp.assert_that((select potential_high from sbl_api.club_scouting) = 84, 'only estimate is disclosed');
-select pg_temp.assert_that(not exists(select 1 from sbl_api.club_scouting where club_id = pg_temp.id(32)), 'rival club hidden');
+select pg_temp.denied('select * from sbl_api.careers','42501','client cannot load internal career IDs');
+select pg_temp.denied('select * from sbl_api.league_summaries','42501','client cannot load internal league IDs');
+select pg_temp.denied('select * from sbl_api.club_rosters','42501','client cannot load internal roster projection');
+select pg_temp.denied('select * from sbl_api.club_finances','42501','client cannot load internal finance projection');
+select pg_temp.denied('select * from sbl_api.club_scouting','42501','client cannot load internal scouting projection');
+select pg_temp.denied('select * from sbl_private.online_sessions','42501','client cannot read application sessions');
 select pg_temp.denied('update sbl_api.club_finances set cash_minor = 1','42501','projection is read-only');
 select pg_temp.denied('update sbl_private.club_balances set cash_minor = 1','42501','cannot write authoritatively');
 select pg_temp.denied('update sbl_private.player_instances set training_xp = 1, attributes = ''{}''','42501','no direct XP or attribute writes');
@@ -33,17 +32,13 @@ select pg_temp.assert_that(not has_schema_privilege('sbl_private','usage'), 'no 
 select pg_temp.assert_that(not has_function_privilege((select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'sbl_private' and p.proname = 'advance_club_revision'),'execute'), 'no implicit PUBLIC function grant');
 
 select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(2)),false);
-select pg_temp.assert_that((select count(*) from sbl_api.league_results) = 2, 'commissioner sees own league results');
-select pg_temp.assert_that((select count(*) from sbl_api.club_finances) = 0, 'commissioner without mandate has no finance access');
+select pg_temp.denied('select * from sbl_api.league_results','42501','commissioner has no legacy result access');
+select pg_temp.denied('select * from sbl_api.club_finances','42501','commissioner has no legacy finance access');
+reset role;
 
-select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(3)),false);
-select pg_temp.assert_that((select league_id from sbl_api.league_summaries) = pg_temp.id(22), 'other manager cannot see private league');
-select pg_temp.assert_that((select league_id from sbl_api.club_finances) = pg_temp.id(22), 'other manager sees own finance only');
-
-select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(4)),false);
-select pg_temp.assert_that((select id from sbl_api.careers) = pg_temp.id(13), 'viewer reads own personal career only');
-select pg_temp.assert_that((select count(*) from sbl_api.league_results) = 2, 'league viewer sees published results');
-select pg_temp.assert_that((select count(*) from sbl_api.club_rosters) = 0, 'viewer never sees private rosters');
+set role sbl_account;
+select pg_temp.denied('select * from auth.sessions','42501','account role cannot query provider sessions directly');
+select pg_temp.denied('select * from sbl_private.match_results','42501','account role has no game-state access');
 reset role;
 
 set role service_role;
@@ -145,8 +140,8 @@ select pg_temp.assert_that(not exists (
 update sbl_private.league_memberships set status = 'revoked' where league_id = pg_temp.id(21) and user_id = pg_temp.id(1);
 set role authenticated;
 select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(1)),false);
-select pg_temp.assert_that((select count(*) from sbl_api.club_scouting) = 0, 'revocation applies with same JWT');
-select pg_temp.assert_that((select league_id from sbl_api.league_results) = pg_temp.id(22), 'revocation removes private results, public remain');
+select pg_temp.denied('select * from sbl_api.club_scouting','42501','legacy scout projection stays private after revocation');
+select pg_temp.denied('select * from sbl_api.league_results','42501','legacy results stay private after revocation');
 reset role;
 set role sbl_worker;
 select pg_temp.denied('select sbl_private.advance_club_revision(pg_temp.id(21),pg_temp.id(31),pg_temp.id(1),1)','42501','revoked actor cannot use valid revision');
@@ -157,6 +152,6 @@ update sbl_private.club_assignments set valid_until = clock_timestamp()
  where league_id = pg_temp.id(22) and user_id = pg_temp.id(3);
 set role authenticated;
 select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',pg_temp.id(3)),false);
-select pg_temp.assert_that((select count(*) from sbl_api.club_finances) = 0, 'ended assignment immediately removes finance access');
+select pg_temp.denied('select * from sbl_api.club_finances','42501','legacy finances stay private after end of assignment');
 reset role;
 \echo PASS policies, grants, fixture locks, provenance, scope, revision, revocation and ledger invariants
