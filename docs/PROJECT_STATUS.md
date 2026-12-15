@@ -173,3 +173,9 @@ V izolovanom PostgreSQL sa ukončil celý serverový ročník a súbežne prešl
 Online sekcia obsahuje registráciu v schválenom testovacom prostredí, overenie e-mailu, prihlásenie, odhlásenie, obnovu hesla a profil. Serverový resolver kontroluje podpis JWT aj platnosť relácie v Supabase. Klientsky prístup k pomocným projekciám s internými identifikátormi je odobratý. Lokálny režim je dostupný bez účtu.
 
 [Architektúra](AUTH_ARCHITECTURE.md) · [Online účty](USER_ACCOUNT_SYSTEM.md) · [Overenie](AUTH_SECURITY_REPORT.md)
+
+## Fáza 8.5.2 · Súkromné ligové lobby
+
+Komisár môže založiť súkromnú ligu, vystaviť a odvolať jednorazové pozvánky, spravovať klubové mandáty a uložiť plánovaný harmonogram. Manažéri vidia vlastné ligy a môžu potvrdiť pripravenosť alebo uvoľniť svoj klub. Prijatie pozvánky a pridelenie klubu sa ukladajú atomicky s auditnou históriou. Automatické spustenie kalendára a online zastupovanie klubov AI patria do ďalšej fázy.
+
+[Lobby](MULTIPLAYER_LOBBY.md) · [Pozvánky](LEAGUE_INVITATION_SYSTEM.md) · [Overenie](LEAGUE_MEMBERSHIP_REPORT.md)

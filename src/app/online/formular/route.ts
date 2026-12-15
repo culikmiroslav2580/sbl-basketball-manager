@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { onlineAccounts, type Purpose } from "../../../server/auth/accounts";
+import { readForm } from "../../../server/auth/form";
+import { invitationToken } from "../../../server/lobby/identifiers";
 
 const destinations = {
   login:"/online/prihlasenie", signup:"/online/registracia", confirm:"/online/registracia",
@@ -7,23 +9,6 @@ const destinations = {
   password:"/online/obnova-hesla", logout:"/online/profil",
 } as const;
 
-async function readForm(request: Request) {
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" || !request.body)
-    return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let length = 0, text = "";
-  while (true) {
-    const {value,done} = await reader.read();
-    if (done) return new URLSearchParams(text+decoder.decode());
-    length += value.byteLength;
-    if (length>8192) {
-      await reader.cancel();
-      return null;
-    }
-    text += decoder.decode(value,{stream:true});
-  }
-}
 
 export async function POST(request: NextRequest) {
   const accounts = onlineAccounts();
@@ -34,7 +19,9 @@ export async function POST(request: NextRequest) {
   const action = form?.get("operacia");
   if (!form || !action || !Object.hasOwn(destinations,action)) return new Response(null,{status:400});
   const operation = action as keyof typeof destinations;
-  const respond = (status: string, page: string = destinations[operation]) =>
+  const continuation = operation==="login" && invitationToken(form.get("pozvanka"));
+  const invitePath = continuation ? `/online/pozvanka/${continuation}` : null;
+  const respond = (status: string, page: string = invitePath ?? destinations[operation]) =>
     NextResponse.redirect(new URL(`${page}?stav=${status}`,accounts.config.origin),303);
   if ((operation==="signup" || operation==="confirm") && !accounts.config.registration) return respond("closed");
 
@@ -93,7 +80,7 @@ export async function POST(request: NextRequest) {
     if (!id) return respond("denied");
     if (current) await accounts.close(current);
     return setCookie(respond(purpose==="account" ? "signedIn" : "choosePassword",
-      purpose==="account" ? "/online/profil" : "/online/obnova-hesla"),id,purpose);
+      purpose==="account" ? invitePath ?? "/online/profil" : "/online/obnova-hesla"),id,purpose);
   } catch {
     return respond("unavailable");
   }

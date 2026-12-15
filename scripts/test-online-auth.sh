@@ -72,8 +72,14 @@ for ((i=0;i<60;i++)); do
 done
 curl -fs "http://$auth_port/health" >/dev/null
 for migration in supabase/migrations/*.sql; do db -f - < "$migration"; done
-# Credentials are disposable. The app login receives only the account role.
+# Credentials are disposable and each login receives only its service role.
 db -c "create role sbl_auth_app login password '$password'; grant sbl_account to sbl_auth_app; alter role sbl_api_gateway password '$password'"
+if [[ ${1:-} == lobby ]]; then
+  db -c "create role sbl_lobby_app login password '$password'; grant sbl_lobby to sbl_lobby_app;
+    create role sbl_provision_app login password '$password'; grant sbl_provisioner to sbl_provision_app;
+    create role sbl_test_reader login password '$password'; grant sbl_reader to sbl_test_reader;
+    create role sbl_test_worker login password '$password'; grant sbl_worker to sbl_test_worker"
+fi
 docker run --rm -d --network "$network" --name "$prefix-api" \
   -e "PGRST_DB_URI=postgresql://sbl_api_gateway:$password@$prefix-db/postgres" \
   -e PGRST_DB_SCHEMAS=sbl_api -e PGRST_DB_ANON_ROLE=anon -e "PGRST_JWT_SECRET=$jwt" \
@@ -109,6 +115,14 @@ export SBL_AUTH_SESSION_KEY
 SBL_AUTH_SESSION_KEY=$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')
 export SUPABASE_PUBLISHABLE_KEY
 SUPABASE_PUBLISHABLE_KEY=$(node -e 'const {createHmac}=require("node:crypto"); const to=v=>Buffer.from(JSON.stringify(v)).toString("base64url"); const data=to({alg:"HS256",typ:"JWT"})+"."+to({role:"anon",exp:Math.floor(Date.now()/1000)+3600}); process.stdout.write(data+"."+createHmac("sha256",process.env.SBL_AUTH_LOCAL_JWT_SECRET).update(data).digest("base64url"));')
+suite=scripts/check-online-auth.mjs
+if [[ ${1:-} == lobby ]]; then
+  suite=scripts/check-online-lobby.mjs
+  export SBL_LOBBY_DATABASE_URL="postgresql://sbl_lobby_app:$password@$db_port/postgres"
+  export SBL_PROVISION_DATABASE_URL="postgresql://sbl_provision_app:$password@$db_port/postgres"
+  export SBL_LOBBY_TEST_READER="postgresql://sbl_test_reader:$password@$db_port/postgres"
+  export SBL_LOBBY_TEST_WORKER="postgresql://sbl_test_worker:$password@$db_port/postgres"
+fi
 node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$app_port" >"$scratch/app.log" 2>&1 &
 app_pid=$!
 for ((i=0;i<60;i++)); do
@@ -116,7 +130,7 @@ for ((i=0;i<60;i++)); do
   sleep .25
 done
 curl -fs "$gateway/auth/v1/health" >/dev/null
-if ! node --test scripts/check-online-auth.mjs; then
+if ! node --test "$suite"; then
   docker logs "$prefix-auth" 2>&1 | sed -n '/template_body_\(http\|parse\)_error/p' >&2
   exit 1
 fi
