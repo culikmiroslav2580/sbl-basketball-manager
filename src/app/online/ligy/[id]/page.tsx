@@ -18,8 +18,7 @@ async function League({params,searchParams}:Props) {
   const league = await lobby.detail(actor,id).catch(()=>undefined);
   if (!league) return <LobbyAccess unavailable={league===undefined} />;
   const commissioner = league.role==="commissioner";
-  const free = league.clubs.filter(c=>!c.manager);
-  const eligible = league.members.filter(m=>!m.assigned && m.role!=="viewer");
+  const free = league.clubs.filter(c=>!c.manager && !c.ai);
   const owned = league.clubs.find(c=>c.own);
   const ready = league.clubs.filter(c=>c.manager && c.ready).length;
 
@@ -42,7 +41,7 @@ async function League({params,searchParams}:Props) {
                   {logo && <ClubLogo club={logo} variant="list" decorative />}
                   <div className="min-w-0"><strong className="block break-words text-sm">{team.name}</strong>
                     <span className="break-words text-xs text-muted">{team.manager
-                      ? `${team.manager} · ${team.ready ? "Pripravený" : "Čaká na potvrdenie"}` : "Voľný klub"}</span>
+                      ? `${team.manager} · ${team.ready ? "Pripravený" : "Čaká na potvrdenie"}` : (team.ai ? "Správa AI" : "Voľný klub")}</span>
                   </div>
                 </div>
                 {commissioner && team.manager && <LobbyForm league={id} operation="revokeMandate" label="Odobrať mandát">
@@ -62,6 +61,14 @@ async function League({params,searchParams}:Props) {
         </section>
       </div>
       <div className="space-y-5">
+        {!league.started && league.role!=="viewer" && free.length>0 && <section className="game-panel space-y-4 p-4 sm:p-6">
+          <h2 className="text-2xl font-bold">{owned ? "Zmena klubu" : "Výber klubu"}</h2>
+          <LobbyForm league={id} operation="choose" label={owned ? "Zmeniť klub" : "Vybrať klub"} primary>
+            <label className="grid gap-1 text-sm font-bold text-subtle">Voľný klub
+              <select name="klub" required className={inputStyle}>{free.map(c=><option key={c.ref} value={c.ref}>{c.name}</option>)}</select>
+            </label>
+          </LobbyForm>
+        </section>}
         {owned && <section className="game-panel space-y-4 p-4 sm:p-6">
           <h2 className="text-2xl font-bold">Môj klub</h2>
           <p className="text-sm text-muted">{owned.name}</p>
@@ -84,23 +91,12 @@ async function League({params,searchParams}:Props) {
           {!league.started && <p className="text-sm text-muted">Termín slúži na prípravu. Spustenie ligy sa riadi samostatne.</p>}
         </section>
         {commissioner && <>
-          {free.length>0 && eligible.length>0 && <section className="game-panel space-y-4 p-4 sm:p-6">
-            <h2 className="text-2xl font-bold">Prideliť voľný klub</h2>
-            <LobbyForm league={id} operation="assign" label="Prideliť klub">
-              <label className="grid gap-1 text-sm font-bold text-subtle">Člen ligy
-                <select name="clen" className={inputStyle}>{eligible.map(m=><option key={m.ref} value={m.ref}>{m.name}</option>)}</select>
-              </label>
-              <label className="grid gap-1 text-sm font-bold text-subtle">Voľný klub
-                <select name="klub" className={inputStyle}>{free.map(c=><option key={c.ref} value={c.ref}>{c.name}</option>)}</select>
-              </label>
-            </LobbyForm>
-          </section>}
           <section className="game-panel space-y-4 p-4 sm:p-6">
             <h2 className="text-2xl font-bold">Pozvánky</h2>
-            <InviteForm league={id} clubs={free} />
+            <InviteForm league={id} />
             {league.invites.length>0 && <ul className="space-y-3">
               {league.invites.map(invite=><li key={invite.ref} data-invitation={invite.ref} className="space-y-2 border-t border-line pt-3 text-sm">
-                <p>{invite.club ?? "Voľný klub"} · {inviteStatus[invite.status]}</p>
+                <p>{inviteStatus[invite.status]}</p>
                 <p className="text-muted">{dateUTC(invite.expires)}</p>
                 {invite.status==="active" && <LobbyForm league={id} operation="revokeInvite" label="Odvolať pozvánku">
                   <input type="hidden" name="pozvanka" value={invite.ref} />

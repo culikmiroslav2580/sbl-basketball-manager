@@ -6,23 +6,23 @@ import { invitationToken, inviteHours, publicId, scheduleHours } from "./identif
 
 type Role = "commissioner" | "manager" | "viewer";
 type Membership = { role: Role; status: "active" | "revoked" };
-type Club = { ref: string; template: string; name: string; manager: string | null; own: boolean; ready: boolean };
+type Club = { ref: string; template: string; name: string; manager: string | null; own: boolean; ready: boolean; ai: boolean };
 type Member = { ref: string; name: string; role: Role; assigned: boolean };
-type Invitation = { ref: string; club: string | null; expires: Date; status: "active" | "expired" | "used" | "revoked" };
+type Invitation = { ref: string; expires: Date; status: "active" | "expired" | "used" | "revoked" };
 
 const activeNow = "valid_from<=statement_timestamp() and (valid_until is null or valid_until>statement_timestamp())";
 const activeAtWrite = "valid_from<=clock_timestamp() and (valid_until is null or valid_until>clock_timestamp())";
 const digest = (token: string) => createHash("sha256").update(token).digest();
 export type LobbyAction =
-  | { type: "accept"; token: string; club: string | null }
-  | { type: "invite"; league: string; club: string | null; hours: number }
+  | { type: "accept"; token: string }
+  | { type: "invite"; league: string; hours: number }
   | { type: "revokeInvite"; league: string; invite: string }
-  | { type: "assign"; league: string; club: string; member: string }
+  | { type: "choose"; league: string; club: string }
   | { type: "revokeMandate"; league: string; club: string }
   | { type: "leave"; league: string }
   | { type: "ready"; league: string; ready: boolean }
   | { type: "schedule"; league: string; start: Date; hours: number };
-type Failure = "forbidden" | "invalid" | "expired" | "occupied" | "assigned" | "started" | "limit" | "conflict";
+type Failure = "forbidden" | "invalid" | "expired" | "occupied" | "started" | "limit" | "conflict";
 type Result = { code: Failure } | { code: "ok"; league: string; token?: string };
 
 async function member(client: PoolClient, league: string, actor: string) {
@@ -40,16 +40,6 @@ async function audit(client: PoolClient, league: string, actor: string, action: 
 
 async function lock(client: PoolClient, ref: string) {
   return (await client.query<{id:string|null}>("select sbl_private.lock_league_lobby($1) as id",[ref])).rows[0].id;
-}
-
-async function claim(client: PoolClient, league: string, club: string, user: string) {
-  const { rows:[existing] } = await client.query<{ assigned:boolean; occupied:boolean }>(
-    `select exists(select 1 from sbl_private.club_assignments where (league_id,user_id)=($1,$2)
-         and (valid_until is null or valid_until>clock_timestamp())) as assigned,
-       exists(select 1 from sbl_private.club_assignments where (league_id,club_id)=($1,$3)
-         and (valid_until is null or valid_until>clock_timestamp())) as occupied`,[league,user,club],
-  );
-  return existing;
 }
 
 export class LobbyStore {
@@ -90,10 +80,11 @@ export class LobbyStore {
       if (!league) return null;
       const { rows:clubs } = await client.query<Club>(
         `select c.public_id as ref,c.template_id as template,c.name,p.display_name as manager,
-          coalesce(a.user_id=$2,false) as own,coalesce(a.ready,false) as ready
+          coalesce(a.user_id=$2,false) as own,coalesce(a.ready,false) as ready,ai.club_id is not null as ai
          from sbl_private.league_clubs c
          left join sbl_private.club_assignments a on (a.league_id,a.club_id)=(c.league_id,c.id) and ${activeNow}
-         left join sbl_api.profiles p on p.user_id=a.user_id where c.league_id=$1 order by c.name`,[league.id,actor],
+         left join sbl_api.profiles p on p.user_id=a.user_id
+         left join sbl_private.league_ai_clubs ai on (ai.league_id,ai.club_id)=(c.league_id,c.id) where c.league_id=$1 order by c.name`,[league.id,actor],
       );
       const { rows:members } = await client.query<Member>(
         `select m.public_id as ref,p.display_name as name,m.role,a.id is not null as assigned
@@ -102,10 +93,10 @@ export class LobbyStore {
          where m.league_id=$1 and m.status='active' order by p.display_name,m.public_id`,[league.id],
       );
       const invites = league.role==="commissioner" ? (await client.query<Invitation>(
-        `select i.public_id as ref,c.name as club,i.expires_at as expires,
+        `select i.public_id as ref,i.expires_at as expires,
           case when i.used_at is not null then 'used' when i.revoked_at is not null then 'revoked'
             when i.expires_at<=statement_timestamp() then 'expired' else 'active' end as status
-         from sbl_private.league_invites i left join sbl_private.league_clubs c on (c.league_id,c.id)=(i.league_id,i.club_id)
+         from sbl_private.league_invites i
          where i.league_id=$1 order by i.created_at desc,i.public_id limit 50`,[league.id],
       )).rows : [];
       const {name,role,started,start,hours} = league;
@@ -115,21 +106,16 @@ export class LobbyStore {
 
   async preview(token: string) {
     if (!invitationToken(token)) return null;
-    const {rows} = await this.pool.query<{name:string;expires:Date;pinned:boolean;ref:string|null;club:string|null}>(
-      `select l.name,i.expires_at as expires,i.club_id is not null as pinned,c.public_id as ref,c.name as club
+    const {rows:[invite]} = await this.pool.query<{name:string;expires:Date}>(
+      `select l.name,i.expires_at as expires
        from sbl_private.league_invites i join sbl_private.leagues l on l.id=i.league_id
-       left join sbl_private.league_clubs c on c.league_id=l.id and (i.club_id is null or c.id=i.club_id)
-         and not exists(select 1 from sbl_private.club_assignments a where (a.league_id,a.club_id)=(l.id,c.id)
-           and (a.valid_until is null or a.valid_until>statement_timestamp()))
        where i.token_digest=$1 and i.used_at is null and i.revoked_at is null
-         and i.expires_at>statement_timestamp() and l.visibility='private' order by c.name`,[digest(token)],
+         and i.expires_at>statement_timestamp() and l.visibility='private'`,[digest(token)],
     );
-    if (!rows.length) return null;
-    const {name,expires,pinned} = rows[0];
-    return {name,expires,pinned,clubs:rows.flatMap(row=>row.ref && row.club ? [{ref:row.ref,name:row.club}] : [])};
+    return invite ?? null;
   }
 
-  private accept(actor: string, token: string, choice: string | null): Promise<Result> {
+  private accept(actor: string, token: string): Promise<Result> {
     return postgresTransaction(this.pool,async client => {
       const key = digest(token);
       const {rows:[found]} = await client.query<{ref:string}>(
@@ -139,18 +125,6 @@ export class LobbyStore {
       if (!found) return {code:"expired"};
       const league = await lock(client,found.ref);
       if (!league) return {code:"expired"};
-      const {rows:[invite]} = await client.query<{club_id:string|null}>(
-        `select club_id from sbl_private.league_invites where (league_id,token_digest)=($1,$2)
-         and expires_at>clock_timestamp() and used_at is null and revoked_at is null`,[league,key],
-      );
-      if (!invite) return {code:"expired"};
-      const {rows:[club]} = await client.query<{id:string}>(
-        "select id from sbl_private.league_clubs where league_id=$1 and public_id=$2",[league,choice],
-      );
-      if (!club || (invite.club_id && club.id!==invite.club_id)) return {code:"invalid"};
-      const availability = await claim(client,league,club.id,actor);
-      if (availability.assigned) return {code:"assigned"};
-      if (availability.occupied) return {code:"occupied"};
       const current = await member(client,league,actor);
       if (current?.status==="revoked") return {code:"forbidden"};
       const consumed = await client.query(
@@ -165,31 +139,48 @@ export class LobbyStore {
       else if (current.role==="viewer") await client.query(
         "update sbl_private.league_memberships set role='manager' where (league_id,user_id)=($1,$2)",[league,actor],
       );
-      await this.assign(client,league,club.id,actor,"invitation");
-      await audit(client,league,actor,"lobby.invite.accepted",club.id,actor);
+      await audit(client,league,actor,"lobby.invite.accepted",undefined,actor);
       return {code:"ok",league:found.ref};
     });
   }
 
-  private async assign(client: PoolClient, league: string, club: string, user: string, source: string) {
+  private async choose(client: PoolClient, league: string, club: string, actor: string): Promise<"ok" | "occupied"> {
+    const {rows:[previous]} = await client.query<{id:string;club_id:string;switch_at:string}>(
+      `select id,club_id,greatest(clock_timestamp(),valid_from+interval '1 microsecond')::text as switch_at
+       from sbl_private.club_assignments where (league_id,user_id)=($1,$2) and ${activeAtWrite}`,[league,actor],
+    );
+    if (previous?.club_id===club) return "ok";
+    const occupied = await client.query(
+      `select 1 from sbl_private.club_assignments where (league_id,club_id)=($1,$2)
+       and (valid_until is null or valid_until>clock_timestamp()) limit 1`,[league,club],
+    );
+    if (occupied.rowCount) return "occupied";
+    if (previous) {
+      await client.query("update sbl_private.club_assignments set valid_until=$2 where id=$1",[previous.id,previous.switch_at]);
+      await audit(client,league,actor,"lobby.mandate.left",previous.club_id,actor);
+    }
     await client.query(
       `insert into sbl_private.club_assignments(league_id,club_id,user_id,valid_from,source)
-       values($1,$2,$3,clock_timestamp(),$4)`,[league,club,user,source],
+       values($1,$2,$3,coalesce($4::timestamptz,clock_timestamp()),'selection')`,
+      [league,club,actor,previous?.switch_at ?? null],
     );
+    await audit(client,league,actor,"lobby.mandate.assigned",club,actor);
+    return "ok";
   }
 
   async perform(actor: string, action: LobbyAction): Promise<Result> {
     try {
-      if (action.type==="accept") return await this.accept(actor,action.token,action.club);
+      if (action.type==="accept") return await this.accept(actor,action.token);
       return await postgresTransaction(this.pool,async client => {
         const league = await lock(client,action.league);
         if (!league) return {code:"forbidden"};
         const current = await member(client,league,actor);
         if (current?.status!=="active") return {code:"forbidden"};
-        const restricted = action.type!=="ready" && action.type!=="leave";
+        const restricted = action.type!=="ready" && action.type!=="leave" && action.type!=="choose";
+        if ((action.type==="choose" || action.type==="ready") && current.role==="viewer") return {code:"forbidden"};
         if (restricted && current.role!=="commissioner") return {code:"forbidden"};
         const ok = {code:"ok",league:action.league} as const;
-        if (action.type==="schedule" || action.type==="ready") {
+        if (action.type==="schedule" || action.type==="ready" || action.type==="choose") {
           const started = await client.query("select 1 from sbl_private.season_clocks where league_id=$1 limit 1",[league]);
           if (started.rowCount) return {code:"started"};
         }
@@ -204,7 +195,6 @@ export class LobbyStore {
         switch (action.type) {
           case "invite": {
             if (!inviteHours.some(hours=>hours===action.hours)) return {code:"invalid"};
-            if (club && (await claim(client,league,club,actor)).occupied) return {code:"occupied"};
             const {rows:[row]} = await client.query<{count:number}>(
               `select count(*)::int as count from sbl_private.league_invites where league_id=$1
                and revoked_at is null and used_at is null and expires_at>clock_timestamp()`,[league],
@@ -212,10 +202,10 @@ export class LobbyStore {
             if (row.count>=33) return {code:"limit"};
             const token = randomBytes(32).toString("base64url");
             await client.query(
-              `insert into sbl_private.league_invites(league_id,club_id,token_digest,expires_at)
-               values($1,$2,$3,clock_timestamp()+make_interval(hours=>$4))`,[league,club ?? null,digest(token),action.hours],
+              `insert into sbl_private.league_invites(league_id,token_digest,expires_at)
+               values($1,$2,clock_timestamp()+make_interval(hours=>$3))`,[league,digest(token),action.hours],
             );
-            await audit(client,league,actor,"lobby.invite.created",club);
+            await audit(client,league,actor,"lobby.invite.created");
             return {...ok,token};
           }
           case "revokeInvite": {
@@ -228,18 +218,10 @@ export class LobbyStore {
             await audit(client,league,actor,"lobby.invite.revoked",revoked.rows[0].club_id ?? undefined);
             return ok;
           }
-          case "assign": {
-            const {rows:[target]} = await client.query<{user_id:string}>(
-              `select user_id from sbl_private.league_memberships where (league_id,public_id)=($1,$2)
-               and status='active' and role in ('commissioner','manager') for share`,[league,action.member],
-            );
-            if (!target || !club) return {code:"invalid"};
-            const availability = await claim(client,league,club,target.user_id);
-            if (availability.assigned) return {code:"assigned"};
-            if (availability.occupied) return {code:"occupied"};
-            await this.assign(client,league,club,target.user_id,"commissioner");
-            await audit(client,league,actor,"lobby.mandate.assigned",club,target.user_id);
-            return ok;
+          case "choose": {
+            if (!club) return {code:"invalid"};
+            const status = await this.choose(client,league,club,actor);
+            return status==="ok" ? ok : {code:status};
           }
           case "leave":
           case "revokeMandate": {

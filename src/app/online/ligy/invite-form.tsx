@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { inviteHours } from "../../../server/lobby/identifiers";
 import { inputStyle, LobbyNotice } from "./lobby-ui";
 
-export function InviteForm({league,clubs}:{league:string;clubs:{ref:string;name:string}[]}) {
+export function InviteForm({league}:{league:string}) {
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
   const [url,setUrl] = useState("");
@@ -40,18 +40,12 @@ export function InviteForm({league,clubs}:{league:string;clubs:{ref:string;name:
     <form onSubmit={submit} className="grid gap-3">
       <input type="hidden" name="operacia" value="invite" />
       <input type="hidden" name="liga" value={league} />
-      <label className="grid gap-1 text-sm font-bold text-subtle">Klub pre pozvánku
-        <select name="klub" className={inputStyle}>
-          <option value="">Ľubovoľný voľný klub</option>
-          {clubs.map(c=><option key={c.ref} value={c.ref}>{c.name}</option>)}
-        </select>
-      </label>
       <label className="grid gap-1 text-sm font-bold text-subtle">Platnosť pozvánky
         <select name="hodiny" defaultValue="24" className={inputStyle}>
           {inviteHours.map(hours=><option key={hours} value={hours}>{hours} h</option>)}
         </select>
       </label>
-      <button className="button-primary" disabled={busy || !clubs.length} type="submit">Vytvoriť pozvánku</button>
+      <button className="button-primary" disabled={busy} type="submit">Vytvoriť pozvánku</button>
     </form>
     <LobbyNotice code={message} />
     {url && <div className="grid gap-2">

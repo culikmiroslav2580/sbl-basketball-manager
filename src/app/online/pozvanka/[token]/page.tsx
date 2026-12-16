@@ -3,7 +3,7 @@ import { resolveOnlineActor } from "../../../../server/auth/resolver";
 import { invitationToken } from "../../../../server/lobby/identifiers";
 import { onlineLobby } from "../../../../server/lobby/service";
 import { AccountForm, AccountLink, AccountPanel, EmailField, Field, Notice } from "../../account-ui";
-import { dateUTC, inputStyle, LobbyForm, LobbyNotice } from "../../ligy/lobby-ui";
+import { dateUTC, LobbyForm, LobbyNotice } from "../../ligy/lobby-ui";
 
 type Props = {params:Promise<{token:string}>;searchParams:Promise<{stav?:string|string[]}>};
 async function Invitation({params,searchParams}:Props) {
@@ -24,14 +24,11 @@ async function Invitation({params,searchParams}:Props) {
   if (!invite) return <AccountPanel title="Pozvánka do ligy">
     <LobbyNotice code={invite===undefined ? "unavailable" : "expired"} /><AccountLink href="/online/ligy">Moje ligy</AccountLink>
   </AccountPanel>;
-  return <AccountPanel title={invite.name} description={`Platnosť pozvánky končí ${dateUTC(invite.expires)}.`}>
+  return <AccountPanel title={invite.name} description={`Platnosť pozvánky končí ${dateUTC(invite.expires)}. Klub si môžeš vybrať po vstupe do ligy.`}>
     <LobbyNotice code={stav} />
-    {invite.clubs.length ? <LobbyForm operation="accept" label="Prijať pozvánku" primary>
+    <LobbyForm operation="accept" label="Prijať pozvánku" primary>
       <input type="hidden" name="token" value={token} />
-      <label className="grid gap-1 text-sm font-bold text-subtle">Klub
-        <select name="klub" required className={inputStyle}>{invite.clubs.map(c=><option key={c.ref} value={c.ref}>{c.name}</option>)}</select>
-      </label>
-    </LobbyForm> : <LobbyNotice code="occupied" />}
+    </LobbyForm>
     <AccountLink href="/online/ligy">Moje ligy</AccountLink>
   </AccountPanel>;
 }

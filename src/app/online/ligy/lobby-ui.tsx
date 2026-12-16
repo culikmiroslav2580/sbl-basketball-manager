@@ -15,7 +15,6 @@ export const messages: Record<string,string> = {
   invalid:"Skontroluj údaje a voľbu klubu.",
   expired:"Pozvánka už nie je platná.",
   occupied:"Klub už má manažéra. Vyber iný voľný klub.",
-  assigned:"Manažér už má klubový mandát v tejto lige.",
   started:"Kalendár ligy už bol spustený.",
   limit:"Limit pozvánok alebo pokusov bol dosiahnutý. Skús to neskôr.",
   conflict:"Táto žiadosť sa už použila s inými údajmi.",

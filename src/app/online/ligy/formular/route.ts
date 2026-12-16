@@ -12,20 +12,17 @@ function parse(form: URLSearchParams): LobbyAction | null {
   if (form.get("klub") && !club) return null;
   if (type==="accept") {
     const token = invitationToken(form.get("token"));
-    return token && club ? {type,token,club} : null;
+    return token && !form.has("klub") ? {type,token} : null;
   }
   const league = publicId(form.get("liga"));
   if (!league) return null;
   switch (type) {
-    case "invite": return {type,league,club,hours:Number(form.get("hodiny"))};
+    case "invite": return form.has("klub") ? null : {type,league,hours:Number(form.get("hodiny"))};
     case "revokeInvite": {
       const invite = publicId(form.get("pozvanka"));
       return invite ? {type,league,invite} : null;
     }
-    case "assign": {
-      const member = publicId(form.get("clen"));
-      return club && member ? {type,league,club,member} : null;
-    }
+    case "choose": return club ? {type,league,club} : null;
     case "revokeMandate": return club ? {type,league,club} : null;
     case "leave": return {type,league};
     case "ready": {

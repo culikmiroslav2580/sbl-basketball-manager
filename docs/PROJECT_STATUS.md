@@ -176,6 +176,6 @@ Online sekcia obsahuje registráciu v schválenom testovacom prostredí, overeni
 
 ## Fáza 8.5.2 · Súkromné ligové lobby
 
-Komisár môže založiť súkromnú ligu, vystaviť a odvolať jednorazové pozvánky, spravovať klubové mandáty a uložiť plánovaný harmonogram. Manažéri vidia vlastné ligy a môžu potvrdiť pripravenosť alebo uvoľniť svoj klub. Prijatie pozvánky a pridelenie klubu sa ukladajú atomicky s auditnou históriou. Automatické spustenie kalendára a online zastupovanie klubov AI patria do ďalšej fázy.
+Súkromná liga začína s 11 voľnými klubmi a komisárom bez mandátu. Pozvánkou vzniká členstvo v lige. Komisár a manažéri si pred štartom vyberajú alebo menia klub za rovnakých podmienok. Súbeh rieši databázová transakcia a pri internom štarte kalendára sa neobsadené kluby zapíšu pod správu AI. Kompletné online rozhodovanie AI a automatický štart podľa harmonogramu patria do ďalšej fázy.
 
 [Lobby](MULTIPLAYER_LOBBY.md) · [Pozvánky](LEAGUE_INVITATION_SYSTEM.md) · [Overenie](LEAGUE_MEMBERSHIP_REPORT.md)

@@ -78,7 +78,8 @@ if [[ ${1:-} == lobby ]]; then
   db -c "create role sbl_lobby_app login password '$password'; grant sbl_lobby to sbl_lobby_app;
     create role sbl_provision_app login password '$password'; grant sbl_provisioner to sbl_provision_app;
     create role sbl_test_reader login password '$password'; grant sbl_reader to sbl_test_reader;
-    create role sbl_test_worker login password '$password'; grant sbl_worker to sbl_test_worker"
+    create role sbl_test_worker login password '$password'; grant sbl_worker to sbl_test_worker;
+    create role sbl_test_scheduler login password '$password'; grant sbl_scheduler to sbl_test_scheduler"
 fi
 docker run --rm -d --network "$network" --name "$prefix-api" \
   -e "PGRST_DB_URI=postgresql://sbl_api_gateway:$password@$prefix-db/postgres" \
@@ -121,6 +122,7 @@ if [[ ${1:-} == lobby ]]; then
   export SBL_LOBBY_DATABASE_URL="postgresql://sbl_lobby_app:$password@$db_port/postgres"
   export SBL_PROVISION_DATABASE_URL="postgresql://sbl_provision_app:$password@$db_port/postgres"
   export SBL_LOBBY_TEST_READER="postgresql://sbl_test_reader:$password@$db_port/postgres"
+  export SBL_LOBBY_TEST_SCHEDULER="postgresql://sbl_test_scheduler:$password@$db_port/postgres"
   export SBL_LOBBY_TEST_WORKER="postgresql://sbl_test_worker:$password@$db_port/postgres"
 fi
 node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$app_port" >"$scratch/app.log" 2>&1 &
