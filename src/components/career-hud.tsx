@@ -1,15 +1,40 @@
-"use client";
-
 import Link from "next/link";
+import { formatBudget, type Club } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
-import type { Club } from "../data/clubs";
+import { gameDate, gameDateLabel, MAX_ENERGY } from "../lib/game-calendar";
+import { financialSummary } from "../lib/players/economy";
+import { unread } from "../lib/scouting";
 import { energySnapshot } from "../lib/simulation/energy";
-import { ClubLogo } from "./club-logo";
 
-export function CareerHud({ career, club }: { career: CampaignCareer; club: Club }) {
+export function CareerHud({ career, club, overview }: { career: CampaignCareer; club: Club; overview: boolean }) {
   const energy = energySnapshot(career).team;
-  return <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-background/80 px-5 py-4 sm:px-8 xl:px-10">
-    <div className="flex min-w-0 items-center gap-3"><ClubLogo club={club} variant="list" decorative /><div><p className="text-[9px] font-extrabold tracking-[.2em] text-muted">MOJA KARIÉRA / {career.season}</p><p className="mt-1 text-xs font-extrabold text-primary">{club.name}</p></div></div>
-    <div className="flex items-center gap-5"><div className="hidden sm:block"><p className="text-[9px] font-bold tracking-wider text-muted">ENERGIA TÍMU</p><div className="mt-1 flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden bg-line"><span className="block h-full bg-success" style={{width:`${energy/99*100}%`}} /></span><strong className="text-[11px] text-primary">{energy}</strong></div></div><Link href="/hra/zapasy" className="flex min-h-10 items-center gap-2 border border-line px-3 text-[10px] font-extrabold tracking-wide text-primary hover:border-accent"><span className="size-1.5 bg-accent" />ZÁPASOVÉ CENTRUM →</Link></div>
-  </div>;
+  const reports = unread(career);
+  const available = financialSummary(career).uncommittedCashEUR;
+
+  return <header className="manager-hud" aria-label="Stav kariéry">
+    <div className="manager-hud-identity">
+      <span className="manager-caption">Sezóna {career.season}</span>
+      <strong>{overview ? "Prehľad kariéry" : club.name}</strong>
+    </div>
+    <dl className="manager-hud-metrics">
+      <div><dt>Herný dátum</dt><dd><div role={overview ? "region" : undefined} aria-label={overview ? "Herný čas" : undefined}>
+        <time data-career-date dateTime={gameDate(career.calendar.day)} aria-live="polite">
+          {gameDateLabel(career.calendar.day, { day: "numeric", month: "short", year: "numeric" })}
+        </time>
+      </div></dd></div>
+      <div><dt>Disponibilné financie</dt><dd>
+        <Link href="/hra/financie" className={available < 0 ? "text-accent-light" : "hover:underline"}>{formatBudget(available)}</Link>
+      </dd></div>
+      <div><dt>Energia tímu</dt><dd className="manager-energy">
+        <span>{energy} / {MAX_ENERGY}</span>
+        <meter aria-label="Energia tímu" min={0} max={MAX_ENERGY} value={energy} />
+      </dd></div>
+    </dl>
+    {(reports > 0 || !overview) && <div className="manager-hud-actions">
+      {reports > 0 && <Link className="manager-hud-notice" href="/hra/skauting#reporty">
+        Nové skautské reporty <strong>{reports}</strong>
+      </Link>}
+      {!overview && <Link className="manager-hud-notice" href="/hra/zapasy">Zápasové centrum</Link>}
+    </div>}
+  </header>;
 }

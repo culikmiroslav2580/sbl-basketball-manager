@@ -16,6 +16,10 @@ Oficiálne zápisy SBA sú priradené k 134 aktuálnym a 51 minuloročným profi
 
 Kariéra sa ukladá lokálne v prehliadači. Od fázy 5.3.2 je primárnym úložiskom IndexedDB. Migrácia ponechá pôvodné localStorage údaje aj zálohy. Existujúce zmluvy zachovávajú dohodnuté mzdy. Týždenné požiadavky pri nových ponukách sa prepočítavajú na mesačné mzdy. Od fázy 6.0.1 výplaty spracúva virtuálny kalendár pre používateľa aj AI.
 
+## Fáza 9.0.1 · Rozhranie kariéry
+
+Prehľad kariéry zvýrazňuje najbližší zápas, pripravenosť mužstva a manuálny posun herného času. Nový manažér dostane pri prázdnej súpiske priamy vstup na hráčsky trh a prehľad prvých krokov. Zdieľaná herná hlavička zobrazuje sezónu, dátum, disponibilné financie, energiu a nové skautské reporty. Kompaktná navigácia zachováva všetkých 18 herných sekcií a na menších displejoch sa otvára v samostatnom menu. Zmeny fungujú s existujúcimi kariérami. [Rozsah a overenie](UI_REDESIGN_PHASE_9_0_1.md).
+
 ## Fáza 4.0 · Základná časť
 
 Kariéra po príprave pokračuje do základnej časti 2026/27 so 165 zápasmi v 33 virtuálnych kolách. Po 22. kole sa tretia séria nasadí podľa tabuľky. Hra archivuje výsledky, ligové účtovanie a štatistiky klubových inštancií. Po sezóne vypočíta kvalifikáciu. Kvalifikované kluby pokračujú do vyraďovacej časti.

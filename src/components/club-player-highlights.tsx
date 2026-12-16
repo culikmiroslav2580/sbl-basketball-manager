@@ -68,8 +68,32 @@ export function ClubPlayerHighlights({ clubId }: { clubId: string }) {
     prospect={catalogEntry(selection.prospect, "Doložený vek do 23 rokov a najvyššia vhodná hranica herného rozvoja.")} />;
 }
 
-export function CareerPlayerHighlights({ career }: { career: CampaignCareer }) {
+export function CareerPlayerHighlights({ career, compact = false }: { career: CampaignCareer; compact?: boolean }) {
   const selection=careerHighlights(career.contracts,careerRosterCatalog(career));
   for (const entry of [selection.star,selection.prospect]) if(entry) entry.potential=visiblePotential(career,entry.player);
+  if (compact) return <section className="manager-panel" aria-labelledby="manager-players">
+    <div className="manager-panel-heading">
+      <h2 id="manager-players" className="manager-panel-title">Tvoje mužstvo</h2>
+      <Link href="/hra/supiska" className="manager-text-link">Súpiska a trh</Link>
+    </div>
+    <div className="manager-highlight-list">
+      {([{kind:"star", title:"Hviezda tímu", entry:selection.star},
+        {kind:"prospect", title:"Talent na rozvoj", entry:selection.prospect}] as const).map(({kind,title,entry}) =>
+        <article className="manager-highlight" key={kind} data-career-highlight={kind}>
+          <h3>{title}</h3>
+          {entry ? <>
+            <div className="manager-highlight-player">
+              <div>
+                <Link href={`/hra/hraci/${entry.player.id}`}>{entry.player.fullName}</Link>
+                <p>{entry.player.positions.join(" / ")}</p>
+              </div>
+              <p className="manager-rating"><strong>{entry.player.overallRating}</strong><span>OVR</span></p>
+            </div>
+            <p className="manager-highlight-detail">{kind === "prospect" ? `Herný potenciál ${potentialLabel(entry.potential)}` : entry.reason}</p>
+            {entry.growth !== null && entry.growth !== 0 && <p className="manager-highlight-detail">Od podpisu {entry.growth >= 0 ? "+" : ""}{entry.growth} OVR</p>}
+          </> : <p className="manager-highlight-detail">{kind === "prospect" ? "Zatiaľ bez vhodného hráča s doloženým vekom." : "Hviezda tímu zatiaľ neurčená."}</p>}
+        </article>)}
+    </div>
+  </section>;
   return <Highlights catalog={false} {...selection} />;
 }

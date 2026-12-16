@@ -18,18 +18,19 @@ function dayDetails(career: CampaignCareer, day: number) {
 
 export function UpcomingWeek({ career }: { career: CampaignCareer }) {
   const days = Array.from({ length: Math.min(7, MAX_GAME_DAY - career.calendar.day + 1) }, (_, index) => career.calendar.day + index);
-  return <section className="game-panel mt-5 p-5 sm:p-6" aria-labelledby="upcoming-week">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="upcoming-week" className="text-xl font-extrabold uppercase text-white">Najbližších sedem dní</h2>
-      <Link href="/hra/kalendar" className="text-xs font-bold text-primary-light underline underline-offset-4">Otvoriť kalendár</Link>
+  return <section className="manager-panel manager-week" aria-labelledby="upcoming-week">
+    <div className="manager-panel-heading">
+      <h2 id="upcoming-week" className="manager-panel-title">Najbližších sedem dní</h2>
+      <Link href="/hra/kalendar" className="manager-text-link">Otvoriť kalendár</Link>
     </div>
-    <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+    <ol>
       {days.map(day => {
-        const { fixture, title, detail } = dayDetails(career, day);
-        return <li key={day} className={`min-w-0 border bg-surface p-3 ${day === career.calendar.day ? "border-accent" : "border-line"}`}>
-          <time dateTime={gameDate(day)} className="text-xs font-bold text-primary-light">{day === career.calendar.day ? "Dnes · " : ""}{gameDateLabel(day, { day: "numeric", month: "numeric" })}</time>
-          <p className={`mt-2 break-words text-xs font-bold ${fixture ? "text-primary" : "text-muted"}`}>{title}</p>
-          {detail && <p className="mt-1 text-[10px] text-muted">{detail}</p>}
+        const { fixture, result, title } = dayDetails(career, day);
+        return <li key={day} data-match-day={fixture ? true : undefined}
+          aria-current={day === career.calendar.day ? "date" : undefined}>
+          <time dateTime={gameDate(day)}>{gameDateLabel(day, { weekday: "short", day: "numeric", month: "numeric" })}</time>
+          <strong>{fixture ? (result ? `${result.ownScore} : ${result.opponentScore}` : fixture.home ? "Zápas doma" : "Zápas vonku") : title}</strong>
+          {fixture && <span>{title}</span>}
         </li>;
       })}
     </ol>

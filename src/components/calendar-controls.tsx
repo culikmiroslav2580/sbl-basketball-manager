@@ -12,7 +12,7 @@ import { postseasonDayId, postseasonView } from "../lib/competition/postseason";
 import { byeId } from "../lib/competition/league-play";
 import { recoveryRates } from "../lib/simulation/energy";
 
-export function CalendarControls({ career, disabled = false }: { career: CampaignCareer; disabled?: boolean }) {
+export function CalendarControls({ career, disabled = false, compact = false }: { career: CampaignCareer; disabled?: boolean; compact?: boolean }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const summer = offseason(career, career.calendar.day);
@@ -34,20 +34,20 @@ export function CalendarControls({ career, disabled = false }: { career: Campaig
     }
   }
 
-  return <section className="game-panel mt-6 p-5 sm:p-6" aria-label="Herný čas">
+  return <section className={compact ? "manager-time" : "game-panel mt-6 p-5 sm:p-6"} aria-label={compact ? "Posun herného času" : "Herný čas"}>
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
+      {compact ? <h2 className="manager-panel-title">Herný čas</h2> : <div>
         <p className="eyebrow text-accent-light">Herný dátum</p>
         <time dateTime={gameDate(career.calendar.day)} aria-live="polite" className="mt-2 block text-2xl font-extrabold text-white">{gameDateLabel(career.calendar.day)}</time>
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button-primary" disabled={pending || disabled || tomorrow === null} onClick={() => advance("day")}>Pokračovať o deň</button>
         {(next || career.league && event !== null) && <button type="button" className="button-secondary" disabled={pending || disabled || event === null} onClick={() => advance("event")}>{summer ? "Do začiatku prípravy" : career.league ? "Do najbližšieho kola" : "Do najbližšieho zápasu"}</button>}
       </div>
     </div>
-    <p className="mt-3 text-xs leading-6 text-muted">Pri posune dňa až +{recovery.team} energie pre tím a +{recovery.player} pre hráča.</p>
-    {event !== null && <p className="text-xs leading-6 text-muted">{career.league ? "Najbližšie kolo" : "Najbližší zápas"} · {gameDateLabel(event)}</p>}
-    {next?.day === career.calendar.day && <p className="mt-2 text-sm text-primary">Dnes je povinný zápas. <Link className="font-bold underline underline-offset-4" href="/hra/zapasy">Otvoriť zápasové centrum</Link></p>}
+    {!compact && <p className="mt-3 text-xs leading-6 text-muted">Pri posune dňa až +{recovery.team} energie pre tím a +{recovery.player} pre hráča.</p>}
+    {event !== null && (!compact || !next) && <p className="text-xs leading-6 text-muted">{career.league ? "Najbližšie kolo" : "Najbližší zápas"} · {gameDateLabel(event)}</p>}
+    {!compact && next?.day === career.calendar.day && <p className="mt-2 text-sm text-primary">Dnes je povinný zápas. <Link className="font-bold underline underline-offset-4" href="/hra/zapasy">Otvoriť zápasové centrum</Link></p>}
     {bye && <button className="button-secondary mt-3" type="button" disabled={pending || disabled} onClick={async () => {
       setPending(true); setMessage("");
       try {

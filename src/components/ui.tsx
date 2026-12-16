@@ -2,7 +2,9 @@ import Link from "next/link";
 import { SiteNavigation } from "./site-navigation";
 import type { SVGProps } from "react";
 
-type IconName = "arrow" | "back" | "pin" | "court" | "people" | "tactics" | "finance" | "club" | "check" | "overview";
+type IconName = "arrow" | "back" | "pin" | "court" | "people" | "tactics" | "finance" | "club" | "check" | "overview"
+  | "calendar" | "training" | "health" | "staff" | "transfers" | "scouting" | "academy" | "standings"
+  | "playoffs" | "season" | "commercial" | "history" | "menu" | "close" | "folder";
 const paths: Record<IconName, React.ReactNode> = {
   arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
   back: <path d="M20 12H5m6-6-6 6 6 6" />,
@@ -13,6 +15,21 @@ const paths: Record<IconName, React.ReactNode> = {
   finance: <><path d="M3 21h18M5 21V11m5 10V7m5 14V4m5 17V9" /></>,
   club: <><path d="m3 9 9-6 9 6H3Zm2 3v6m7-6v6m7-6v6M3 21h18" /></>,
   check: <path d="m5 12 4 4L19 6" />,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="1" /><path d="M7 3v4m10-4v4M3 10h18m-14 5h3m4 0h3m-10 3h3" /></>,
+  training: <path d="M3 10v4m3-7v10m12-10v10m3-7v4M6 12h12" />,
+  health: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M12 8v8m-4-4h8" /></>,
+  staff: <><rect x="4" y="7" width="16" height="13" rx="1" /><path d="M8 7V4h8v3M4 13h16m-10 0v2h4v-2" /></>,
+  transfers: <path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4" />,
+  scouting: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6M7 10h6m-3-3v6" /></>,
+  academy: <path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c3 3 9 3 12 0v-5m4-2v7" />,
+  standings: <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 9h18M3 14h18M9 4v16" /></>,
+  playoffs: <path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 2h8" />,
+  season: <path d="M5 22V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0" />,
+  commercial: <><path d="M3 10h18l-2-6H5l-2 6Zm2 0v10h14V10m-9 10v-6h4v6" /></>,
+  history: <><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2" /></>,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  close: <path d="m5 5 14 14m0-14L5 19" />,
+  folder: <path d="M3 6h7l2 3h9v10H3V6Z" />,
   overview: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
 };
 
