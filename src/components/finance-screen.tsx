@@ -7,6 +7,7 @@ import type { CampaignCareer } from "../lib/career-state";
 import { financialLedgers, ledgerCategories, type LedgerCategory } from "../lib/financial-ledger";
 import { gameDate, gameDateLabel } from "../lib/game-calendar";
 import { initializeAccounting } from "../lib/payroll";
+import { payrollForecast } from "../lib/payroll-forecast";
 import { ECONOMY_CONFIG, financialSummary } from "../lib/players/economy";
 import { playerValuation } from "../lib/players/valuation";
 import { CareerScreen } from "./career-screen";
@@ -15,6 +16,7 @@ import { ClubEconomyPanel } from "./club-economy-panel";
 function Accounts({ career, club }: { career: CampaignCareer; club: string }) {
   const book = useMemo(() => financialLedgers(career).get(career.clubId)!, [career]);
   const finance = financialSummary(initializeAccounting(career));
+  const forecast = useMemo(() => payrollForecast(career), [career]);
   const [month, setMonth] = useState("");
   const [category, setCategory] = useState<LedgerCategory | "">("");
   const [limit, setLimit] = useState(30);
@@ -64,6 +66,23 @@ function Accounts({ career, club }: { career: CampaignCareer; club: string }) {
     <p className="mt-3 text-xs text-muted">Mesačné stropy · hráči {formatBudget(finance.monthlyWageCapacityEUR)} · personál {formatBudget(finance.staffMonthlyCapacityEUR)}.</p>
     <p className="mt-2 text-xs text-muted">{career.payroll ? `Začiatočný zostatok účtovného obdobia od ${gameDateLabel(book.openingDay)} · ${formatBudget(book.openingCashEUR)}.`
       : "Výplaty sa zapnú pri najbližšej uloženej hernej zmene. Staršie obdobia sa spätne nevyplatia."}</p>
+    <section className="game-panel mt-6 p-4 sm:p-6" aria-labelledby="forecast-title">
+      <h2 id="forecast-title" className="text-xl font-bold text-white">Výhľad hotovosti · mzdy</h2>
+      <p className="mt-2 text-sm leading-6 text-muted">Scenár bez ďalších príjmov, prestupov alebo iných výdavkov. Počíta existujúce zmluvy a splatné mzdy vrátane nedoplatkov, nie celý budúci rozpočet.</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {forecast.map(row => <div key={row.days} className="border border-line bg-surface p-4">
+          <h3 className="font-bold text-primary">+{row.days} dní</h3>
+          <p className="mt-1 text-xs text-muted">{gameDateLabel(row.day)}</p>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between gap-2"><dt className="text-muted">Hráči</dt><dd>{formatBudget(row.playerEUR)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-muted">Personál</dt><dd>{formatBudget(row.staffEUR)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-muted">Mzdové výdavky</dt><dd className="font-bold">{formatBudget(row.totalEUR)}</dd></div>
+            <div className="border-t border-line pt-3"><dt className="text-muted">Hotovosť po mzdách</dt><dd className={row.shortfallEUR ? "text-xl font-bold text-accent-light" : "text-xl font-bold text-success"}>{formatBudget(row.cashAfterEUR)}</dd></div>
+          </dl>
+          {row.shortfallEUR > 0 && <p className="mt-2 text-xs text-accent-light">Chýba {formatBudget(row.shortfallEUR)} na pokrytie miezd.</p>}
+        </div>)}
+      </div>
+    </section>
     <section className="game-panel mt-6 p-4 sm:p-6">
       <h2 className="text-xl font-bold text-white">Mesačný výsledok a vývoj hotovosti</h2>
       <ul className="mt-4 divide-y divide-line">{timeline.map(([period, values]) => <li key={period} className="py-3">

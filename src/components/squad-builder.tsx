@@ -5,15 +5,16 @@ import { playerRoles } from "../lib/players/wellbeing";
 import { unavailable } from "../lib/players/wellbeing-state";
 import { PlayerWellbeing } from "./player-wellbeing";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { visiblePlayer } from "../lib/scouting";
 import { marketCatalog } from "../lib/players/market-rounds";
 import { careerCatalog, resolveContractPlayer } from "../lib/players/generation";
 import { clubs, formatBudget } from "../data/clubs";
 import type { CampaignCareer } from "../lib/career-state";
 import { dispatchCareerCommand } from "../lib/career";
-import { financialSummary } from "../lib/players/economy";
-import { gameForeignStatus, validateMatchday } from "../lib/players/roster";
+import { CURRENT_ECONOMY_RULES } from "../data/economy-calibration";
+import { financialSummary, signingAssessment } from "../lib/players/economy";
+import { availableMatchday, gameForeignStatus, validateMatchday } from "../lib/players/roster";
 import { EMPTY_FILTERS, searchPlayers, type PlayerFilters } from "../lib/players/search";
 import { ATTRIBUTE_KEYS, POSITIONS } from "../lib/players/types";
 import { attributeLabels, nationalityLabel } from "../lib/players/labels";
@@ -21,6 +22,7 @@ import { energySnapshot } from "../lib/simulation/energy";
 import { CareerScreen } from "./career-screen";
 import { PlayerMarketCard } from "./player-market-card";
 import { PlayerJersey } from "./player-jersey";
+import { RecruitmentPlan } from "./recruitment-plan";
 
 const control = "mt-2 min-h-11 w-full rounded-sm border border-line bg-panel px-3 py-2 text-sm text-foreground";
 
@@ -52,6 +54,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
     <section className="border border-line bg-panel p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-extrabold text-primary">Zápasová nominácia</h2><Link href="/hra/taktika" className="mt-2 inline-flex min-h-11 items-center text-xs font-bold text-primary underline">Nastaviť taktiku a rotácie →</Link><p className="mt-2 text-xs leading-6 text-muted">Vyber 5 až 12 vlastných hráčov. Vlastniť môžeš aj viac legionárov; limit platí iba pre nomináciu.</p></div><p className={`text-sm font-bold ${result.slots.valid ? "text-primary" : "text-accent-light"}`} aria-live="polite">Legionárske miesta: {result.slots.used} / 6</p></div>
       <p className="mt-4 bg-surface p-4 text-xs leading-6 text-muted">Domáci hráči: {result.slots.domestic}. Legionári: {result.slots.foreign}. Nezaradení: {result.slots.unknown}. Slovenskí hráči z potvrdenej súpisky nečerpajú legionárske miesto. Nezaradení hráči dočasne rezervujú miesto.</p>
+      <button type="button" className="button-secondary mt-4" onClick={() => { setIds(availableMatchday(career.contracts, careerCatalog(career))); setError(""); }}>VYBRAŤ DOSTUPNÝCH HRÁČOV</button>
       <fieldset className="mt-5"><legend className="sr-only">Hráči pre zápasovú nomináciu</legend><div className="divide-y divide-line">{career.contracts.map((contract) => {
         const player = resolveContractPlayer(contract);
         const eligibility = gameForeignStatus(player);
@@ -67,16 +70,26 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
 
 function Builder({ career, clubName }: { career: CampaignCareer; clubName: string }) {
   const energy = energySnapshot(career);
-  const [view, setView] = useState<"market" | "owned" | "matchday">("market");
+  const [view, setView] = useState<"market" | "owned" | "matchday" | "recruitment">("market");
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
+  const [affordable, setAffordable] = useState(false);
+  const [eligibility, setEligibility] = useState<"" | "domestic" | "foreign" | "unknown">("");
+  const [healthy, setHealthy] = useState(false);
   const [notice, setNotice] = useState("");
   const roles = playerRoles(career.contracts);
   const injured = career.contracts.filter(unavailable).length;
   const ownedIds = career.contracts.map((c) => c.playerId);
   const catalog = careerCatalog(career);
   const market = catalog.filter(player=>!hasRetired(career,player.id));
-  const players = searchPlayers(marketCatalog(career, market).map(p=>visiblePlayer(career,p)), ownedIds, filters, career);
+  const players = useMemo(() => {
+    const state = { ...career, economyRules: career.economyRules ?? CURRENT_ECONOMY_RULES };
+    const pool = marketCatalog(career, careerCatalog(career)).filter(player => !hasRetired(career,player.id)
+      && (!eligibility || gameForeignStatus(player) === eligibility)
+      && (!healthy || player.injuryStatus !== "injured")
+      && (!affordable || signingAssessment(state, player).allowed));
+    return searchPlayers(pool.map(p=>visiblePlayer(career,p)), career.contracts.map(c=>c.playerId), filters, career);
+  }, [career, filters, affordable, eligibility, healthy]);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
 
   const pages = Math.max(1, Math.ceil(players.length / 20));
@@ -88,10 +101,11 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
       <FinanceSummary career={career} />
       <p className="mt-4 text-[11px] leading-6 text-muted">Ceny a mzdy sú herné hodnoty. Prevádzková rezerva je 120 000 €. Mzdy sa rezervujú na celú zmluvu a vyplácajú podľa virtuálneho kalendára.</p>
       <nav aria-label="Sekcie súpisky" className="mt-7 flex flex-wrap gap-2 border-b border-line pb-4">
-        {([{ id: "market", label: `Hráčsky trh (${market.filter(player=>!ownedIds.includes(player.id)).length})` }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
+        {([{ id: "market", label: `Hráčsky trh (${market.filter(player=>!ownedIds.includes(player.id)).length})` }, { id: "recruitment", label: "Náborový plán" }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
       </nav>
       {notice && <p role="status" className="mt-5 border border-success/20 bg-success/5 p-4 text-sm text-success">{notice}</p>}
       <div className="mt-6">
+        {view === "recruitment" && <RecruitmentPlan career={career} onSigned={name => setNotice(`${name} bol pridaný na tvoju súpisku.`)} />}
         {view === "market" && <>
           <p className="border-l-2 border-primary pl-4 text-xs leading-6 text-muted">Trh obsahuje pôvodných hráčov a {catalog.filter(player=>player.generated).length} fiktívnych talentov z tejto kariéry.</p>
           <form onSubmit={(event) => event.preventDefault()} className="mt-6 grid grid-cols-2 gap-4 border border-line bg-panel p-5 xl:grid-cols-4" aria-label="Filtre hráčskeho trhu">
@@ -102,7 +116,10 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
             <label className="text-xs font-bold text-primary">Štátna príslušnosť<select aria-label="Štátna príslušnosť" value={filters.nationality} onChange={(e) => field("nationality", e.target.value)} className={control}><option value="">Všetky</option>{Array.from(new Set(catalog.flatMap((p) => p.nationality ? [p.nationality] : []))).map((n) => <option key={n} value={n}>{nationalityLabel(n)}</option>)}<option value="unknown">Neoverená</option></select></label>
             {[{ key: "minPotential" as const, label: "Potenciál od (horný odhad)", max: 99 }, { key: "minOverall" as const, label: "OVR od", max: 99 }, { key: "maxValue" as const, label: "Hodnota do (€)", max: 10000000 }, { key: "maxWage" as const, label: "Mzda do (€ / mes.)", max: 1000000 }].map(({ key, label, max }) => <label key={key} className="text-xs font-bold text-primary">{label}<input type="number" min="0" max={max} value={filters[key]} onChange={(e) => field(key, e.target.value)} className={control} placeholder="Bez obmedzenia" /></label>)}
             <label className="text-xs font-bold text-primary">Klub<select aria-label="Klub" value={filters.club} onChange={(e) => field("club", e.target.value)} className={control}><option value="">Všetky kluby</option>{clubs.map(club => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label>
-            <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPage(0); }} className="button-secondary self-end">VYMAZAŤ FILTRE</button>
+            <label className="text-xs font-bold text-primary">Herná spôsobilosť<select value={eligibility} onChange={(e) => { setEligibility(e.target.value as typeof eligibility); setPage(0); }} className={control}><option value="">Všetky</option><option value="domestic">Domáci</option><option value="foreign">Legionári</option><option value="unknown">Neoverená</option></select></label>
+            <label className="flex items-center gap-2 text-xs font-bold text-primary"><input type="checkbox" className="size-5 accent-primary" checked={affordable} onChange={e => { setAffordable(e.target.checked); setPage(0); }} />Len finančne dostupní na podpis</label>
+            <label className="flex items-center gap-2 text-xs font-bold text-primary"><input type="checkbox" className="size-5 accent-primary" checked={healthy} onChange={e => { setHealthy(e.target.checked); setPage(0); }} />Bez herného zranenia</label>
+            <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setAffordable(false); setEligibility(""); setHealthy(false); setPage(0); }} className="button-secondary self-end">VYMAZAŤ FILTRE</button>
             <label className="col-span-2 text-xs font-bold text-primary">Zoradenie<select aria-label="Zoradenie" value={filters.sort} onChange={(e) => field("sort", e.target.value)} className={control}><option value="overallRating:desc">OVR – od najvyššieho</option><option value="marketValueEUR:asc">Hodnota – od najnižšej</option><option value="monthlyWageEUR:asc">Mzda – od najnižšej</option><option value="marketValueEUR:desc">Hodnota – od najvyššej</option><option value="monthlyWageEUR:desc">Mzda – od najvyššej</option><option value="overallRating:asc">OVR – od najnižšieho</option><option value="weeklyWage:asc">Týždenná výplata – od najnižšej</option><option value="weeklyWage:desc">Týždenná výplata – od najvyššej</option><option value="potential:asc">Herný potenciál – od najnižšieho</option><option value="potential:desc">Herný potenciál – od najvyššieho</option><option value="club:asc">Klub – abecedne</option>{ATTRIBUTE_KEYS.filter(key => key !== "potential").map((key) => <option key={key} value={`${key}:desc`}>{attributeLabels[key]} – od najvyššieho</option>)}</select></label>
           </form>
           <p className="mt-4 text-xs text-muted" aria-live="polite">Nájdení hráči: {players.length}. Hodnotenia sú predbežné herné odhady alebo modelové výpočty z doložených štatistík.</p>
