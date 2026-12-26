@@ -183,3 +183,7 @@ Online sekcia obsahuje registráciu v schválenom testovacom prostredí, overeni
 Súkromná liga začína s 11 voľnými klubmi a komisárom bez mandátu. Pozvánkou vzniká členstvo v lige. Komisár a manažéri si pred štartom vyberajú alebo menia klub za rovnakých podmienok. Súbeh rieši databázová transakcia a pri internom štarte kalendára sa neobsadené kluby zapíšu pod správu AI. Kompletné online rozhodovanie AI a automatický štart podľa harmonogramu patria do ďalšej fázy.
 
 [Lobby](MULTIPLAYER_LOBBY.md) · [Pozvánky](LEAGUE_INVITATION_SYSTEM.md) · [Overenie](LEAGUE_MEMBERSHIP_REPORT.md)
+
+## Singleplayer · Náborový plán a pripravenosť tímu
+
+Na `/hra/supiska` je deterministický plán pre 5, 8 alebo 12 dostupných hráčov, ktorý rešpektuje podpisové pravidlá, celkové rezervované mzdy a limit legionárov. Nové filtre a upozornenia pomáhajú pri príprave tímu; existujúci príkaz opravy nominácie vytvorí platnú rotáciu. Bez zmien ekonomických pravidiel, formátu uloženia alebo online režimu. [Pravidlá a overenie](RECRUITMENT_READINESS.md).

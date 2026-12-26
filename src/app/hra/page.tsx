@@ -17,7 +17,7 @@ import { offseason } from "@/src/lib/competition/season-period";
 import { gameDate, gameDateLabel, nextScheduledMatch } from "@/src/lib/game-calendar";
 import { financialSummary } from "@/src/lib/players/economy";
 import { careerRosterCatalog } from "@/src/lib/players/generation";
-import { validateMatchday } from "@/src/lib/players/roster";
+import { availableMatchday, validateMatchday } from "@/src/lib/players/roster";
 import { POSITIONS } from "@/src/lib/players/types";
 import { unavailable } from "@/src/lib/players/wellbeing-state";
 import { validateTactics } from "@/src/lib/tactics";
@@ -166,13 +166,15 @@ function Onboarding({ career, ready, starters, tactics }: { career: CampaignCare
 
 function ClubActivity({ career, recent }: { career: CampaignCareer; recent: RecentResult[] }) {
   const injured = career.contracts.filter(unavailable).length;
+  const available = availableMatchday(career.contracts, careerRosterCatalog(career)).length;
   const unpaid = financialSummary(career).unpaidWagesEUR;
   return <section className="manager-panel" aria-labelledby="manager-activity">
     <div className="manager-panel-heading">
       <h2 id="manager-activity" className="manager-panel-title">Aktivita klubu</h2>
       {recent.length > 0 && <Link href="/hra/zapasy" className="manager-text-link">Zápasy</Link>}
     </div>
-    {(injured > 0 || unpaid > 0) && <ul className="manager-warnings">
+    {(injured > 0 || unpaid > 0 || (career.contracts.length > 0 && available < 8)) && <ul className="manager-warnings">
+      {career.contracts.length > 0 && available < 8 && <li><Link href="/hra/supiska">Dostupná nominácia <strong>{available} / 12</strong> · náborový plán</Link></li>}
       {injured > 0 && <li><Link href="/hra/zdravie">Nedostupní pre zranenie <strong>{injured}</strong></Link></li>}
       {unpaid > 0 && <li><Link href="/hra/financie">Mzdové nedoplatky <strong>{formatBudget(unpaid)}</strong></Link></li>}
     </ul>}
