@@ -37,3 +37,7 @@ Bez migrácie uložených kariér, zmeny cien, ekonomiky kontumácií, príkazov
 serverovej alebo online architektúry. Pri nedostupných financiách sa nemenia
 práva na podpis ani súťažné pravidlá; klub dostane informáciu o reálnej
 dosiahnuteľnosti zostavy, nie výnimku či dotáciu. Pozície sú informatívne.
+
+## Mzdový výhľad
+
+Financie zobrazujú splatné existujúce mzdy hráčov aj personálu počas 30/60/90 dní, vrátane už vzniknutých nedoplatkov, hypotetickú hotovosť po mzdách a prípadný deficit. Ide o mzdový scenár bez budúcich príjmov, nových zmlúv a ostatných výdavkov, nie predikciu celého rozpočtu. Tri ďalšie testy porovnávajú výsledok so skutočným spracovaním výplat, overujú nedoplatky a prázdnu legacy kariéru. Typy aj lint prešli.

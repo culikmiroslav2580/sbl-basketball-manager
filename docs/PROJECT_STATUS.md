@@ -187,3 +187,5 @@ Súkromná liga začína s 11 voľnými klubmi a komisárom bez mandátu. Pozvá
 ## Singleplayer · Náborový plán a pripravenosť tímu
 
 Na `/hra/supiska` je deterministický plán pre 5, 8 alebo 12 dostupných hráčov, ktorý rešpektuje podpisové pravidlá, celkové rezervované mzdy a limit legionárov. Nové filtre a upozornenia pomáhajú pri príprave tímu; existujúci príkaz opravy nominácie vytvorí platnú rotáciu. Bez zmien ekonomických pravidiel, formátu uloženia alebo online režimu. [Pravidlá a overenie](RECRUITMENT_READINESS.md).
+
+Financie zobrazujú aj 30-, 60- a 90-dňový výhľad hotovosti pri už uzatvorených mzdových záväzkoch. Výhľad nezahŕňa žiadne nové príjmy ani ostatné výdavky.
