@@ -4,9 +4,9 @@ import Link from "next/link";
 import { ClubLogo } from "@/src/components/club-logo";
 import { CareerPlayerHighlights } from "@/src/components/club-player-highlights";
 import { CareerScreen } from "@/src/components/career-screen";
+import { ManagerNextAction } from "@/src/components/manager-next-action";
 import { CalendarControls } from "@/src/components/calendar-controls";
 import { UpcomingWeek } from "@/src/components/game-calendar";
-import { LeagueEntry } from "@/src/components/league-season";
 import { Icon } from "@/src/components/ui";
 import { findClub, formatBudget, type Club } from "@/src/data/clubs";
 import type { CampaignCareer } from "@/src/lib/career-state";
@@ -74,11 +74,12 @@ function MatchPreview({ career, club, postseason, summer }: { career: CampaignCa
   const home = next?.home ? club : opponent;
   const away = next?.home ? opponent : club;
   const today = next?.day === career.calendar.day;
+  const until = next ? Math.max(0, next.day-career.calendar.day) : 0;
 
   return <section className="manager-panel manager-match" aria-labelledby="manager-next-match">
     <div className="manager-panel-heading">
       <h2 id="manager-next-match" className="manager-panel-title">Najbližší zápas</h2>
-      {next && <span className="manager-match-status" data-today={today}>{today ? "Zápasový deň" : "Naplánovaný"}</span>}
+      {next && <span className="manager-match-status" data-today={today}>{today ? "Zápasový deň" : `O ${until} dní`}</span>}
     </div>
     {next && home && away ? <>
       <p className="manager-match-competition">{competition} · {round}</p>
@@ -174,7 +175,7 @@ function ClubActivity({ career, recent }: { career: CampaignCareer; recent: Rece
       {recent.length > 0 && <Link href="/hra/zapasy" className="manager-text-link">Zápasy</Link>}
     </div>
     {(injured > 0 || unpaid > 0 || (career.contracts.length > 0 && available < 8)) && <ul className="manager-warnings">
-      {career.contracts.length > 0 && available < 8 && <li><Link href="/hra/supiska">Dostupná nominácia <strong>{available} / 12</strong> · náborový plán</Link></li>}
+      {career.contracts.length > 0 && available < 8 && <li><Link href="/hra/supiska/nabor">Dostupná nominácia <strong>{available} / 12</strong> · náborový plán</Link></li>}
       {injured > 0 && <li><Link href="/hra/zdravie">Nedostupní pre zranenie <strong>{injured}</strong></Link></li>}
       {unpaid > 0 && <li><Link href="/hra/financie">Mzdové nedoplatky <strong>{formatBudget(unpaid)}</strong></Link></li>}
     </ul>}
@@ -211,10 +212,11 @@ function CareerOverview({ career, club }: { career: CampaignCareer; club: Club }
 
   return <div className="manager-board">
     <section className="manager-club-banner arena-backdrop" aria-labelledby="manager-club">
-      <p className="manager-caption">{phase}</p>
-      <h1 id="manager-club">{club.name}</h1>
-      <p>{club.venue.name}</p>
+      <div className="manager-club-banner-inner"><ClubLogo club={club} decorative />
+        <div><p className="manager-caption">{phase}</p><h1 id="manager-club">{club.name}</h1><p>{club.venue.name}</p></div>
+      </div>
     </section>
+    <ManagerNextAction key={career.careerId} career={career} />
     <div className="manager-primary-grid" data-empty={empty}>
       <MatchPreview career={career} club={club} postseason={postseason} summer={summer} />
       {empty ? onboarding ? <Onboarding career={career} ready={ready} starters={starters} tactics={tactics} />
@@ -224,7 +226,6 @@ function CareerOverview({ career, club }: { career: CampaignCareer; club: Club }
         </section> : <SquadSummary career={career} ready={ready} position={position} recent={recent} />}
     </div>
     <CalendarControls career={career} compact />
-    <LeagueEntry career={career} />
     <UpcomingWeek career={career} />
     <div className="manager-secondary-grid">
       {!empty && onboarding && <Onboarding career={career} ready={ready} starters={starters} tactics={tactics} />}

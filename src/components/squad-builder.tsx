@@ -68,9 +68,11 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
   );
 }
 
-function Builder({ career, clubName }: { career: CampaignCareer; clubName: string }) {
+type SquadView = "market" | "owned" | "matchday" | "recruitment";
+
+function Builder({ career, clubName, initialView }: { career: CampaignCareer; clubName: string; initialView: SquadView }) {
   const energy = energySnapshot(career);
-  const [view, setView] = useState<"market" | "owned" | "matchday" | "recruitment">("market");
+  const [view, setView] = useState<SquadView>(initialView);
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
   const [affordable, setAffordable] = useState(false);
@@ -135,6 +137,6 @@ function Builder({ career, clubName }: { career: CampaignCareer; clubName: strin
   );
 }
 
-export function SquadBuilder() {
-  return <CareerScreen>{(career, club) => <Builder key={career.careerId} career={career} clubName={club.name} />}</CareerScreen>;
+export function SquadBuilder({ initialView = "market" }: { initialView?: SquadView } = {}) {
+  return <CareerScreen active="squad">{(career, club) => <Builder key={`${career.careerId}:${initialView}`} career={career} clubName={club.name} initialView={initialView} />}</CareerScreen>;
 }
