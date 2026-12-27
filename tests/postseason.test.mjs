@@ -75,5 +75,5 @@ test("old regular-season save, live postseason reload, lock on a scheduled day a
   const games=clubSeasonGames(state),view=postseasonView(state),stats=clubSeasonMetrics(games,"postseason");
   assert.equal(stats.record.played,view.played.filter(({fixture})=>[fixture.homeId,fixture.awayId].includes(state.clubId)).length);
   assert.deepEqual(clubSeasonGames(save(state)),games);
-  assert.equal(seasonJourney(state,games).postseason.status,view.champion===state.clubId?"Majster ligy":"Sezóna ukončená");
+  assert.equal(seasonJourney(state,games).postseason.status,view.champion===state.clubId?"Majster ligy":view.runnerUp===state.clubId?"Finalista ligy":view.third===state.clubId?"3. miesto":"Sezóna ukončená");
 });

@@ -42,18 +42,23 @@ export function naturalLineup(players: readonly DepthPlayer[]) {
 
 export function rosterDepth(career: CampaignCareer) {
   const catalog=new Map(careerRosterCatalog(career).map(p=>[p.id,p]));
+  const rotation=new Map(career.tactics?.rotation.map(row=>[row.playerId,row.minutes]));
   const owned=career.contracts.flatMap(contract=>{
     const base=catalog.get(contract.playerId);
     if(!base)return [];
     const p=currentProfile(base,contract.instance);
+    const minutes=rotation.get(p.id);
+    const starterRole=POSITIONS.find(role=>career.tactics?.starters[role]===p.id)??null;
     return [{id:p.id,name:contract.fullName,positions:p.positions,overall:p.overallRating,fitness:contract.fitness,
-      unavailable:unavailable(contract),nominated:career.confirmedMatchday.includes(p.id)}];
+      unavailable:unavailable(contract),nominated:career.confirmedMatchday.includes(p.id),starterRole,
+      plannedMinutes:minutes?POSITIONS.reduce((sum,role)=>sum+minutes[role],0):0}];
   });
   const healthy=owned.filter(p=>!p.unavailable);
   const lineup=naturalLineup(healthy);
   const rows=POSITIONS.map((position,index)=>{
     const candidates=healthy.filter(p=>p.positions.includes(position)).sort(sorted);
     return {position,starter:lineup.slots[index],eligible:candidates.length,candidates,
+      unavailablePlayers:owned.filter(p=>p.unavailable&&p.positions.includes(position)).sort(sorted),
       unavailable:owned.filter(p=>p.unavailable&&p.positions.includes(position)).length};
   });
   const priority=[...rows].sort((a,b)=>Number(!!a.starter)-Number(!!b.starter)||a.eligible-b.eligible||((a.starter?.overall??0)-(b.starter?.overall??0)))[0]?.position ?? "PG";

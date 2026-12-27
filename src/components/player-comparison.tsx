@@ -6,7 +6,7 @@ import type { Player, AttributeKey } from "../lib/players/types";
 import { attributeLabels } from "../lib/players/labels";
 import { SigningControl } from "./signing-control";
 
-const metrics:AttributeKey[]=["twoPointShooting","threePointShooting","passing","ballHandling","rebounding","perimeterDefense","interiorDefense","blocking","stamina","teamwork"];
+const metrics:AttributeKey[]=["twoPointShooting","threePointShooting","freeThrows","passing","ballHandling","rebounding","perimeterDefense","interiorDefense","blocking","speed","stamina","teamwork","basketballIQ"];
 
 export function PlayerComparison({career,players,onRemove,onClear,onSigned}:{career:CampaignCareer;players:Player[];onRemove:(id:string)=>void;onClear:()=>void;onSigned:(name:string)=>void}) {
   if(!players.length)return null;
@@ -17,6 +17,7 @@ export function PlayerComparison({career,players,onRemove,onClear,onSigned}:{car
       <table className="player-comparison-table"><thead><tr><th scope="col">Parameter</th>{rows.map(({player})=><th scope="col" key={player.id}><Link href={`/hra/hraci/${player.id}`} className="font-bold text-white underline underline-offset-2">{player.fullName}</Link><button type="button" className="compare-remove" onClick={()=>onRemove(player.id)} aria-label={`Odobrať ${player.fullName}`}>×</button></th>)}</tr></thead>
       <tbody>
         <tr><th scope="row">Pozície</th>{rows.map(({player})=><td key={player.id}>{player.positions.join(" / ")||"Neoverená"}</td>)}</tr>
+        <tr><th scope="row">Výška</th>{rows.map(({player})=><td key={player.id}>{player.heightCm?`${player.heightCm} cm`:"Neoverená"}</td>)}</tr>
         <tr><th scope="row">OVR</th>{rows.map(({player})=><td key={player.id} className={rows.length>1&&player.overallRating===Math.max(...rows.map(r=>r.player.overallRating))?"compare-high":""}>{player.overallRating}</td>)}</tr>
         <tr><th scope="row">Potenciál</th>{rows.map(({player,potential})=><td key={player.id}>{potential[1]}–{potential[2]}</td>)}</tr>
         <tr><th scope="row">Zaradenie</th>{rows.map(({player,eligibility})=><td key={player.id}>{eligibility==="domestic"?"Domáci":eligibility==="foreign"?"Legionár":"Neoverené"}</td>)}</tr>

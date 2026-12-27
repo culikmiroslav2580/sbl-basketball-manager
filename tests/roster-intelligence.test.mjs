@@ -77,6 +77,8 @@ test("complete natural lineup saves a legal distinct five and preserves the exis
   assert.deepEqual(plan.tactics.settings,oldSettings);
   career=apply(career,{type:"submitLineup",...plan});
   assert.deepEqual(career.tactics,plan.tactics);assert.deepEqual(parseCampaign(JSON.stringify(career)),career);
+  const own=rosterDepth(career).available;
+  assert.ok(own.every(player=>player.nominated&&player.starterRole&&player.plannedMinutes===40));
   const injured={...career,contracts:career.contracts.map((row,index)=>index===0?{...row,injuryStatus:"injured"}:row)};
   assert.equal(rosterDepth(injured).healthy,4);assert.ok(rosterDepth(injured).covered<5);assert.equal(naturalLineupPlan(injured),null);
 });

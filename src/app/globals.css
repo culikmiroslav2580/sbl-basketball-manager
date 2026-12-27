@@ -567,3 +567,14 @@ dialog::backdrop { background: #02050dd9; backdrop-filter: blur(7px); }
   .season-form-chart { padding:7px 4px; gap:2px; }
   .season-form-item { font-size:.68rem; }
 }
+.depth-own-list { border:1px solid var(--color-line); background:#101a29; }
+.depth-own-player { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); align-items:center; gap:12px; padding:12px; }
+.depth-own-player+li { border-top:1px solid var(--color-line); }
+.depth-own-player>div { min-width:0; overflow-wrap:anywhere; }
+.depth-role-status { display:grid; gap:4px; font-size:.75rem; color:var(--color-muted); }
+.depth-role-status[data-status="active"] strong { color:#8ee4b6; }
+.depth-role-status[data-status="out"] strong { color:#ff9aaa; }
+@media(max-width:600px) {
+  .depth-own-player { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:10px; }
+  .depth-own-player>div:first-child { grid-column:1/-1; }
+}

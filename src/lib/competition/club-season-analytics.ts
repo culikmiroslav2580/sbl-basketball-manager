@@ -59,7 +59,7 @@ export function seasonJourney(career:CampaignCareer, games=clubSeasonGames(caree
   const post=postseasonView(career);
   const ownSeries=post?.series.filter(s=>s.teams.includes(career.clubId));
   const last=ownSeries?.at(-1);
-  const status=post?.champion===career.clubId?"Majster ligy":post?.champion?"Sezóna ukončená":post&&eliminated(post,career.clubId)?"Vyradený":last?playoffLabels[last.stage]:post?"Čaká na sériu":"Zatiaľ nezačalo";
+  const status=post?.champion===career.clubId?"Majster ligy":post?.runnerUp===career.clubId?"Finalista ligy":post?.third===career.clubId?"3. miesto":post?.champion?"Sezóna ukončená":post&&eliminated(post,career.clubId)?"Vyradený":last?playoffLabels[last.stage]:post?"Čaká na sériu":"Zatiaľ nezačalo";
   return {preparation,preparationTarget:career.calendar.matchDays.length,regular,regularTarget:(leagueClubIds.length-1)*3,regularRank,regularComplete,
     qualification:regularRank===null?null:regularRank<=LEAGUE_RULES.quarterfinal?"Priamy postup do play-off":regularRank<=LEAGUE_RULES.playIn?"Play-in":"Mimo postupových miest",
     postseason:{record:record(games.filter(g=>g.scope==="postseason")),status}};
