@@ -11,6 +11,8 @@ const { matchNet } = load("../src/lib/game-world.ts");
 const { playerCatalog } = load("../src/data/players/catalog.ts");
 const { parseCampaign } = load("../src/lib/career-state.ts");
 const { leaderboard, playerStatistics } = load("../src/lib/competition/statistics.ts");
+const { careerNextAction } = load("../src/lib/career-next-action.ts");
+const { matchPreview } = load("../src/lib/match-preview.ts");
 const { byeId } = load("../src/lib/competition/league-play.ts");
 const [a,b,c,d] = leagueClubIds;
 const season = "2026/27";
@@ -64,6 +66,8 @@ test("FIBA mini-table decides a three-club tie and reapplies head-to-head to a s
 test("promotion from old completed preparation is additive and the prize cannot be claimed again", () => {
   const old = prepared();
   assert.deepEqual(saved(old), old);
+  assert.equal(careerNextAction(old).kind, "league");
+  assert.equal(careerNextAction({...old,economy:undefined}).kind,"prize");
   assert.throws(() => enterLeague(preparedCareer(a,"unfinished")), /dokončení prípravy/);
   assert.throws(() => enterLeague({ ...old, economy: undefined }), /odmenu/);
   const entered = enterLeague(old);
@@ -81,6 +85,8 @@ test("complete league persists independent results with virtual recovery and imm
   let career = enterLeague(prepared());
   const bye = advanceGameTime(career, "event");
   assert.equal(calendarDay(bye, bye.calendar.day).bye, 1);
+  assert.equal(careerNextAction(bye).kind,"bye");
+  assert.equal(careerNextAction(bye).command.fixtureId,byeId(bye.league.competitionId,1));
   assert.equal(processGameDay(bye, bye.calendar.day), bye);
   assert.ok(bye.calendar.teamEnergy >= career.calendar.teamEnergy);
   assert.throws(() => advanceGameTime(bye, "day"), /povinný zápas/);
@@ -104,6 +110,12 @@ test("complete league persists independent results with virtual recovery and imm
       assert.deepEqual(saved(career), career);
     }
   }
+  assert.equal(careerNextAction(career).kind,"postseason");
+  const preview=matchPreview(career,b);
+  assert.equal(preview.own.played,30);
+  assert.equal(preview.opponent.played,30);
+  assert.equal(preview.headToHead.length,3);
+  assert.equal(preview.own.rank,leagueStandings(leagueScores(career),career.careerId).find(row=>row.clubId===a).rank);
   assert.ok(["playoffs-ready","play-in-ready","completed"].includes(seasonPhase(career)));
   assert.deepEqual(saved(career), career);
   assert.deepEqual(career.economy, prepared().economy);

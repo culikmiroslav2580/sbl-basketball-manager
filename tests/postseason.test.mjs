@@ -7,6 +7,7 @@ const { enterPostseason, playoffBracket, postseasonView, eliminated } = load("..
 const { advanceGameTime } = load("../src/lib/daily-events.ts");
 const { finishPostseason } = load("../src/lib/competition/postseason-actions.ts");
 const { seasonHistory } = load("../src/lib/competition/season-history.ts");
+const { careerNextAction } = load("../src/lib/career-next-action.ts");
 const { parseCampaign } = load("../src/lib/career-state.ts");
 
 test("all eight play-in pathways produce valid seeds and fixed semifinal branches", () => {
@@ -56,6 +57,7 @@ test("old regular-season save, live postseason reload, lock on a scheduled day a
   assert.equal(save(duplicate),null);
   while (!postseasonView(state).champion) {
     if (eliminated(postseasonView(state),state.clubId)) {
+      assert.equal(careerNextAction(state).kind,"eliminated");
       let manual = state;
       while (!postseasonView(manual).champion) manual = playoffDay(manual);
       const automatic = finishPostseason(state);
@@ -65,6 +67,7 @@ test("old regular-season save, live postseason reload, lock on a scheduled day a
     } else state = playoffDay(state);
   }
   assert.deepEqual(save(state),state);
+  assert.equal(careerNextAction(state).kind,"season");
   assert.throws(()=>finishPostseason(state),/skončila/);
   assert.deepEqual(seasonHistory(save(state)),seasonHistory(state));
   assert.deepEqual(state.league,old.league);
