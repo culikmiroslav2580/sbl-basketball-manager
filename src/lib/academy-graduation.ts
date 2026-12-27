@@ -1,3 +1,4 @@
+import { exclusiveMarket, EXCLUSIVE_ROSTER_CAP } from "./players/market-ownership";
 import { GRADUATION } from "../data/youth-academy";
 import type { CampaignCareer } from "./career-state";
 import { gameDate } from "./game-calendar";
@@ -34,6 +35,7 @@ type Club = Pick<
   | "seasonOpening"
   | "seasonAccounting"
   | "scouting"
+  | "generation"
 >;
 
 function firstTerms(profile: Player, player: AcademyPlayer) {
@@ -58,6 +60,7 @@ export function graduationQuote(club: Club, id: string, day: number) {
   const cost =
     terms.signingFeeEUR + terms.monthlyWageEUR * terms.contractMonths;
   const reasons = [];
+  if(exclusiveMarket(club)&&club.contracts.length>=EXCLUSIVE_ROSTER_CAP)reasons.push("Klub už má 12 hráčov pod zmluvou.");
   if (!academyReadiness(player.profile, player.instance, day))
     reasons.push("Hráč ešte nespĺňa podmienky pripravenosti.");
   if (allContracts(club).some((row) => row.playerId === id))

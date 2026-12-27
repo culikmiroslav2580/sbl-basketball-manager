@@ -11,7 +11,8 @@ export const GENERATION = {
   potential: [[.65,3,9],[.90,8,14],[1,12,18]],
   nations: ["CZE","POL","SRB","CRO","HUN","USA","LAT"],
 } as const;
-export type GenerationState = { version: 1; seed: string; firstYear: number };
+export const EXCLUSIVE_GENERATION = { openingCount: 60, annualCount: 18 } as const;
+export type GenerationState = { version: 1 | 2; seed: string; firstYear: number };
 export type GenerationContext = { generation?: GenerationState; season?: string };
 export const ARCHETYPES = {
   Playmaker: { passing:14, ballHandling:9, basketballIQ:5, rebounding:-10, blocking:-10 },
@@ -51,6 +52,13 @@ export function newGeneration(careerId: string, firstYear: number): GenerationSt
   return {version:GENERATION.version, seed:token(careerId), firstYear};
 }
 
+export function newExclusiveGeneration(careerId:string):GenerationState {
+  return {version:2,seed:token(careerId),firstYear:2026};
+}
+export function cohortSize(state:GenerationState,year:number) {
+  return state.version===2?(year===state.firstYear?EXCLUSIVE_GENERATION.openingCount:EXCLUSIVE_GENERATION.annualCount):GENERATION.count;
+}
+
 export function generatedProfile(id: string): Player | undefined {
   const saved = profileCache.get(id);
   if (saved) return saved;
@@ -58,7 +66,7 @@ export function generatedProfile(id: string): Player | undefined {
   if (!match) return undefined;
   const [,seed,yearText,slotText] = match;
   const year=Number(yearText), slot=Number(slotText);
-  if (year<2027 || year>9998 || slot>=12 || String(slot)!==slotText) return undefined;
+  if (year<2026 || year>9998 || slot>=EXCLUSIVE_GENERATION.openingCount || String(slot)!==slotText) return undefined;
   return fictionalProfile(id, seed, year, slot);
 }
 
@@ -126,14 +134,14 @@ function fictionalProfile(id: string, seed: string, year: number, slot: number, 
   return profile;
 }
 
-export function generateCohort(state: GenerationState, year: number, count: number = GENERATION.count): Player[] {
+export function generateCohort(state: GenerationState, year: number, count: number = cohortSize(state,year)): Player[] {
   return Array.from({length:count},(_,slot)=>generatedProfile(`gen1-${state.seed}-${year}-${slot}`)!);
 }
 
 export const resolveCatalogPlayer = (id: string) => original.get(id) ?? generatedProfile(id);
 export function generatedInCareer(context: GenerationContext, id: string) {
   const parts=idPattern.exec(id);
-  return !!parts && !!context.generation && parts[1]===context.generation.seed && Number(parts[3])<GENERATION.count
+  return !!parts && !!context.generation && parts[1]===context.generation.seed && Number(parts[3])<cohortSize(context.generation,Number(parts[2]))
     && Number(parts[2])>=context.generation.firstYear && Number(parts[2])<=Number(context.season?.slice(0,4))
     && !!generatedProfile(id);
 }
@@ -141,7 +149,7 @@ export function generatedInCareer(context: GenerationContext, id: string) {
 export function careerCatalog(context: GenerationContext): Player[] {
   const {generation,season}=context;
   if (!generation || !season) return playerCatalog;
-  const key=`${generation.seed}:${generation.firstYear}:${season}`;
+  const key=`${generation.version}:${generation.seed}:${generation.firstYear}:${season}`;
   const saved=catalogCache.get(key);
   if (saved) return saved;
   const year=Number(season.slice(0,4));
@@ -154,8 +162,8 @@ export function careerCatalog(context: GenerationContext): Player[] {
 export function validGeneration(value: unknown, season: string): value is GenerationState {
   if (!value || typeof value!=="object") return false;
   const row=value as GenerationState;
-  return row.version===GENERATION.version && /^[0-9a-f]{24}$/.test(row.seed)
-    && Number.isInteger(row.firstYear) && row.firstYear>=2027 && row.firstYear<=Number(season.slice(0,4));
+  return (row.version===1||row.version===2) && /^[0-9a-f]{24}$/.test(row.seed)
+    && Number.isInteger(row.firstYear) && (row.version===2?row.firstYear===2026:row.firstYear>=2027) && row.firstYear<=Number(season.slice(0,4));
 }
 
 export function withGenerated(context: GenerationContext, catalog: Player[]) {

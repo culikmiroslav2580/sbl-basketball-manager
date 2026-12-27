@@ -1,3 +1,4 @@
+import { engineVersionFor } from "../simulation/engine-version";
 import type { Administrative } from "../simulation/fixture-result";
 import { isGameDay } from "../game-calendar";
 import type { CampaignCareer } from "../career-state";
@@ -54,6 +55,6 @@ export function enterLeague(career: CampaignCareer): CampaignCareer {
     throw new Error("Vstup do ligy je dostupný po dokončení prípravy.");
   if (!career.economy?.placement) throw new Error("Najprv pripíš odmenu za prípravu vo financiách.");
   if (!isGameDay(career.calendar.day + totalRounds * LEAGUE_RULES.gapDays)) throw new Error("Rozpis presahuje podporovaný herný kalendár.");
-  return { ...career, revision: career.revision + 1, league: { version: 1, competitionId: competitionId(career.season), engineVersion: LEAGUE_RULES.engineVersion,
+  return { ...career, revision: career.revision + 1, league: { version: 1, competitionId: competitionId(career.season), engineVersion: engineVersionFor(career),
     startDay: career.calendar.day + LEAGUE_RULES.gapDays, nextRound: 1, games: [], finalSeeds: [] } };
 }

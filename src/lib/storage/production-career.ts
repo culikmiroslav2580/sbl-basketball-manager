@@ -1,6 +1,6 @@
 import { reviewCareerLifecycle } from "../players/lifecycle";
 import { executeGameCommand, prepareCareerForCommands, validCommandEnvelope, type CommandEnvelope } from "../domain/game-commands";
-import { CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY, createBaseCampaign, legacyCampaign,
+import { CAMPAIGN_STORAGE_KEY, LEGACY_STORAGE_KEY, createSingleplayerBase, legacyCampaign,
   parseCampaign, type CampaignCareer } from "../career-state";
 import { CareerStorageError } from "./career-repository";
 import { checksum } from "./career-transfer";
@@ -161,7 +161,7 @@ export class ProductionCareerStorage {
     const current = marker ?? { phase: "empty", sourceHash };
     if (!marker) await this.repository.beginProduction(current, guard);
     if (current.phase === "empty") this.fence(source);
-    const initial = prepareCareerForCommands(createBaseCampaign(clubId));
+    const initial = prepareCareerForCommands(createSingleplayerBase(clubId));
     const career = { ...reviewCareerLifecycle(initial, initial.calendar.day), ...(name ? { name } : {}) };
     await this.repository.createProduction(career, current, expected?.revision, this.guardCutover(source));
     guard();

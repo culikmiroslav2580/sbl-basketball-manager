@@ -9,7 +9,7 @@ import { recruitLifecycle } from "./lifecycle";
 import { createInstance, currentProfile } from "./instances";
 import type { OwnedContract, Player } from "./types";
 
-type SigningClub = Pick<CampaignCareer, "playerMarket" | "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season">;
+type SigningClub = Pick<CampaignCareer, "playerMarket" | "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season" | "world">;
 
 export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
   if (player.scoutRange) player = marketCatalog(career,[resolveCatalogPlayer(player.id)!])[0];

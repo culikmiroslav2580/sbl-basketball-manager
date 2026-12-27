@@ -11,7 +11,7 @@ import { matchTeam, type TeamInput } from "../simulation/team";
 import { WELLBEING } from "../../data/player-wellbeing";
 import { afterMatch } from "../players/wellbeing";
 import { resolveFixture, reverseAdministrative } from "../simulation/fixture-result";
-import { MATCH_ENGINE_VERSION } from "../simulation/engine";
+import { engineVersionFor } from "../simulation/engine-version";
 import { type PlayoffFixture, postseasonDayId, postseasonView } from "./postseason";
 import { matchReadiness } from "../simulation/campaign";
 import { firstRounds, leagueFixtures, leagueStandings, type LeagueFixture } from "./league-rules";
@@ -60,7 +60,7 @@ export function playPostseasonDay(career: CampaignCareer, expected: string, cata
 type Fixture = Pick<LeagueFixture,"id"|"day"|"round"|"homeId"|"awayId">;
 function playBatch(career: CampaignCareer, fixtures: Fixture[], catalog: Player[], trailing?: (fixture: Fixture) => string | undefined) {
   const league = career.league!, world = career.world!;
-  if (league.engineVersion !== MATCH_ENGINE_VERSION) throw new Error("Verzia ligového zápasového enginu nie je dostupná.");
+  if (league.engineVersion !== engineVersionFor(career)) throw new Error("Verzia ligového zápasového enginu nie je dostupná.");
   const userFixture = fixtures.find(f => f.homeId === career.clubId || f.awayId === career.clubId);
   const ready = userFixture ? matchReadiness(career, catalog) : null;
   if (ready && !ready.valid) throw new Error(ready.errors.join(" "));

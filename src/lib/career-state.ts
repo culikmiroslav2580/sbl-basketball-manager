@@ -1,7 +1,7 @@
 import { validGraduations } from "./academy-graduation";
 import { academyCosts, validAcademy, type Academy } from "./youth-academy";
 import { taskCosts, validScouting, type Scouting } from "./scouting";
-import { resolveContractPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
+import { newExclusiveGeneration, resolveContractPlayer, validGeneratedContract, validGeneration, type GenerationState } from "./players/generation";
 import { validPeriod, type SeasonPeriod } from "./competition/season-period";
 import { financialLedgers } from "./financial-ledger";
 import { validSeasonOpening } from "./competition/season-identity";
@@ -25,6 +25,7 @@ import { findClub } from "../data/clubs";
 import { CAMPAIGN_SEASON, INITIAL_BUDGET_EUR } from "../data/game-config";
 import { PLAYER_CATALOG_VERSION } from "../data/players/catalog";
 import { createCalendar, GAME_START_DAY, isGameDay, validCalendar, type GameCalendar } from "./game-calendar";
+import { exclusiveMarket, validExclusiveOwnership } from "./players/market-ownership";
 import { createWorld, type GameWorld } from "./game-world";
 import { validWorld } from "./game-world-validation";
 import { validLifecycleTeam } from "./players/lifecycle";
@@ -97,6 +98,12 @@ export function createCampaign(clubId: string, careerId?: string, startedAt?: st
   return initializeWorld(createBaseCampaign(clubId, careerId, startedAt));
 }
 
+/** Current local career rules; historical saves and server club aggregates remain unchanged. */
+export function createSingleplayerBase(clubId:string,careerId?:string,startedAt?:string):CampaignCareer {
+  const base=createBaseCampaign(clubId,careerId,startedAt);
+  return {...base,generation:newExclusiveGeneration(base.careerId)};
+}
+
 export function initializeWorld(career: CampaignCareer): CampaignCareer {
   if (career.world) return career;
   const contracts = career.contracts.map(contract => {
@@ -144,6 +151,7 @@ export function parseCampaign(raw: string | null, shared?: SharedCareerCompetiti
     if (!data.transactions.every((t) => isObject(t) && t.type === "signing" && string(t.playerId) && money(t.amountEUR) && string(t.date))) return null;
     const transferClub = data as unknown as CampaignCareer;
     if (data.generation !== undefined && !validGeneration(data.generation, data.season)) return null;
+    if (exclusiveMarket(transferClub) && (shared || !data.world)) return null;
     if (data.economyRules !== undefined && data.economyRules !== 2) return null;
     const transferDay = isObject(data.calendar) ? Number(data.calendar.day) : 0;
     if (!validTransferState(transferClub, transferDay, transferClub.transferStartDay, validContract)) return null;
@@ -198,6 +206,7 @@ export function parseCampaign(raw: string | null, shared?: SharedCareerCompetiti
     if (data.payroll === undefined && staff && data.budgetEur - staffTotals.staffCommittedWagesEUR - ECONOMY_CONFIG.operatingReserveEUR
       < contracts.reduce((sum, c) => sum + c.monthlyWageEUR * c.contractMonths, 0)) return null;
     if (data.world !== undefined && !validWorld(data.world, data.careerId, data.clubId as string, data.season, simulationResults, leagueNet, day, accounting.payroll?.startDay, sport, accounting.commercial?.startDay, transferClub.transferStartDay, transferClub.economyRules, transferClub)) return null;
+    if (!validExclusiveOwnership(accounting)) return null;
     if (accounting.seasonAccounting) {
       const ledger = financialLedgers(accounting);
       if ([accounting, ...accounting.world!.clubs].some(team => {
