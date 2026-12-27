@@ -31,9 +31,10 @@ export function ClubSeasonAnalytics({career}:{career:CampaignCareer}) {
         </div>
         <p className="mt-2 text-xs text-muted">Bilancia zahŕňa všetky uzavreté výsledky. Bodové priemery a rekordy vynechávajú kontumácie ({stats.administrative}).</p>
         <div className="mt-5">
-          <h4 className="font-bold text-white">Forma · rozdiel skóre posledných {stats.form.length} zápasov</h4>
+          <h4 className="font-bold text-white">Forma · rozdiel skóre ({stats.form.length===1?"posledný zápas":`posledných ${stats.form.length} zápasov`})</h4>
           <div className="season-form-chart" aria-label="Rozdiel skóre za posledné zápasy">{stats.form.map(game=>{const diff=game.scored-game.conceded;return <div key={game.id} className="season-form-item" data-win={diff>0} title={`${opponent(game)} · ${score(game)}`}>
             <span className="season-form-value">{game.administrative?"K":diff>0?`+${diff}`:diff}</span><div className="season-form-track"><i data-side={diff>0?"win":"loss"} style={{height:`${game.administrative?0:Math.max(3,Math.abs(diff)/limit*50)}%`}}/></div><span className="season-form-team">{findClub(game.opponentId)?.initials??"?"}</span></div>})}</div>
+          <details className="mt-3 border border-line p-3"><summary className="cursor-pointer text-xs font-bold text-primary-light">Výsledky posledných zápasov</summary><ul className="mt-2 divide-y divide-line">{[...stats.form].reverse().map(game=><li key={game.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><div><p className="text-sm font-bold text-white">{opponent(game)} <span className="font-normal text-muted">· {game.home?"Doma":"Vonku"}</span></p><p className="text-xs text-muted">{gameDateLabel(game.day,{dateStyle:"short"})}{game.administrative?" · Kontumácia":""}</p></div><strong className={game.scored>game.conceded?"text-success":"text-accent-light"}>{score(game)}</strong></li>)}</ul></details>
           <p className="mt-2 text-xs text-muted">Aktuálne: {stats.currentStreak}× {stats.currentWin?"výhra":"prehra"} · najdlhšia víťazná séria {stats.longestWins} · najdlhšia séria prehier {stats.longestLosses}</p>
         </div>
         <div className="season-records mt-4">
