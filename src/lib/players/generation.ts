@@ -12,7 +12,7 @@ export const GENERATION = {
   nations: ["CZE","POL","SRB","CRO","HUN","USA","LAT"],
 } as const;
 export const EXCLUSIVE_GENERATION = { openingCount: 60, annualCount: 18 } as const;
-export type GenerationState = { version: 1 | 2; seed: string; firstYear: number };
+export type GenerationState = { version: 1 | 2 | 3; seed: string; firstYear: number };
 export type GenerationContext = { generation?: GenerationState; season?: string };
 export const ARCHETYPES = {
   Playmaker: { passing:14, ballHandling:9, basketballIQ:5, rebounding:-10, blocking:-10 },
@@ -55,7 +55,12 @@ export function newGeneration(careerId: string, firstYear: number): GenerationSt
 export function newExclusiveGeneration(careerId:string):GenerationState {
   return {version:2,seed:token(careerId),firstYear:2026};
 }
+/** New draft worlds start with the actual catalog, then replenish annually. */
+export function newDraftGeneration(careerId:string):GenerationState {
+  return {...newExclusiveGeneration(careerId),version:3};
+}
 export function cohortSize(state:GenerationState,year:number) {
+  if(state.version===3)return year===state.firstYear?0:EXCLUSIVE_GENERATION.annualCount;
   return state.version===2?(year===state.firstYear?EXCLUSIVE_GENERATION.openingCount:EXCLUSIVE_GENERATION.annualCount):GENERATION.count;
 }
 
@@ -162,8 +167,8 @@ export function careerCatalog(context: GenerationContext): Player[] {
 export function validGeneration(value: unknown, season: string): value is GenerationState {
   if (!value || typeof value!=="object") return false;
   const row=value as GenerationState;
-  return (row.version===1||row.version===2) && /^[0-9a-f]{24}$/.test(row.seed)
-    && Number.isInteger(row.firstYear) && (row.version===2?row.firstYear===2026:row.firstYear>=2027) && row.firstYear<=Number(season.slice(0,4));
+  return (row.version===1||row.version===2||row.version===3) && /^[0-9a-f]{24}$/.test(row.seed)
+    && Number.isInteger(row.firstYear) && (row.version>=2?row.firstYear===2026:row.firstYear>=2027) && row.firstYear<=Number(season.slice(0,4));
 }
 
 export function withGenerated(context: GenerationContext, catalog: Player[]) {

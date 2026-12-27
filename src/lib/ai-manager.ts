@@ -10,7 +10,7 @@ import { INITIAL_BUDGET_EUR } from "../data/game-config";
 import { playerCatalog } from "../data/players/catalog";
 import type { CampaignCareer } from "./career-state";
 import { estimatePotential, isDocumentedYoung } from "./players/potential";
-import { stableHash } from "./players/ratings";
+import { positionOverall, stableHash } from "./players/ratings";
 import { financialSummary, signingAssessment } from "./players/economy";
 import { signPlayer } from "./players/campaign-actions";
 import { currentProfile } from "./players/instances";
@@ -18,7 +18,7 @@ import { WELLBEING } from "../data/player-wellbeing";
 import { performanceModifier } from "./players/wellbeing";
 import { playerWellbeing, returning } from "./players/wellbeing-state";
 import { availableMatchday, MATCHDAY_RULES, gameForeignStatus } from "./players/roster";
-import type { Player } from "./players/types";
+import { POSITIONS, type Player } from "./players/types";
 import { automaticRotation, emptyTactics, recommendStarters, validateTactics, type TacticsPlan } from "./tactics";
 
 export const MANAGERS = {
@@ -114,25 +114,36 @@ export function scoutOpponent(team:Pick<CampaignCareer,"contracts"|"confirmedMat
     stamina:mean(p=>p.attributes.stamina.value),basketballIQ:mean(p=>p.attributes.basketballIQ.value)};
 }
 
-export type RecruitmentTurn={blocked:ReadonlySet<string>;maxSignings:number;economical?:boolean};
+/** Draft-only estimate of game-role suitability, never modifies documented player positions. */
+export function draftGameRole(player:Player) {
+  return player.positions[0]??[...POSITIONS].sort((a,b)=>positionOverall(player.attributes,b)-positionOverall(player.attributes,a)||a.localeCompare(b))[0];
+}
+
+export type RecruitmentTurn={blocked:ReadonlySet<string>;maxSignings:number;economical?:boolean;target?:number;opening?:boolean};
 export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, turn?:RecruitmentTurn): AIClub {
   let team = club;
   const available = careerCatalog(club);
-  if (team.contracts.length < ROSTER_SIZE && (!exclusiveMarket(club)||turn)) {
+  const target=turn?.target??ROSTER_SIZE;
+  if (team.contracts.length < target && (!exclusiveMarket(club)||turn)) {
     const candidates=turn?available.filter(p=>!turn.blocked.has(p.id)):available;
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
     let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveContractPlayer(c)!), 0);
-    const rank = (count: number) => candidates.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day) }))
+    const roles=turn?.opening?club.contracts.flatMap(row=>{
+      const p=resolveContractPlayer(row);return p?[draftGameRole(p)]:[];
+    }):[];
+    const positional=(p:Player)=>turn?.opening?Math.max(...(p.positions.length?p.positions:[draftGameRole(p)]).map(role=>
+      20/(1+roles.filter(r=>r===role).length)),0):0;
+    const rank = (count: number) => candidates.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day)+positional(p) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
     const supply = club.generation || turn ? [...candidates].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
-    const first = turn?.economical ? [...supply].sort((a,b)=>playerSigningTerms(club,a).monthlyWageEUR-playerSigningTerms(club,b).monthlyWageEUR || total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : rank(0), bench = club.manager.archetype === "star"&&!turn?.economical ? rank(5) : first;
-    const limit=turn?Math.min(ROSTER_SIZE,team.contracts.length+turn.maxSignings):ROSTER_SIZE;
+    const first = turn?.economical ? [...supply].sort((a,b)=>playerSigningTerms(club,a).monthlyWageEUR-playerSigningTerms(club,b).monthlyWageEUR || total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : rank(turn?.opening?club.contracts.length:0), bench = club.manager.archetype === "star"&&!turn?.economical ? rank(5) : first;
+    const limit=turn?Math.min(target,team.contracts.length+turn.maxSignings):target;
     for (let count = team.contracts.length; count < limit; count++) {
       const room = financialSummary(team);
       const ranking = count < 5 ? first : bench;
       const emergency = !!club.seasonAccounting && count < MATCHDAY_RULES.minimumPlayers;
-      const need = (emergency ? MATCHDAY_RULES.minimumPlayers : ROSTER_SIZE) - count - 1;
+      const need = (emergency ? MATCHDAY_RULES.minimumPlayers : target) - count - 1;
       const selectable=(need:number,protectBuffer=true)=>ranking.find(p => {
         if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
         let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
@@ -145,7 +156,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, t
         const buffer = protectBuffer && !emergency && team.manager.archetype === "budget" ? 210000 : 0;
         return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.budgetedMonthlyPayrollEUR <= room.monthlyWageCapacityEUR;
       });
-      const chosen=selectable(need)??(turn&&count<ROSTER_SIZE?selectable(need,false)??selectable(0,false):undefined);
+      const chosen=selectable(need)??(turn&&count<target?selectable(need,false)??(!turn.opening?selectable(0,false):undefined):undefined);
       if (!chosen) break;
       const { calendar: discarded, ...signed } = signPlayer({ ...team, calendar }, chosen);
       void discarded;
@@ -154,6 +165,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, t
       pool.add(chosen.id);
     }
   }
+  if(turn?.opening)return team;
   const ids = availableMatchday(team.contracts, available);
   if (ids.length < MATCHDAY_RULES.minimumPlayers) return { ...team, confirmedMatchday: [], tactics: emptyTactics() };
   const idSet = new Set(ids);

@@ -20,7 +20,8 @@ const {simulateMatch,engineVersionFor,POSITION_ENGINE_VERSION,TACTICAL_ENGINE_VE
 const {emptyTactics,automaticRotation}=load("../src/lib/tactics.ts");
 const {POSITIONS}=load("../src/lib/players/types.ts");
 
-const fresh=(id="handlova",seed="exclusive-test")=>prepareCareerForCommands(createSingleplayerBase(id,seed,"2026-09-24T00:00:00.000Z"));
+const legacyBase=(id,seed,date)=>({...createSingleplayerBase(id,seed,date),generation:newExclusiveGeneration(seed)});
+const fresh=(id="handlova",seed="exclusive-test")=>prepareCareerForCommands(legacyBase(id,seed,"2026-09-24T00:00:00.000Z"));
 function apply(career,command){
  return executeGameCommand(career,{version:1,requestId:"req-"+career.revision,expectedRevision:career.revision,command},{actorId:"local",careerId:career.careerId,clubId:career.clubId,role:"local"});
 }
@@ -44,7 +45,7 @@ test("exclusive draft is deterministic, and legacy campaigns retain original rul
  assert.ok(ownershipIndex(legacy.world.clubs).duplicates.size);
  assert.equal(legacy.generation,undefined);assert.equal(engineVersionFor(legacy),MATCH_ENGINE_VERSION);
  assert.equal(engineVersionFor(c),TACTICAL_ENGINE_VERSION);
- const {matchRules:_,...older}=createSingleplayerBase("handlova","previous-exclusive","2026-09-24T00:00:00.000Z");
+ const {matchRules:_,...older}=legacyBase("handlova","previous-exclusive","2026-09-24T00:00:00.000Z");
  const previous=prepareCareerForCommands(older);assert.equal(engineVersionFor(previous),POSITION_ENGINE_VERSION);assert.deepEqual(parseCampaign(JSON.stringify(previous)),previous);
  assert.deepEqual(parseCampaign(JSON.stringify(legacy)),legacy);
 });
@@ -90,7 +91,7 @@ test("opening and annual cohorts are versioned, legal and world-scoped",()=>{
  assert.equal(careerCatalog({generation:gen,season:"2028/29"}).length,242);
 });
 function roleTeam(){
- let c=createSingleplayerBase("handlova","position-fixture","2026-09-24T00:00:00.000Z");
+ let c=legacyBase("handlova","position-fixture","2026-09-24T00:00:00.000Z");
  const catalog=careerCatalog(c),draft=POSITIONS.map(role=>catalog.find(p=>p.generated&&p.positions.length===1&&p.positions[0]===role));
  const tactics=emptyTactics();for(const [i,p] of draft.entries()){c=signPlayer(c,p);tactics.starters[POSITIONS[i]]=p.id;}
  tactics.rotation=automaticRotation(tactics.starters,draft.map(p=>p.id));

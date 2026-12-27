@@ -1,3 +1,4 @@
+import { draftMarket, validExclusiveOwnership } from "../players/market-ownership";
 import { CLUB_UPGRADES, type UpgradeId } from "../../data/club-upgrades";
 import { initializeWorld, type CampaignCareer } from "../career-state";
 import { activateEconomyRules } from "../economy-version";
@@ -478,6 +479,7 @@ export function executeGameCommand(
         : scope === "league-club" ? prepareClubForCommands(previous) : prepareCareerForCommands(previous),
       structuredClone(command),
     );
+    if(scope==="career"&&draftMarket(state)&&!validExclusiveOwnership(state))throw new Error("Operácia porušuje vlastníctvo hráčov v kampani.");
     if (state.revision !== expectedRevision + 1)
       throw new Error("Príkaz nevytvoril očakávanú revíziu.");
     return {
