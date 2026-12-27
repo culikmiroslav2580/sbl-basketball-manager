@@ -19,6 +19,7 @@ import { findStaff } from "../data/scouts";
 import { activeLifecycleNotice } from "../lib/players/lifecycle";
 import { instanceOverall } from "../lib/players/instances";
 import { allContracts } from "../lib/players/contract-history";
+import { ClubSeasonAnalytics } from "./club-season-analytics";
 import { CalendarControls } from "./calendar-controls";
 import { CareerScreen } from "./career-screen";
 
@@ -120,6 +121,7 @@ function Season({ career }: { career: CampaignCareer }) {
       </section>
       <CalendarControls career={career} />
     </>}
+    <ClubSeasonAnalytics career={career}/>
     {!history && !summer && <section className="game-panel mt-5 p-4 sm:p-6">
       <p className="text-sm text-muted">Priebeh ročníka sleduj v zápasovom centre a v ligovej tabuľke.</p>
       <div className="mt-3 flex flex-wrap gap-3"><Link href="/hra/zapasy" className="button-primary">Zápasové centrum</Link>

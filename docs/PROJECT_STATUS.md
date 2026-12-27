@@ -193,3 +193,7 @@ Financie zobrazujú aj 30-, 60- a 90-dňový výhľad hotovosti pri už uzatvore
 ## Singleplayer · Zápasový deň a manažérsky prehľad
 
 Hlavný prehľad vedie používateľa k ďalšiemu kroku, predzápasová obrazovka porovnáva zaznamenanú formu tímov a rýchle taktické voľby používajú existujúce pravidlá únavy bez zmeny rotácie. Prehrávanie zobrazuje priebeh skóre, preskakovanie štvrtín a záverečné tímové štatistiky. [Dokumentácia a overenie](MATCHDAY_EXPERIENCE.md).
+
+## Singleplayer · Analýza mužstva, tréning a sezónne výkony
+
+Manažér vidí pokrytie piatich prirodzených pozícií, môže porovnať troch hráčov vrátane nákladov na zmluvy a uložiť platnú prirodzenú päťku. Sedemdňový tréningový plán pridáva odporúčanie regenerácie podľa existujúcich pravidiel záťaže. Prehľad sezóny zobrazuje bilanciu, formu, postupovú zónu aj klubové rekordy z uložených zápasov. [Pravidlá a overenie](ROSTER_INTELLIGENCE.md).

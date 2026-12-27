@@ -119,7 +119,7 @@ function SquadSummary({ career, ready, position, recent }: {
   return <section className="manager-panel manager-summary" aria-labelledby="manager-summary">
     <div className="manager-panel-heading">
       <h2 className="manager-panel-title" id="manager-summary">Stav mužstva</h2>
-      <Link className="manager-text-link" href="/hra/supiska">Súpiska</Link>
+      <Link className="manager-text-link" href="/hra/supiska/analyza">Analýza tímu →</Link>
     </div>
     <dl className="manager-summary-grid">
       <div><dt>Podpísaní hráči</dt><dd>{career.contracts.length}</dd></div>

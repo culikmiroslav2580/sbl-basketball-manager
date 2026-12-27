@@ -8,6 +8,7 @@ const { advanceGameTime } = load("../src/lib/daily-events.ts");
 const { finishPostseason } = load("../src/lib/competition/postseason-actions.ts");
 const { seasonHistory } = load("../src/lib/competition/season-history.ts");
 const { careerNextAction } = load("../src/lib/career-next-action.ts");
+const { clubSeasonGames, clubSeasonMetrics, seasonJourney }=load("../src/lib/competition/club-season-analytics.ts");
 const { parseCampaign } = load("../src/lib/career-state.ts");
 
 test("all eight play-in pathways produce valid seeds and fixed semifinal branches", () => {
@@ -71,4 +72,8 @@ test("old regular-season save, live postseason reload, lock on a scheduled day a
   assert.throws(()=>finishPostseason(state),/skončila/);
   assert.deepEqual(seasonHistory(save(state)),seasonHistory(state));
   assert.deepEqual(state.league,old.league);
+  const games=clubSeasonGames(state),view=postseasonView(state),stats=clubSeasonMetrics(games,"postseason");
+  assert.equal(stats.record.played,view.played.filter(({fixture})=>[fixture.homeId,fixture.awayId].includes(state.clubId)).length);
+  assert.deepEqual(clubSeasonGames(save(state)),games);
+  assert.equal(seasonJourney(state,games).postseason.status,view.champion===state.clubId?"Majster ligy":view.runnerUp===state.clubId?"Finalista ligy":view.third===state.clubId?"3. miesto":"Sezóna ukončená");
 });
