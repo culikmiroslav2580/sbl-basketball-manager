@@ -22,6 +22,9 @@ import { energySnapshot } from "../lib/simulation/energy";
 import { CareerScreen } from "./career-screen";
 import { PlayerMarketCard } from "./player-market-card";
 import { PlayerJersey } from "./player-jersey";
+import { RosterIntelligence } from "./roster-intelligence";
+import { PlayerComparison } from "./player-comparison";
+import type { Position } from "../lib/players/types";
 import { RecruitmentPlan } from "./recruitment-plan";
 
 const control = "mt-2 min-h-11 w-full rounded-sm border border-line bg-panel px-3 py-2 text-sm text-foreground";
@@ -68,7 +71,7 @@ function Matchday({ career, onNotice }: { career: CampaignCareer; onNotice: (mes
   );
 }
 
-type SquadView = "market" | "owned" | "matchday" | "recruitment";
+type SquadView = "market" | "owned" | "matchday" | "recruitment" | "depth" | "compare";
 
 function Builder({ career, clubName, initialView }: { career: CampaignCareer; clubName: string; initialView: SquadView }) {
   const energy = energySnapshot(career);
@@ -79,6 +82,7 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
   const [eligibility, setEligibility] = useState<"" | "domestic" | "foreign" | "unknown">("");
   const [healthy, setHealthy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [compareIds,setCompareIds] = useState<string[]>([]);
   const roles = playerRoles(career.contracts);
   const injured = career.contracts.filter(unavailable).length;
   const ownedIds = career.contracts.map((c) => c.playerId);
@@ -94,6 +98,11 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
   }, [career, filters, affordable, eligibility, healthy]);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
 
+  const comparePool=marketCatalog(career,catalog).filter(p=>!ownedIds.includes(p.id)&&!hasRetired(career,p.id));
+  const comparison=compareIds.flatMap(id=>comparePool.find(p=>p.id===id)??[]);
+  const selectedIds=comparison.map(p=>p.id);
+  function toggleCompare(id:string) { setCompareIds(previous=>{ const active=previous.filter(x=>comparePool.some(p=>p.id===x)); return active.includes(id)?active.filter(x=>x!==id):active.length<3?[...active,id]:active; }); }
+  function focusMarket(position:Position) { setFilters({...EMPTY_FILTERS,position});setAffordable(true);setHealthy(true);setEligibility("");setPage(0);setView("market"); }
   const pages = Math.max(1, Math.ceil(players.length / 20));
   const currentPage = Math.min(page, pages - 1);
   return (
@@ -103,10 +112,13 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
       <FinanceSummary career={career} />
       <p className="mt-4 text-[11px] leading-6 text-muted">Ceny a mzdy sú herné hodnoty. Prevádzková rezerva je 120 000 €. Mzdy sa rezervujú na celú zmluvu a vyplácajú podľa virtuálneho kalendára.</p>
       <nav aria-label="Sekcie súpisky" className="mt-7 flex flex-wrap gap-2 border-b border-line pb-4">
-        {([{ id: "market", label: `Hráčsky trh (${market.filter(player=>!ownedIds.includes(player.id)).length})` }, { id: "recruitment", label: "Náborový plán" }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
+        {([{ id: "market", label: `Hráčsky trh (${market.filter(player=>!ownedIds.includes(player.id)).length})` }, { id: "recruitment", label: "Náborový plán" }, { id: "depth", label: "Analýza tímu" }, { id: "compare", label: `Porovnanie (${selectedIds.length}/3)` }, { id: "owned", label: `Moja súpiska (${career.contracts.length})` }, { id: "matchday", label: "Zápasová nominácia" }] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setNotice(""); }} className={`min-h-11 rounded-sm px-4 py-3 text-xs font-bold ${view === tab.id ? "bg-brand text-white" : "border border-line bg-panel text-primary hover:bg-surface"}`}>{tab.label}</button>)}
       </nav>
       {notice && <p role="status" className="mt-5 border border-success/20 bg-success/5 p-4 text-sm text-success">{notice}</p>}
+      {view!=="compare"&&comparison.length>0&&<div className="comparison-tray" role="region" aria-label="Výber na porovnanie"><div><strong>Porovnanie · {comparison.length}/3</strong><p>{comparison.map(p=>p.fullName).join(" · ")}</p></div><button type="button" className="button-primary" onClick={()=>{setView("compare");window.scrollTo({top:0});}}>Otvoriť porovnanie</button></div>}
       <div className="mt-6">
+        {view === "compare" && (comparison.length ? <PlayerComparison career={career} players={comparison} onRemove={toggleCompare} onClear={()=>setCompareIds([])} onSigned={name=>setNotice(`${name} bol pridaný na tvoju súpisku.`)} />:<section className="game-panel p-5"><h2 className="text-xl font-bold text-white">Výber je prázdny</h2><p className="mt-2 text-sm text-muted">Na trhu alebo v analýze tímu označ až troch hráčov, ktorých chceš porovnať.</p><button type="button" className="button-primary mt-4" onClick={()=>setView("market")}>Otvoriť hráčsky trh</button></section>)}
+        {view === "depth" && <RosterIntelligence career={career} onMarket={focusMarket} onCompare={toggleCompare} selected={selectedIds}/>}
         {view === "recruitment" && <RecruitmentPlan career={career} onSigned={name => setNotice(`${name} bol pridaný na tvoju súpisku.`)} />}
         {view === "market" && <>
           <p className="border-l-2 border-primary pl-4 text-xs leading-6 text-muted">Trh obsahuje pôvodných hráčov a {catalog.filter(player=>player.generated).length} fiktívnych talentov z tejto kariéry.</p>
@@ -125,7 +137,7 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
             <label className="col-span-2 text-xs font-bold text-primary">Zoradenie<select aria-label="Zoradenie" value={filters.sort} onChange={(e) => field("sort", e.target.value)} className={control}><option value="overallRating:desc">OVR – od najvyššieho</option><option value="marketValueEUR:asc">Hodnota – od najnižšej</option><option value="monthlyWageEUR:asc">Mzda – od najnižšej</option><option value="marketValueEUR:desc">Hodnota – od najvyššej</option><option value="monthlyWageEUR:desc">Mzda – od najvyššej</option><option value="overallRating:asc">OVR – od najnižšieho</option><option value="weeklyWage:asc">Týždenná výplata – od najnižšej</option><option value="weeklyWage:desc">Týždenná výplata – od najvyššej</option><option value="potential:asc">Herný potenciál – od najnižšieho</option><option value="potential:desc">Herný potenciál – od najvyššieho</option><option value="club:asc">Klub – abecedne</option>{ATTRIBUTE_KEYS.filter(key => key !== "potential").map((key) => <option key={key} value={`${key}:desc`}>{attributeLabels[key]} – od najvyššieho</option>)}</select></label>
           </form>
           <p className="mt-4 text-xs text-muted" aria-live="polite">Nájdení hráči: {players.length}. Hodnotenia sú predbežné herné odhady alebo modelové výpočty z doložených štatistík.</p>
-          <ul className="mt-4 grid gap-4 xl:grid-cols-2">{players.slice(currentPage * 20, currentPage * 20 + 20).map(player => <PlayerMarketCard key={player.id} player={player} career={career} onSigned={name=>setNotice(`${name} bol pridaný na tvoju súpisku.`)} />)}</ul>
+          <ul className="mt-4 grid gap-4 xl:grid-cols-2">{players.slice(currentPage * 20, currentPage * 20 + 20).map(player => <PlayerMarketCard key={player.id} player={player} career={career} onCompare={()=>toggleCompare(player.id)} compared={selectedIds.includes(player.id)} compareFull={selectedIds.length===3} onSigned={name=>setNotice(`${name} bol pridaný na tvoju súpisku.`)} />)}</ul>
           <nav aria-label="Stránkovanie trhu" className="my-5 flex flex-wrap items-center gap-3"><button className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Predchádzajúca</button><span className="text-xs text-muted">Strana {currentPage + 1} / {pages}</span><button className="button-secondary" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}>Ďalšia</button></nav>
           {!players.length && <p className="border border-line bg-panel p-7 text-sm text-muted">Pre tieto filtre nie je dostupný žiadny hráč. Skús zmeniť filtre alebo otvor svoju súpisku.</p>}
         </>}

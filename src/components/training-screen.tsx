@@ -13,6 +13,7 @@ import { trainingFacilities } from "../lib/players/training";
 import { validAssignment, type TrainingAssignment } from "../lib/players/training-state";
 import { ATTRIBUTE_KEYS } from "../lib/players/types";
 import { CoachingBenefits } from "./coaching-benefits";
+import { TrainingPlanner } from "./training-planner";
 import { DevelopmentHistory } from "./development-history";
 
 const number = new Intl.NumberFormat("sk-SK", { maximumFractionDigits: 1 });
@@ -76,11 +77,13 @@ export function TrainingScreen({ career }: { career: CampaignCareer }) {
       <p className="mt-3 max-w-3xl text-sm leading-7 text-muted">Trénuje sa v pondelok, utorok, štvrtok a piatok pri posune herného dňa. V deň zápasu sa atribútový tréning vynechá. Regenerácia obnovuje kondíciu bez tréningových XP.</p>
       <Link href="/hra/kalendar" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-primary-light underline underline-offset-4">Otvoriť herný kalendár</Link>
     </header>
+    {status && <p role={status.error ? "alert" : "status"} className={`mb-4 border border-line bg-surface p-3 text-sm ${status.error ? "text-accent-light" : "text-success"}`}>{status.text}</p>}
     <div className="mb-5"><CoachingBenefits staff={career.staff} training /></div>
     {!career.contracts.length ? <section className="game-panel p-5 sm:p-7">
       <h2 className="text-lg font-bold text-white">Súpiska je prázdna</h2>
       <Link href="/hra/supiska" className="button-primary mt-4">Prejsť na trh hráčov</Link>
     </section> : <>
+      <TrainingPlanner career={career} pending={pending} onRecovery={ids=>void save(ids,{plan:"recovery",intensity:"low"})}/>
       <section className="game-panel p-5 sm:p-7">
         <h2 className="text-lg font-extrabold text-white">Hromadný tréning</h2>
         <p className="mt-2 mb-4 text-xs leading-6 text-muted">
@@ -88,7 +91,6 @@ export function TrainingScreen({ career }: { career: CampaignCareer }) {
         </p>
         <TrainingForm label="Hromadný tréning" button="Nastaviť všetkým" bulk disabled={pending || !available.length}
           save={assignment => void save(available.map(contract => contract.playerId), assignment)} />
-        {status && <p role={status.error ? "alert" : "status"} className={`mt-4 text-sm ${status.error ? "text-accent-light" : "text-success"}`}>{status.text}</p>}
       </section>
       <section aria-label="Tréningová súpiska" className="mt-5 grid gap-4 2xl:grid-cols-2">
         {career.contracts.map(contract => {
