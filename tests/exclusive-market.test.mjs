@@ -16,7 +16,7 @@ const {advanceGameTime}=load("../src/lib/daily-events.ts");
 const {playNextMatch}=load("../src/lib/simulation/campaign.ts");
 const {nextScheduledMatch}=load("../src/lib/game-calendar.ts");
 const {matchTeam,roleMismatch}=load("../src/lib/simulation/team.ts");
-const {simulateMatch,engineVersionFor,POSITION_ENGINE_VERSION,MATCH_ENGINE_VERSION}=load("../src/lib/simulation/engine.ts");
+const {simulateMatch,engineVersionFor,POSITION_ENGINE_VERSION,TACTICAL_ENGINE_VERSION,MATCH_ENGINE_VERSION}=load("../src/lib/simulation/engine.ts");
 const {emptyTactics,automaticRotation}=load("../src/lib/tactics.ts");
 const {POSITIONS}=load("../src/lib/players/types.ts");
 
@@ -43,7 +43,9 @@ test("exclusive draft is deterministic, and legacy campaigns retain original rul
  const legacy=createCampaign("handlova","exclusive-test","2026-09-24T00:00:00.000Z");
  assert.ok(ownershipIndex(legacy.world.clubs).duplicates.size);
  assert.equal(legacy.generation,undefined);assert.equal(engineVersionFor(legacy),MATCH_ENGINE_VERSION);
- assert.equal(engineVersionFor(c),POSITION_ENGINE_VERSION);
+ assert.equal(engineVersionFor(c),TACTICAL_ENGINE_VERSION);
+ const {matchRules:_,...older}=createSingleplayerBase("handlova","previous-exclusive","2026-09-24T00:00:00.000Z");
+ const previous=prepareCareerForCommands(older);assert.equal(engineVersionFor(previous),POSITION_ENGINE_VERSION);assert.deepEqual(parseCampaign(JSON.stringify(previous)),previous);
  assert.deepEqual(parseCampaign(JSON.stringify(legacy)),legacy);
 });
 test("taken players are not free agents, direct signing and command signing reject without mutation",()=>{
@@ -62,7 +64,7 @@ test("all free agent signings are live, and a 13th active contract cannot hoard 
  assert.deepEqual(parseCampaign(JSON.stringify(c)),c);
  c=repairMatchday(c,careerCatalog(c));c=advanceGameTime(c,"event");
  c=playNextMatch(c,nextScheduledMatch(c).fixtureId,careerCatalog(c));
- const game=c.simulation.results[0];assert.equal(game.engineVersion,POSITION_ENGINE_VERSION);
+ const game=c.simulation.results[0];assert.equal(game.engineVersion,TACTICAL_ENGINE_VERSION);
  assert.ok(game.players.every(p=>!game.opponentPlayers.some(q=>q.playerId===p.playerId)));
  assert.ok(validExclusiveOwnership(c));assert.deepEqual(parseCampaign(JSON.stringify(c)),c);
 });

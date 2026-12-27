@@ -25,12 +25,12 @@ export function energySnapshot(career: Pick<CampaignCareer, "calendar" | "contra
     players: Object.fromEntries(career.contracts.map(contract => [contract.playerId, contract.fitness])),
   };
 }
-export function playerEnergyCost(player: Player, minutes: number, settings: TacticsSettings, reduction = 0) {
+export function playerEnergyCost(player: Player, minutes: number, settings: TacticsSettings, reduction = 0, live=false) {
   if (minutes <= 0) return 0;
-  const intensity = settings.intensity === "high" ? 1.25 : settings.intensity === "conserve" ? .8 : 1;
+  const intensity = settings.intensity === "high" ? (live?1.65:1.25) : settings.intensity === "conserve" ? .8 : 1;
   const tempo = settings.tempo === "fast" ? 1.1 : settings.tempo === "slow" ? .9 : 1;
   return Math.ceil(minutes * .6 * (1.2 - player.attributes.stamina.value / 200) * intensity * tempo * (1 - reduction));
 }
-export function teamEnergyCost(settings: TacticsSettings, duration = 40, reduction = 0) {
-  return Math.max(0, Math.ceil((26 + (settings.intensity === "high" ? 6 : settings.intensity === "conserve" ? -5 : 0) + (settings.tempo === "fast" ? 3 : settings.tempo === "slow" ? -2 : 0)) * duration / 40) - reduction);
+export function teamEnergyCost(settings: TacticsSettings, duration = 40, reduction = 0, live=false) {
+  return Math.max(0, Math.ceil((26 + (settings.intensity === "high" ? (live?12:6) : settings.intensity === "conserve" ? -5 : 0) + (settings.tempo === "fast" ? 3 : settings.tempo === "slow" ? -2 : 0)) * duration / 40) - reduction);
 }

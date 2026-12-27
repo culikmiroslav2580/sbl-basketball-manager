@@ -201,3 +201,7 @@ Manažér vidí pokrytie piatich prirodzených pozícií, môže porovnať troch
 ## Singleplayer · Spoločný trh a pozičné zápasy
 
 Nové lokálne kariéry používajú výlučné vlastníctvo hráča, spoločný voľný trh s rotujúcim AI náborom, rozšírený fiktívny model hráčov a verziovaný zápasový engine 0.4-position s pozičnou penalizáciou a základnou výhodou vlastnej palubovky. Existujúce kariéry zostávajú na predchádzajúcich pravidlách; nezmenený online režim a karty. [Pravidlá, obmedzenia a reprodukcia](EXCLUSIVE_MARKET.md).
+
+## Singleplayer · Zápasový engine 0.5-tactical
+
+Nové lokálne kariéry používajú skutočnú päťku po jednotlivých minútach, pozične vhodné automatické rotácie, taktický matchup aktuálnych hráčov, únavu a tímové fauly. Pribudli trojbodové trestné hody, and-one a tímový bonus po štyroch fauloch. Staré kariéry zachovávajú verzie 0.3 a 0.4. [Pravidlá, obmedzenia a reprodukcia](TACTICAL_ENGINE.md).

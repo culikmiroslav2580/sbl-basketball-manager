@@ -83,7 +83,7 @@ export function naturalLineupPlan(career: CampaignCareer) {
     playerIds.push(player.id);remaining-=foreign(player.id);
   }
   const energy=Object.fromEntries(depth.available.map(p=>[p.id,p.fitness]));
-  const tactics={...emptyTactics(),starters,rotation:automaticRotation(starters,playerIds,"balanced",energy),
+  const tactics={...emptyTactics(),starters,rotation:automaticRotation(starters,playerIds,"balanced",energy,career.matchRules===2?catalog:undefined),
     settings:career.tactics?.settings??emptyTactics().settings};
   if(!validateMatchday(playerIds,career.contracts,catalog).valid||!validateTactics(tactics,{...career,confirmedMatchday:playerIds},catalog).valid)return null;
   return {playerIds,tactics};

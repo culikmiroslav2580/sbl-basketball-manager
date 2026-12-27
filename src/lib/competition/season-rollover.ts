@@ -51,7 +51,7 @@ export function rollSeason(source: CampaignCareer): CampaignCareer {
 export function seasonClosure(previous: CampaignCareer) {
   return {
     identity: careerSeason(previous), careerId: previous.careerId, clubId: previous.clubId,
-    startedAt: previous.startedAt, initialBudgetEur: previous.initialBudgetEur, lifecycleStart: previous.lifecycleStart, generation: previous.generation, day: previous.calendar.day,
+    startedAt: previous.startedAt, initialBudgetEur: previous.initialBudgetEur, lifecycleStart: previous.lifecycleStart, generation: previous.generation, matchRules:previous.matchRules, day: previous.calendar.day,
     cash: new Map([previous, ...(previous.world?.clubs ?? [])].map(team => [team.clubId, team.budgetEur])),
   };
 }
@@ -64,6 +64,7 @@ export function followsClosure(next: CampaignCareer, prior: ReturnType<typeof se
     || next.initialBudgetEur !== prior.initialBudgetEur || !next.world) return false;
   if (prior.lifecycleStart !== undefined && next.lifecycleStart !== prior.lifecycleStart
     || prior.lifecycleStart === undefined && next.lifecycleStart !== undefined && next.lifecycleStart !== prior.day + 1) return false;
+  if(next.matchRules!==prior.matchRules)return false;
   if (prior.generation && JSON.stringify(next.generation) !== JSON.stringify(prior.generation)
     || !prior.generation && next.generation && next.generation.firstYear !== opening.startYear) return false;
   return prior.cash.size === 11 && [next, ...next.world.clubs].every(team => {

@@ -33,7 +33,7 @@ export const MANAGERS = {
 export type Archetype = keyof typeof MANAGERS;
 export type Manager = { archetype: Archetype; risk: number; preference: number };
 export type AIClub = Pick<CampaignCareer, "careerId" | "clubId" | "season" | "budgetEur" | "initialBudgetEur" | "contracts"
-  | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "academy" | "scouting" | "generation" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
+  | "matchRules" | "seasonAccounting" | "seasonOpening" | "lifecycleStart" | "academy" | "scouting" | "generation" | "transactions" | "confirmedMatchday" | "revision" | "development" | "staff" | "payroll" | "commercial" | "departed" | "transferStartDay" | "economyRules"> & {
   teamEnergy: number;
   manager: Manager;
   tactics: TacticsPlan;
@@ -101,7 +101,18 @@ function score(player: Player, club: AIClub, count: number, day: number) {
   return rating + noise + (player.positions.length ? preference / 100 : 0);
 }
 
-export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number; trailing?: boolean };
+export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number; trailing?: boolean; interiorDefense?:number; speed?:number; stamina?:number; basketballIQ?:number };
+
+export function scoutOpponent(team:Pick<CampaignCareer,"contracts"|"confirmedMatchday">,catalog:Player[]):OpponentScout {
+  const members=team.contracts.filter(c=>team.confirmedMatchday.includes(c.playerId)).flatMap(c=>{
+    const source=catalog.find(p=>p.id===c.playerId);return source?[currentProfile(source,c.instance)]:[];
+  });
+  const mean=(fn:(p:Player)=>number)=>members.length?members.reduce((sum,p)=>sum+fn(p),0)/members.length:60;
+  return {shootingGap:mean(p=>p.attributes.threePointShooting.value-p.attributes.twoPointShooting.value),
+    attack:mean(p=>(p.attributes.ballHandling.value+p.attributes.passing.value)/2),defense:mean(p=>p.attributes.perimeterDefense.value),
+    overall:mean(p=>p.overallRating),interiorDefense:mean(p=>p.attributes.interiorDefense.value),speed:mean(p=>p.attributes.speed.value),
+    stamina:mean(p=>p.attributes.stamina.value),basketballIQ:mean(p=>p.attributes.basketballIQ.value)};
+}
 
 export type RecruitmentTurn={blocked:ReadonlySet<string>;maxSignings:number;economical?:boolean};
 export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, turn?:RecruitmentTurn): AIClub {
@@ -152,11 +163,11 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, t
   const readiness = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness
     + (c.academyOrigin && team.manager.archetype === "youth" ? 6 : 0) + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));
   const plan = emptyTactics();
-  plan.starters = recommendStarters(ids, catalog, readiness);
+  plan.starters = recommendStarters(ids, catalog, readiness,team.matchRules===2);
   const type = team.manager.archetype;
   const tired = team.teamEnergy < 65 || Object.values(plan.starters).some(id => energy[id] < 60)
     || eligible.some(c => returning(c, day) || playerWellbeing(c)[3] >= WELLBEING.ai.restLoad);
-  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : (opponent?.trailing || type === "star") ? "strong" : "balanced", readiness);
+  plan.rotation = automaticRotation(plan.starters, ids, tired || type === "youth" ? "rest" : (opponent?.trailing || type === "star") ? "strong" : "balanced", readiness,team.matchRules===2?catalog:undefined);
   const starters = Object.values(plan.starters).map(id => catalog.find(p => p.id === id)!);
   const mean = (key: "twoPointShooting" | "threePointShooting") => starters.reduce((sum, p) => sum + p.attributes[key].value / 5, 0);
   const spacing = mean("threePointShooting") - mean("twoPointShooting");
@@ -176,13 +187,26 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, t
       intensity: !tired && opponent.attack < 56 && team.manager.risk >= 65 ? "high" : current.intensity,
     };
   }
+  if(team.matchRules===2){
+    const average=(key: keyof Player["attributes"])=>starters.reduce((sum,p)=>sum+p.attributes[key].value/5,0);
+    const perimeterEdge=average("threePointShooting")-(opponent?.defense??60);
+    const interiorEdge=average("twoPointShooting")-(opponent?.interiorDefense??60);
+    const transition=(average("speed")-(opponent?.speed??60))*.55+(average("ballHandling")-(opponent?.attack??60))*.3+(average("stamina")-(opponent?.stamina??60))*.15;
+    const fresh=team.teamEnergy>=85&&Object.values(plan.starters).every(id=>energy[id]>=82);
+    plan.settings={
+      offense:perimeterEdge-interiorEdge>4?"threes":interiorEdge-perimeterEdge>4?"inside":"balanced",
+      defense:(opponent?.shootingGap??0)<-4&&average("interiorDefense")>=average("perimeterDefense")-4?"zone":"man",
+      tempo:!tired&&transition>5?"fast":tired||transition< -4?"slow":"balanced",
+      intensity:tired?"conserve":fresh&&team.manager.risk>=72&&(opponent?.attack??65)<average("perimeterDefense")-4?"high":"standard",
+    };
+  }
   if (!validateTactics(plan, { ...team, confirmedMatchday: ids }, catalog).valid)
     throw new Error("AI nedokázala pripraviť platnú rotáciu.");
   return { ...team, confirmedMatchday: ids, tactics: plan };
 }
 
-export function createAI(careerId: string, clubId: string, season: string, index: number, day: number, economyRules?: EconomyRules, generation?:AIClub["generation"]): AIClub {
+export function createAI(careerId: string, clubId: string, season: string, index: number, day: number, economyRules?: EconomyRules, generation?:AIClub["generation"],matchRules?:AIClub["matchRules"]): AIClub {
   return prepareAI({ careerId, clubId, season, revision: 0, budgetEur: INITIAL_BUDGET_EUR, initialBudgetEur: INITIAL_BUDGET_EUR,
     contracts: [], transactions: [], confirmedMatchday: [], tactics: emptyTactics(), teamEnergy: 90,
-    manager: managerFor(careerId, clubId, index), ...(economyRules ? { economyRules } : {}), ...(generation?{ generation }:{}) }, day);
+    manager: managerFor(careerId, clubId, index), ...(economyRules ? { economyRules } : {}), ...(generation?{ generation }:{}), ...(matchRules?{matchRules}:{}) }, day);
 }

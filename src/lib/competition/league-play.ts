@@ -1,9 +1,8 @@
 import { careerRosterCatalog, careerPlayerName } from "../players/generation";
 import { instanceOnDay } from "../players/contract-history";
-import { prepareAI, type OpponentScout } from "../ai-manager";
+import { prepareAI, scoutOpponent } from "../ai-manager";
 import type { CampaignCareer } from "../career-state";
 import { matchNet, settleAI } from "../game-world";
-import { currentProfile } from "../players/instances";
 import { applyMatchDevelopment } from "../players/training";
 import type { Player } from "../players/types";
 import { emptyTactics } from "../tactics";
@@ -16,17 +15,6 @@ import { type PlayoffFixture, postseasonDayId, postseasonView } from "./postseas
 import { matchReadiness } from "../simulation/campaign";
 import { firstRounds, leagueFixtures, leagueStandings, type LeagueFixture } from "./league-rules";
 import { eventKinds, leagueScores, line, nextLeagueRound, type LeagueGame, type ReplayEvent } from "./league-state";
-
-function scout(team: TeamInput, catalog: Player[]): OpponentScout {
-  const members = team.contracts.filter(c => team.confirmedMatchday.includes(c.playerId)).flatMap(c => {
-    const source = catalog.find(player => player.id === c.playerId);
-    return source ? [currentProfile(source, c.instance)] : [];
-  });
-  const mean = (metric: (p: Player) => number) => members.length ? members.reduce((sum, p) => sum + metric(p), 0) / members.length : 60;
-  return { shootingGap: mean(p => p.attributes.threePointShooting.value - p.attributes.twoPointShooting.value),
-    attack: mean(p => (p.attributes.ballHandling.value + p.attributes.passing.value) / 2),
-    defense: mean(p => p.attributes.perimeterDefense.value), overall: mean(p => p.overallRating) };
-}
 
 export function playLeagueRound(career: CampaignCareer, expected: string, catalog: Player[]) {
   const league = career.league, world = career.world;
@@ -71,8 +59,8 @@ function playBatch(career: CampaignCareer, fixtures: Fixture[], catalog: Player[
   for (const fixture of fixtures) {
     const home = teams.get(fixture.homeId), away = teams.get(fixture.awayId);
     const homeTeam = home ?? user!, awayTeam = away ?? user!;
-    const preparedHome = home && prepareAI(home, fixture.day, { ...scout(awayTeam, away ? careerRosterCatalog(away) : catalog), trailing: trailing?.(fixture) === home.clubId });
-    const preparedAway = away && prepareAI(away, fixture.day, { ...scout(homeTeam, home ? careerRosterCatalog(home) : catalog), trailing: trailing?.(fixture) === away.clubId });
+    const preparedHome = home && prepareAI(home, fixture.day, { ...scoutOpponent(awayTeam, away ? careerRosterCatalog(away) : catalog), trailing: trailing?.(fixture) === home.clubId });
+    const preparedAway = away && prepareAI(away, fixture.day, { ...scoutOpponent(homeTeam, home ? careerRosterCatalog(home) : catalog), trailing: trailing?.(fixture) === away.clubId });
     const host = (home ? !!preparedHome?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedHome ?? homeTeam, home ? careerRosterCatalog(home) : catalog, true) : null;
     const guest = (away ? !!preparedAway?.confirmedMatchday.length : !ready?.injuryDefault) ? matchTeam(preparedAway ?? awayTeam, away ? careerRosterCatalog(away) : catalog, false) : null;
     const isUser = fixture === userFixture, userHome = fixture.homeId === career.clubId;
@@ -135,11 +123,11 @@ export function leagueMatchReport(career: CampaignCareer, fixture: Fixture, game
   if (!replay) return null;
   const rows = (items: LeagueGame["home"], clubId: string) => items.map(item => {
     const [playerId, plannedMinutes, points, assists, rebounds, steals, blocks, turnovers,
-      twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter] = item;
+      twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter,actualMinutes] = item;
     const instanceId = instanceOnDay(career, clubId, playerId, fixture.day);
     return { playerId, instanceId,
       fullName: historicalNames?.[instanceId] ?? careerPlayerName(career,playerId),
-      plannedMinutes, minutes: plannedMinutes * game.duration / 40,
+      plannedMinutes, minutes: actualMinutes??plannedMinutes * game.duration / 40,...(actualMinutes!==undefined?{rotationVersion:1 as const}:{}),
       points, assists, rebounds, steals, blocks, turnovers, twoMade,twoAttempted,threeMade,threeAttempted,freeMade,freeAttempted,energyBefore,energyAfter };
   });
   const players = rows(home ? game.home : game.away, career.clubId);

@@ -13,20 +13,21 @@ import { CareerScreen } from "./career-screen";
 
 const control = "mt-2 min-h-11 w-full min-w-0 rounded-sm border border-line bg-panel px-3 py-2 text-sm text-primary";
 const settingsCopy: Record<keyof TacticsSettings, { label: string; description: string }> = {
-  tempo: { label: "Tempo", description: "Vplyv v prípravných zápasoch: počet držaní lopty a únava." },
-  offense: { label: "Útočné zameranie", description: "Vplyv v prípravných zápasoch: rozdelenie streleckých pokusov." },
-  defense: { label: "Obrana", description: "Vplyv v prípravných zápasoch: spôsob bránenia proti súperovi." },
-  intensity: { label: "Intenzita", description: "Vplyv v prípravných zápasoch: obranné úsilie, únava a riziko faulov." },
+  tempo: { label: "Tempo", description: "Počet držaní lopty, únava a schopnosť hrať v prechode." },
+  offense: { label: "Útočné zameranie", description: "Rozdelenie streľby; v novom engine rozhodujú silné stránky päťky a slabiny obrany." },
+  defense: { label: "Obrana", description: "Zóna chráni kôš, ale necháva viac priestoru na obvode." },
+  intensity: { label: "Intenzita", description: "Obranné úsilie, únava a riziko faulov." },
 };
 function Editor({ career, clubName }: { career: CampaignCareer; clubName: string }) {
   const energy = energySnapshot(career);
+  const profiles=career.matchRules===2?careerRosterCatalog(career):undefined;
   const [base, setBase] = useState(career);
   const [preference, setPreference] = useState<RotationPreference | "saved">(career.tactics ? "saved" : "balanced");
   const [plan, setPlan] = useState<TacticsPlan>(() => {
     if (career.tactics) return structuredClone(career.tactics);
     const initial = emptyTactics();
-    initial.starters = recommendStarters(career.confirmedMatchday, careerRosterCatalog(career), energy.players);
-    initial.rotation = automaticRotation(initial.starters, career.confirmedMatchday, "balanced", energy.players);
+    initial.starters = recommendStarters(career.confirmedMatchday, careerRosterCatalog(career), energy.players,career.matchRules===2);
+    initial.rotation = automaticRotation(initial.starters, career.confirmedMatchday, "balanced", energy.players,profiles);
     return initial;
   });
   const [notice, setNotice] = useState("");
@@ -40,19 +41,19 @@ function Editor({ career, clubName }: { career: CampaignCareer; clubName: string
   function edit(next: TacticsPlan) { setPlan(next); setError(""); setNotice(""); }
   function recommend() {
     if (preference === "saved") setPreference("balanced");
-    const starters = recommendStarters(career.confirmedMatchday, careerRosterCatalog(career), energy.players);
-    edit({ ...plan, starters, rotation: automaticRotation(starters, career.confirmedMatchday, preference === "saved" ? "balanced" : preference, energy.players) });
+    const starters = recommendStarters(career.confirmedMatchday, careerRosterCatalog(career), energy.players,career.matchRules===2);
+    edit({ ...plan, starters, rotation: automaticRotation(starters, career.confirmedMatchday, preference === "saved" ? "balanced" : preference, energy.players,profiles) });
   }
   function starter(role: Position, id: string) {
     if (preference === "saved") setPreference("balanced");
     const starters = { ...plan.starters, [role]: id };
     const otherRole = POSITIONS.find(other => other !== role && id && plan.starters[other] === id);
     if (otherRole) starters[otherRole] = plan.starters[role];
-    edit({ ...plan, starters, rotation: automaticRotation(starters, career.confirmedMatchday, preference === "saved" ? "balanced" : preference, energy.players) });
+    edit({ ...plan, starters, rotation: automaticRotation(starters, career.confirmedMatchday, preference === "saved" ? "balanced" : preference, energy.players,profiles) });
   }
   function distribute(value: RotationPreference) {
     setPreference(value);
-    edit({ ...plan, rotation: automaticRotation(plan.starters, career.confirmedMatchday, value, energy.players) });
+    edit({ ...plan, rotation: automaticRotation(plan.starters, career.confirmedMatchday, value, energy.players,profiles) });
   }
   function minutes(id: string, role: Position, value: number) {
     setPreference("saved");

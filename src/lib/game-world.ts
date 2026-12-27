@@ -11,7 +11,7 @@ import { hireAIStaff } from "./ai-coaching";
 import { clubs } from "../data/clubs";
 import { CLUB_ECONOMY } from "../data/club-economy";
 import type { CampaignCareer } from "./career-state";
-import { createAI, prepareAI, type AIClub } from "./ai-manager";
+import { createAI, prepareAI, scoutOpponent, type AIClub } from "./ai-manager";
 import { preseasonSchedule } from "./competition/preseason";
 import { MAX_ENERGY } from "./game-calendar";
 import { recoveryRates } from "./simulation/energy";
@@ -46,7 +46,7 @@ export type GameWorld = {
 export function createWorld(career: CampaignCareer): GameWorld {
   const world:GameWorld={ version: 1, startsAfterRound: career.simulation?.results.length ?? 0, games: [],
     clubs: clubs.filter(club => club.id !== career.clubId).map((club, index) =>
-      createAI(career.careerId, club.id, career.season, index, career.calendar.day, career.economyRules,exclusiveMarket(career)?career.generation:undefined)) };
+      createAI(career.careerId, club.id, career.season, index, career.calendar.day, career.economyRules,exclusiveMarket(career)?career.generation:undefined,career.matchRules)) };
   if(!exclusiveMarket(career))return world;
   // Protect an affordable complete user roster during the opening AI draft.
   // Reserve only at initial allocation: all remaining free agents enter the common market.
@@ -127,8 +127,9 @@ export function playBackgroundGames(career: CampaignCareer, world: GameWorld, ro
   const games = [...world.games];
   for (const fixture of preseasonSchedule(career.clubId, career.season)) {
     if (fixture.user || fixture.stage !== round || games.some(game => game.id === fixture.id)) continue;
-    const home = prepareAI(teams.get(fixture.homeId)!, career.calendar.day);
-    const away = prepareAI(teams.get(fixture.awayId)!, career.calendar.day);
+    const h=teams.get(fixture.homeId)!,a=teams.get(fixture.awayId)!;
+    const home = prepareAI(h, career.calendar.day,career.matchRules===2?scoutOpponent(a,careerCatalog(a)):undefined);
+    const away = prepareAI(a, career.calendar.day,career.matchRules===2?scoutOpponent(h,careerCatalog(h)):undefined);
     // A legacy scheduling stage can contain the bye round as well. Re-evaluate the rotation after any earlier match.
     const host = home.confirmedMatchday.length ? matchTeam(home, careerCatalog(home), true) : null;
     const guest = away.confirmedMatchday.length ? matchTeam(away, careerCatalog(away), false) : null;
