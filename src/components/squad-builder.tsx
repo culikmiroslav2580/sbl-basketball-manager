@@ -7,6 +7,7 @@ import { PlayerWellbeing } from "./player-wellbeing";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { visiblePlayer } from "../lib/scouting";
+import { exclusiveAvailable } from "../lib/players/market-ownership";
 import { marketCatalog } from "../lib/players/market-rounds";
 import { careerCatalog, resolveContractPlayer } from "../lib/players/generation";
 import { clubs, formatBudget } from "../data/clubs";
@@ -87,10 +88,10 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
   const injured = career.contracts.filter(unavailable).length;
   const ownedIds = career.contracts.map((c) => c.playerId);
   const catalog = careerCatalog(career);
-  const market = catalog.filter(player=>!hasRetired(career,player.id));
+  const market = exclusiveAvailable(career,catalog).filter(player=>!hasRetired(career,player.id));
   const players = useMemo(() => {
     const state = { ...career, economyRules: career.economyRules ?? CURRENT_ECONOMY_RULES };
-    const pool = marketCatalog(career, careerCatalog(career)).filter(player => !hasRetired(career,player.id)
+    const pool = marketCatalog(career, exclusiveAvailable(career,careerCatalog(career))).filter(player => !hasRetired(career,player.id)
       && (!eligibility || gameForeignStatus(player) === eligibility)
       && (!healthy || player.injuryStatus !== "injured")
       && (!affordable || signingAssessment(state, player).allowed));
@@ -98,7 +99,7 @@ function Builder({ career, clubName, initialView }: { career: CampaignCareer; cl
   }, [career, filters, affordable, eligibility, healthy]);
   function field(key: keyof PlayerFilters, value: string) { setPage(0); setFilters((previous) => ({ ...previous, [key]: value })); }
 
-  const comparePool=marketCatalog(career,catalog).filter(p=>!ownedIds.includes(p.id)&&!hasRetired(career,p.id));
+  const comparePool=marketCatalog(career,exclusiveAvailable(career,catalog)).filter(p=>!ownedIds.includes(p.id)&&!hasRetired(career,p.id));
   const comparison=compareIds.flatMap(id=>comparePool.find(p=>p.id===id)??[]);
   const selectedIds=comparison.map(p=>p.id);
   function toggleCompare(id:string) { setCompareIds(previous=>{ const active=previous.filter(x=>comparePool.some(p=>p.id===x)); return active.includes(id)?active.filter(x=>x!==id):active.length<3?[...active,id]:active; }); }

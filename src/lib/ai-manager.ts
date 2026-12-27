@@ -1,3 +1,4 @@
+import { exclusiveMarket } from "./players/market-ownership";
 import { visiblePlayer } from "./scouting";
 import { careerCatalog, resolveCatalogPlayer, resolveContractPlayer } from "./players/generation";
 import { AGING } from "../data/player-aging";
@@ -102,23 +103,26 @@ function score(player: Player, club: AIClub, count: number, day: number) {
 
 export type OpponentScout = { shootingGap: number; attack: number; defense: number; overall: number; trailing?: boolean };
 
-export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): AIClub {
+export type RecruitmentTurn={blocked:ReadonlySet<string>;maxSignings:number;economical?:boolean};
+export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, turn?:RecruitmentTurn): AIClub {
   let team = club;
   const available = careerCatalog(club);
-  if (team.contracts.length < ROSTER_SIZE) {
+  if (team.contracts.length < ROSTER_SIZE && (!exclusiveMarket(club)||turn)) {
+    const candidates=turn?available.filter(p=>!turn.blocked.has(p.id)):available;
     const calendar = { version: 1 as const, day, teamEnergy: club.teamEnergy, matchDays: [] };
     const pool = new Set(team.contracts.map(c => c.playerId));
     let slots = 6 - team.contracts.reduce((n, c) => n + foreign(resolveContractPlayer(c)!), 0);
-    const rank = (count: number) => available.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day) }))
+    const rank = (count: number) => candidates.map(p => ({ p, score: score(visiblePlayer(club,p), club, count, day) }))
       .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id)).map(row => row.p);
-    const supply = club.generation ? [...available].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
-    const first = rank(0), bench = club.manager.archetype === "star" ? rank(5) : first;
-    for (let count = team.contracts.length; count < ROSTER_SIZE; count++) {
+    const supply = club.generation || turn ? [...candidates].sort((a,b)=>total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : signingPools[club.economyRules ?? 1];
+    const first = turn?.economical ? [...supply].sort((a,b)=>playerSigningTerms(club,a).monthlyWageEUR-playerSigningTerms(club,b).monthlyWageEUR || total(a,club.economyRules)-total(b,club.economyRules) || a.id.localeCompare(b.id)) : rank(0), bench = club.manager.archetype === "star"&&!turn?.economical ? rank(5) : first;
+    const limit=turn?Math.min(ROSTER_SIZE,team.contracts.length+turn.maxSignings):ROSTER_SIZE;
+    for (let count = team.contracts.length; count < limit; count++) {
       const room = financialSummary(team);
       const ranking = count < 5 ? first : bench;
       const emergency = !!club.seasonAccounting && count < MATCHDAY_RULES.minimumPlayers;
       const need = (emergency ? MATCHDAY_RULES.minimumPlayers : ROSTER_SIZE) - count - 1;
-      const chosen = ranking.find(p => {
+      const selectable=(need:number,protectBuffer=true)=>ranking.find(p => {
         if (pool.has(p.id) || foreign(p) > slots || !signingAssessment({ ...team, calendar }, p).allowed) return false;
         let remaining = slots - foreign(p), cost = total(p, club.economyRules), wages = playerSigningTerms(club, p).monthlyWageEUR, found = 0;
         for (const candidate of supply) {
@@ -127,9 +131,10 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
             || club.lifecycleStart !== undefined && !canSignAgain(team, candidate.id, day)) continue;
           remaining -= foreign(candidate); cost += total(candidate, club.economyRules); wages += playerSigningTerms(club, candidate).monthlyWageEUR; found++;
         }
-        const buffer = !emergency && team.manager.archetype === "budget" ? 210000 : 0;
+        const buffer = protectBuffer && !emergency && team.manager.archetype === "budget" ? 210000 : 0;
         return found === need && cost <= room.uncommittedCashEUR - buffer && wages + room.budgetedMonthlyPayrollEUR <= room.monthlyWageCapacityEUR;
       });
+      const chosen=selectable(need)??(turn&&count<ROSTER_SIZE?selectable(need,false)??selectable(0,false):undefined);
       if (!chosen) break;
       const { calendar: discarded, ...signed } = signPlayer({ ...team, calendar }, chosen);
       void discarded;
@@ -176,8 +181,8 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout): 
   return { ...team, confirmedMatchday: ids, tactics: plan };
 }
 
-export function createAI(careerId: string, clubId: string, season: string, index: number, day: number, economyRules?: EconomyRules): AIClub {
+export function createAI(careerId: string, clubId: string, season: string, index: number, day: number, economyRules?: EconomyRules, generation?:AIClub["generation"]): AIClub {
   return prepareAI({ careerId, clubId, season, revision: 0, budgetEur: INITIAL_BUDGET_EUR, initialBudgetEur: INITIAL_BUDGET_EUR,
     contracts: [], transactions: [], confirmedMatchday: [], tactics: emptyTactics(), teamEnergy: 90,
-    manager: managerFor(careerId, clubId, index), ...(economyRules ? { economyRules } : {}) }, day);
+    manager: managerFor(careerId, clubId, index), ...(economyRules ? { economyRules } : {}), ...(generation?{ generation }:{}) }, day);
 }

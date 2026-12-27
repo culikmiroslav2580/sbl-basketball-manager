@@ -19,7 +19,7 @@ import { cannotField } from "../players/roster";
 import { unavailable } from "../players/wellbeing-state";
 import { WELLBEING } from "../../data/player-wellbeing";
 import { resolveFixture } from "./fixture-result";
-import { MATCH_ENGINE_VERSION } from "./engine";
+import { engineVersionFor } from "./engine-version";
 
 export function matchReadiness(career: CampaignCareer, catalog: Player[]) {
   catalog = withGenerated(career,catalog);
@@ -53,13 +53,13 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   const opponent = rival && prepareAI(rival, day);
   const guest = opponent ? opponent.confirmedMatchday.length ? matchTeam(opponent, careerCatalog(opponent), !fixture.home) : null : undefined;
   const { administrative, events, opponentPlayers, opponentSettings, ...simulated } = resolveFixture(host, guest,
-    `${career.careerId}:${fixture.fixtureId}:${MATCH_ENGINE_VERSION}`);
+    `${career.careerId}:${fixture.fixtureId}:${engineVersionFor(career)}`);
   const teamEnergyAfter = administrative ? ready.energy.team : host!.teamAfter(simulated.duration);
   const result = {
     ...fixture, ...simulated, ...(events ? { events } : {}), ...(opponentPlayers ? { opponentPlayers, opponentSettings: opponentSettings! } : {}),
     ...(administrative ? { administrative } : {}), wellbeingVersion: WELLBEING.version,
     playedAt: now, availableAt: now + 1,
-    engineVersion: MATCH_ENGINE_VERSION, catalogVersion: host?.participants[0].player.catalogVersion ?? career.catalogVersion,
+    engineVersion: engineVersionFor(career), catalogVersion: host?.participants[0].player.catalogVersion ?? career.catalogVersion,
     teamEnergyBefore: ready.energy.team, teamEnergyAfter,
   };
   const contracts = applyMatchDevelopment(career.contracts, result.players, day);

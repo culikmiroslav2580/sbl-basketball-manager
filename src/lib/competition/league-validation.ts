@@ -1,3 +1,4 @@
+import { engineVersionFor } from "../simulation/engine-version";
 import { allContracts } from "../players/contract-history";
 import { validAdministrative } from "../simulation/fixture-result";
 import { WELLBEING } from "../../data/player-wellbeing";
@@ -5,7 +6,7 @@ import type { CampaignCareer } from "../career-state";
 import { isGameDay } from "../game-calendar";
 import { matchNet } from "../game-world";
 import { TACTICS_OPTIONS } from "../tactics";
-import { competitionId, firstRounds, gamesPerRound, leagueClubIds, leagueFixtures, LEAGUE_RULES, leagueStandings, totalRounds } from "./league-rules";
+import { competitionId, firstRounds, gamesPerRound, leagueClubIds, leagueFixtures, leagueStandings, totalRounds } from "./league-rules";
 import { POSTSEASON_RULES, postseasonView, validPostseasonStart } from "./postseason";
 import { eventKinds, leagueScores, type LeagueGame, type LeagueLine, type LeagueState } from "./league-state";
 
@@ -40,7 +41,7 @@ export function competitionIncome(games: readonly {homeId: string; awayId: strin
 }
 
 export function validLeague(career: CampaignCareer, league: LeagueState) {
-  if (!league || league.version !== 1 || league.competitionId !== competitionId(career.season) || league.engineVersion !== LEAGUE_RULES.engineVersion
+  if (!league || league.version !== 1 || league.competitionId !== competitionId(career.season) || league.engineVersion !== engineVersionFor(career)
     || !career.world || !career.economy?.placement || career.simulation?.results.length !== 20
     || !isGameDay(league.startDay) || league.startDay <= career.calendar.matchDays.at(-1)!
     || !int(league.nextRound, 1, totalRounds + 1) || !Array.isArray(league.finalSeeds) || !Array.isArray(league.games)

@@ -32,7 +32,7 @@ function recoverAndTrain(career: CampaignCareer, day: number, playing: ReadonlyS
   const contracts = recoverPlayers(career, day, recovery.player);
   return {
     ...career,
-    ...(career.world ? { world: runWorldDay(career.world, day, playing) } : {}),
+    ...(career.world ? { world: runWorldDay(career.world, day, playing,career) } : {}),
     calendar: { ...career.calendar, day, teamEnergy: Math.min(MAX_ENERGY, career.calendar.teamEnergy + recovery.team) },
     contracts: trainContracts({ ...career, contracts }, day, matchday),
   };

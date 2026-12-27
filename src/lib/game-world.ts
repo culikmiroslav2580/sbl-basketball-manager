@@ -1,3 +1,6 @@
+import { exclusiveMarket,ownershipIndex } from "./players/market-ownership";
+import { stableHash } from "./players/ratings";
+import { recruitmentPlan } from "./players/recruitment-plan";
 import { graduateAI } from "./ai-graduation";
 import { aiAcademyDay } from "./ai-academy";
 import { scoutDay } from "./ai-scouting";
@@ -16,7 +19,7 @@ import { resolveFixture, type Administrative } from "./simulation/fixture-result
 import { afterMatch, recoverPlayers } from "./players/wellbeing";
 import { unavailable } from "./players/wellbeing-state";
 import { WELLBEING } from "../data/player-wellbeing";
-import { MATCH_ENGINE_VERSION } from "./simulation/engine";
+import { engineVersionFor } from "./simulation/engine-version";
 import { aiTrainingPlan } from "./players/ai-training";
 import { applyMatchDevelopment, trainContracts } from "./players/training";
 import { matchTeam } from "./simulation/team";
@@ -40,20 +43,49 @@ export type GameWorld = {
   games: AILeagueResult[];
 };
 
-export function createWorld(career: Pick<CampaignCareer, "careerId" | "clubId" | "season" | "calendar" | "simulation" | "economyRules">): GameWorld {
-  return { version: 1, startsAfterRound: career.simulation?.results.length ?? 0, games: [],
+export function createWorld(career: CampaignCareer): GameWorld {
+  const world:GameWorld={ version: 1, startsAfterRound: career.simulation?.results.length ?? 0, games: [],
     clubs: clubs.filter(club => club.id !== career.clubId).map((club, index) =>
-      createAI(career.careerId, club.id, career.season, index, career.calendar.day, career.economyRules)) };
+      createAI(career.careerId, club.id, career.season, index, career.calendar.day, career.economyRules,exclusiveMarket(career)?career.generation:undefined)) };
+  if(!exclusiveMarket(career))return world;
+  // Protect an affordable complete user roster during the opening AI draft.
+  // Reserve only at initial allocation: all remaining free agents enter the common market.
+  const reserve=new Set(recruitmentPlan(career,12).candidates.map(row=>row.player.id));
+  const draft=recruitExclusive(world,career,career.calendar.day,12,reserve);
+  // In rare seeds, competitors can consume the inexpensive players another manager
+  // was counting on. Retry the opening from zero, prioritizing affordable contracts.
+  return draft.clubs.every(team=>team.contracts.length===12)?draft:recruitExclusive(world,career,career.calendar.day,12,reserve,true);
 }
 
-export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<string>): GameWorld {
-  return { ...world, clubs: world.clubs.map(team => {
+/** One purchase per club per pass, rotating priority each pass/day. All clubs share a live lock. */
+export function recruitExclusive(world:GameWorld,user:Pick<CampaignCareer,"clubId"|"contracts"|"departed"|"careerId">,day:number,passes=1,reserve:ReadonlySet<string>=new Set(),economical=false):GameWorld {
+  const clubs=[...world.clubs];
+  const index=ownershipIndex([user,...clubs]);
+  const blocked=new Set([...index.owners.keys(),...index.retired,...reserve]);
+  for(let pass=0;pass<passes;pass++){
+    let acquired=0;
+    const offset=(stableHash(user.careerId)+day+pass)%clubs.length;
+    for(let i=0;i<clubs.length;i++){
+      const n=(offset+i)%clubs.length,team=clubs[n];
+      if(team.contracts.length>=12)continue;
+      const next=prepareAI(team,day,undefined,{blocked,maxSignings:1,economical});
+      for(const row of next.contracts)if(!blocked.has(row.playerId)){blocked.add(row.playerId);acquired++;}
+      clubs[n]=next;
+    }
+    if(!acquired)break;
+  }
+  return {...world,clubs};
+}
+
+export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<string>, user?:CampaignCareer): GameWorld {
+  const recovered={ ...world, clubs: world.clubs.map(team => {
     const club = aiAcademyDay(hireAIStaff(scoutDay(expireStaff(payClub(team, day), day),day), day),day);
     const recovery = recoveryRates(club, playing.has(club.clubId));
     const contracts = recoverPlayers(club, day, recovery.player);
     const trained = trainContracts({ ...club, contracts }, day, playing.has(club.clubId), aiTrainingPlan(club, day));
     return prepareAI(graduateAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team), contracts: trained }, day), day);
   }) };
+  return user&&exclusiveMarket(user)?recruitExclusive(recovered,user,day):recovered;
 }
 
 export const compactLine = (row: MatchPlayer): CompactLine =>
@@ -100,7 +132,7 @@ export function playBackgroundGames(career: CampaignCareer, world: GameWorld, ro
     // A legacy scheduling stage can contain the bye round as well. Re-evaluate the rotation after any earlier match.
     const host = home.confirmedMatchday.length ? matchTeam(home, careerCatalog(home), true) : null;
     const guest = away.confirmedMatchday.length ? matchTeam(away, careerCatalog(away), false) : null;
-    const result = resolveFixture(host, guest, `${career.careerId}:${fixture.id}:${MATCH_ENGINE_VERSION}`);
+    const result = resolveFixture(host, guest, `${career.careerId}:${fixture.id}:${engineVersionFor(career)}`);
     const own = result.players, opponent = result.opponentPlayers ?? [];
     const won = result.ownScore > result.opponentScore;
     const administrative = !!result.administrative;

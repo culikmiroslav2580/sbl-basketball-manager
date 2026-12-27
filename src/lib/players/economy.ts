@@ -1,3 +1,4 @@
+import { exclusiveMarket, EXCLUSIVE_ROSTER_CAP, otherClubOwner, retiredInWorld, type MarketContext } from "./market-ownership";
 import { generatedInCareer, resolveCatalogPlayer, type GenerationContext } from "./generation";
 import { hasRetired } from "./lifecycle";
 import type { SeasonPeriod } from "../competition/season-period";
@@ -45,7 +46,7 @@ export function financialSummary(career: EconomyRuleState & SeasonPeriod & { bud
   };
 }
 
-export function signingAssessment(career: Parameters<typeof financialSummary>[0] & GenerationContext, player: Player) {
+export function signingAssessment(career: Parameters<typeof financialSummary>[0] & GenerationContext & MarketContext, player: Player) {
   if (player.id.startsWith("gen1-") && generatedInCareer(career,player.id)) player = resolveCatalogPlayer(player.id)!;
   const current = financialSummary(career);
   const { feeEUR, monthlyWageEUR } = playerSigningTerms(career, player);
@@ -56,7 +57,10 @@ export function signingAssessment(career: Parameters<typeof financialSummary>[0]
   const reasons: string[] = [];
   if (player.id.startsWith("youth1:")) reasons.push("Odchovanci podpisujú prvú zmluvu cez vlastnú akadémiu.");
   if (player.id.startsWith("gen1-") && !generatedInCareer(career,player.id)) reasons.push("Talent nepatrí do hráčskeho trhu tejto kariéry.");
+  if (exclusiveMarket(career)&&career.contracts.length>=EXCLUSIVE_ROSTER_CAP) reasons.push("Klub už má 12 hráčov pod zmluvou.");
   if (career.contracts.some((c) => c.playerId === player.id)) reasons.push("Hráč už je na tvojej súpiske.");
+  if (otherClubOwner(career,player.id)) reasons.push("Hráč má platnú zmluvu s iným klubom v tejto kariére.");
+  if (retiredInWorld(career,player.id)) reasons.push("Hráč ukončil kariéru v tomto hernom svete.");
   if (hasRetired(career, player.id)) reasons.push("Hráč v tomto klube ukončil hernú kariéru.");
   else if (!canSignAgain(career, player.id, career.calendar?.day ?? career.payroll?.through)) reasons.push("Opätovný podpis je možný až po uplynutí ochrannej lehoty.");
   if (current.unpaidWagesEUR > 0) reasons.push("Klub musí najskôr vyrovnať dlžné mzdy.");

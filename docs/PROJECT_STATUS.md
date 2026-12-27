@@ -197,3 +197,7 @@ Hlavný prehľad vedie používateľa k ďalšiemu kroku, predzápasová obrazov
 ## Singleplayer · Analýza mužstva, tréning a sezónne výkony
 
 Manažér vidí pokrytie piatich prirodzených pozícií, môže porovnať troch hráčov vrátane nákladov na zmluvy a uložiť platnú prirodzenú päťku. Sedemdňový tréningový plán pridáva odporúčanie regenerácie podľa existujúcich pravidiel záťaže. Prehľad sezóny zobrazuje bilanciu, formu, postupovú zónu aj klubové rekordy z uložených zápasov. [Pravidlá a overenie](ROSTER_INTELLIGENCE.md).
+
+## Singleplayer · Spoločný trh a pozičné zápasy
+
+Nové lokálne kariéry používajú výlučné vlastníctvo hráča, spoločný voľný trh s rotujúcim AI náborom, rozšírený fiktívny model hráčov a verziovaný zápasový engine 0.4-position s pozičnou penalizáciou a základnou výhodou vlastnej palubovky. Existujúce kariéry zostávajú na predchádzajúcich pravidlách; nezmenený online režim a karty. [Pravidlá, obmedzenia a reprodukcia](EXCLUSIVE_MARKET.md).

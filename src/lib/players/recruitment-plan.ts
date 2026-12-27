@@ -2,6 +2,7 @@ import { CURRENT_ECONOMY_RULES } from "../../data/economy-calibration";
 import type { CampaignCareer } from "../career-state";
 import { financialSummary, signingAssessment } from "./economy";
 import { careerCatalog, withOwned } from "./generation";
+import { exclusiveAvailable } from "./market-ownership";
 import { marketCatalog } from "./market-rounds";
 import { availableMatchday, gameForeignStatus, MATCHDAY_RULES } from "./roster";
 import { POSITIONS, type Player } from "./types";
@@ -40,7 +41,7 @@ export function recruitmentPlan(career: CampaignCareer, target: RecruitmentTarge
   const needed = Math.max(0, target - availableIds.length);
   const budget = Math.max(0, finance.uncommittedCashEUR);
   const wageRoom = Math.max(0, finance.monthlyWageCapacityEUR - finance.budgetedMonthlyPayrollEUR);
-  const candidates: Candidate[] = (needed ? marketCatalog(career, catalog) : []).flatMap(player => {
+  const candidates: Candidate[] = (needed ? marketCatalog(career, exclusiveAvailable(career,catalog)) : []).flatMap(player => {
     if (player.injuryStatus === "injured") return [];
     const assessment = signingAssessment(state, player);
     const foreign = Number(gameForeignStatus(player) !== "domestic");

@@ -7,9 +7,9 @@ import { playerEnergyCost } from "./energy";
 import { seededRandom } from "./random";
 import type { MatchEvent, MatchPeriod, MatchPlayer } from "./types";
 
-export const MATCH_ENGINE_VERSION = "sbl-match-0.3";
-export type Participant = { player: Player; minutes: number; energy: number; instanceId?: string };
-export type Bonuses = ReturnType<typeof clubBonuses> & { home: boolean };
+export { MATCH_ENGINE_VERSION, POSITION_ENGINE_VERSION, engineVersionFor } from "./engine-version";
+export type Participant = { player: Player; minutes: number; energy: number; instanceId?: string; positionPenalty?:number };
+export type Bonuses = ReturnType<typeof clubBonuses> & { home: boolean; baselineHomeBonus?:number };
 type Line = ReturnType<typeof boxScore>;
 type Possession = Pick<MatchEvent, "kind" | "points">;
 type Random = () => number;
@@ -32,17 +32,18 @@ function prepareSide({ participants, settings, bonuses }: Side) {
     || new Set(participants.map(p => p.player.id)).size !== participants.length
     || participants.reduce((sum, p) => sum + p.minutes, 0) !== 200
     || participants.some(p => !Number.isInteger(p.minutes) || p.minutes < 0 || p.minutes > 40
-      || !Number.isFinite(p.energy) || p.energy < 1 || p.energy > 99)) throw new Error("Neplatná rotácia pre simuláciu.");
+      || !Number.isFinite(p.energy) || p.energy < 1 || p.energy > 99
+      || p.positionPenalty!==undefined&&(!Number.isFinite(p.positionPenalty)||p.positionPenalty<0||p.positionPenalty>11))) throw new Error("Neplatná rotácia pre simuláciu.");
 
-  const roster = participants.filter(p => p.minutes > 0).map(({ player, minutes, energy, instanceId }) => {
+  const roster = participants.filter(p => p.minutes > 0).map(({ player, minutes, energy, instanceId, positionPenalty }) => {
     const row: MatchPlayer = {
       ...(instanceId ? { instanceId } : {}), playerId: player.id, fullName: player.fullName, plannedMinutes: minutes, minutes,
       points: 0, twoMade: 0, twoAttempted: 0, threeMade: 0, threeAttempted: 0, freeMade: 0, freeAttempted: 0,
       rebounds: 0, assists: 0, turnovers: 0, steals: 0, blocks: 0, energyBefore: energy, energyAfter: energy,
     };
-    return { player, row, habits: matchTendencies(player), cost: playerEnergyCost(player, minutes, settings, bonuses?.playerEnergyReduction) };
+    return { player, row, positionPenalty:positionPenalty??0, habits: matchTendencies(player), cost: playerEnergyCost(player, minutes, settings, bonuses?.playerEnergyReduction) };
   });
-  const homeBonus = bonuses?.home ? bonuses.homeShootingBonus : 0;
+  const homeBonus = bonuses?.home ? bonuses.homeShootingBonus+(bonuses.baselineHomeBonus??0) : 0;
   const intensity = settings.intensity === "high" ? 1 : settings.intensity === "conserve" ? -1 : 0;
   const style = settings.offense === "threes" ? .105 : settings.offense === "inside" ? -.105 : 0;
   const zone = settings.defense === "zone";
@@ -51,7 +52,8 @@ function prepareSide({ participants, settings, bonuses }: Side) {
     const bonus = key === "passing" || key === "basketballIQ" ? bonuses?.coaching
       : key === "ballHandling" || key === "teamwork" ? bonuses?.academy : 0;
     const energy = Math.max(1, entry.row.energyBefore - progress * entry.cost);
-    return Math.min(99, entry.player.attributes[key].value + (bonus ?? 0)) - (90 - energy) * .19;
+    const roleCost=key==="freeThrows"||key==="stamina"?0:key==="teamwork"||key==="basketballIQ"?entry.positionPenalty*.6:entry.positionPenalty;
+    return Math.min(99, entry.player.attributes[key].value + (bonus ?? 0)) - (90 - energy) * .19 - roleCost;
   };
   const average = (key: AttributeKey, progress: number) =>
     roster.reduce((total, entry) => total + entry.row.plannedMinutes * ability(entry, key, progress), 0) / 200;

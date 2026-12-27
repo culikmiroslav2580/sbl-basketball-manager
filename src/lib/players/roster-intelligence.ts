@@ -4,6 +4,7 @@ import { visiblePlayer } from "../scouting";
 import { signingAssessment } from "./economy";
 import { careerCatalog, careerRosterCatalog } from "./generation";
 import { currentProfile } from "./instances";
+import { exclusiveAvailable } from "./market-ownership";
 import { marketCatalog } from "./market-rounds";
 import { resolvePotential } from "./potential";
 import { automaticRotation, emptyTactics, validateTactics } from "../tactics";
@@ -97,7 +98,7 @@ export function marketDecision(career: CampaignCareer, player: Player) {
 /** Shortlist considers only current market, shown scouting values and individual legal signing terms. */
 export function recruitmentTargets(career: CampaignCareer, position: Position, limit=3) {
   const owned=new Set(career.contracts.map(c=>c.playerId));
-  return marketCatalog(career,careerCatalog(career)).filter(p=>!owned.has(p.id)&&p.positions.includes(position)&&p.injuryStatus!=="injured")
+  return marketCatalog(career,exclusiveAvailable(career,careerCatalog(career))).filter(p=>!owned.has(p.id)&&p.positions.includes(position)&&p.injuryStatus!=="injured")
     .map(p=>marketDecision(career,p)).filter(row=>row.terms.allowed)
     .sort((a,b)=>b.player.overallRating-a.player.overallRating||a.terms.totalCostEUR-b.terms.totalCostEUR||a.player.id.localeCompare(b.player.id)).slice(0,limit);
 }
