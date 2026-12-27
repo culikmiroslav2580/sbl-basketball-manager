@@ -20,7 +20,7 @@ import { stableHash } from "./ratings";
 import { playerWellbeing, unavailable } from "./wellbeing-state";
 
 type Team = Pick<CampaignCareer, "clubId" | "contracts" | "departed" | "transferStartDay" | "budgetEur" | "initialBudgetEur"
-  | "season" | "generation" | "seasonOpening" | "seasonAccounting" | "staff" | "economyRules" | "payroll" | "confirmedMatchday" | "tactics">;
+  | "season" | "generation" | "matchRules" | "seasonOpening" | "seasonAccounting" | "staff" | "economyRules" | "payroll" | "confirmedMatchday" | "tactics">;
 type Action = "list" | "withdraw" | "reject" | "accept" | "release" | "extend";
 
 function activated<T extends Team>(team: T, day: number): T {
@@ -99,8 +99,8 @@ function rotate<T extends Team>(team: T): T {
   if (confirmedMatchday.length < MATCHDAY_RULES.minimumPlayers) return { ...team, confirmedMatchday: [], tactics };
   tactics.settings = team.tactics?.settings ?? tactics.settings;
   const energy = Object.fromEntries(team.contracts.map(row => [row.playerId, row.fitness]));
-  tactics.starters = recommendStarters(confirmedMatchday, catalog, energy);
-  tactics.rotation = automaticRotation(tactics.starters, confirmedMatchday, "rest", energy);
+  tactics.starters = recommendStarters(confirmedMatchday, catalog, energy,team.matchRules===2);
+  tactics.rotation = automaticRotation(tactics.starters, confirmedMatchday, "rest", energy,team.matchRules===2?catalog:undefined);
   return { ...team, confirmedMatchday, tactics };
 }
 

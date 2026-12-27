@@ -52,8 +52,8 @@ export function repairMatchday(career: CampaignCareer, catalog: Player[]) {
   const profiles = catalog.filter(player => selected.has(player.id)).map(player => currentProfile(player, roster.get(player.id)!.instance));
   const energy = Object.fromEntries([...roster].map(([id, contract]) => [id, contract.fitness]));
   const plan = emptyTactics();
-  plan.starters = recommendStarters(ids, profiles, energy);
-  plan.rotation = automaticRotation(plan.starters, ids, "rest", energy);
+  plan.starters = recommendStarters(ids, profiles, energy,career.matchRules===2);
+  plan.rotation = automaticRotation(plan.starters, ids, "rest", energy,career.matchRules===2?profiles:undefined);
   plan.settings = career.tactics?.settings ?? plan.settings;
   return saveTactics({ ...career, confirmedMatchday: ids }, plan, catalog);
 }

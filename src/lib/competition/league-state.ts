@@ -5,7 +5,7 @@ import type { CampaignCareer } from "../career-state";
 import type { MatchEvent, MatchPlayer, MatchResult } from "../simulation/types";
 import { competitionId, LEAGUE_RULES, firstRounds, leagueFixtures, leagueStandings, totalRounds, qualification, type SeasonPhase } from "./league-rules";
 
-export type LeagueLine = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+export type LeagueLine = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?];
 export type ReplayEvent = [number, number, number, number, number, number];
 export type LeagueGame = {
   id: string;
@@ -27,9 +27,13 @@ export type LeagueGame = {
 export type LeagueState = { version: 1; competitionId: string; engineVersion: string; startDay: number; nextRound: number; finalSeeds: string[]; games: LeagueGame[] };
 type LeagueCareer = Pick<CampaignCareer, "season" | "clubId" | "careerId" | "standingsSeed" | "league">;
 
-export const line = (p: MatchPlayer): LeagueLine => [p.playerId,p.plannedMinutes,p.points,p.assists,p.rebounds,p.steals,p.blocks,p.turnovers,
-  p.twoMade,p.twoAttempted,p.threeMade,p.threeAttempted,p.freeMade,p.freeAttempted,p.energyBefore,p.energyAfter];
-export const eventKinds: MatchEvent["kind"][] = ["turnover","freeThrows","two","three","putback","miss","decider"];
+export function line(p:MatchPlayer):LeagueLine {
+  const result:LeagueLine=[p.playerId,p.plannedMinutes,p.points,p.assists,p.rebounds,p.steals,p.blocks,p.turnovers,
+    p.twoMade,p.twoAttempted,p.threeMade,p.threeAttempted,p.freeMade,p.freeAttempted,p.energyBefore,p.energyAfter];
+  if(p.rotationVersion===1)result[16]=p.minutes;
+  return result;
+}
+export const eventKinds: MatchEvent["kind"][] = ["turnover","freeThrows","two","three","putback","miss","decider","freeThrows3","andOneTwo","andOneThree","bonusThrows"];
 export function leagueScores(career: Pick<LeagueCareer, "season" | "league">, league = career.league) {
   if (!league) return [];
   const fixtures = new Map(leagueFixtures(career.season, league.startDay, league.finalSeeds).map(f => [f.id, f]));

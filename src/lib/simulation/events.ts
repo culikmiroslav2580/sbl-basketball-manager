@@ -10,7 +10,7 @@ export function validMatchEvents(result: Pick<MatchResult, "events" | "players" 
   for (const event of result.events) {
     if (!event || typeof event !== "object" || !Number.isInteger(event.period) || event.period < 0 || event.period >= totals.length || event.period < previousPeriod || event.period > previousPeriod+1 || !Number.isInteger(event.elapsedSeconds) || event.elapsedSeconds < 0 || event.elapsedSeconds > (event.period < 4 ? 600 : 300) || (event.period === previousPeriod && event.elapsedSeconds < previousSeconds) || !["own","opponent"].includes(event.side)) return false;
     if (event.period > previousPeriod && previousSeconds !== (previousPeriod < 4 ? 600 : 300)) return false;
-    const allowed: Record<MatchEvent["kind"], readonly number[]> = { turnover:[0], freeThrows:[0,1,2], two:[2], three:[3], putback:[2], miss:[0], decider:[1] };
+    const allowed: Record<MatchEvent["kind"], readonly number[]> = { turnover:[0], freeThrows:[0,1,2], two:[2], three:[3], putback:[2], miss:[0], decider:[1],freeThrows3:[0,1,2,3],andOneTwo:[2,3],andOneThree:[3,4],bonusThrows:[0,1,2] };
     if (!Object.hasOwn(allowed,event.kind) || !allowed[event.kind].includes(event.points)) return false;
     const rows = event.side === "own" ? result.players : result.opponentPlayers;
     if (rows) {
@@ -33,6 +33,6 @@ export function eventDescription(event: MatchEvent, result: Pick<MatchResult,"pl
   const club = own ? ownName : opponentName;
   const row = (own ? result.players : result.opponentPlayers)?.find(player => player.playerId === event.playerId && player.instanceId === event.instanceId);
   const actor = row ? (result.opponentPlayers ? `${row.fullName} · ${club}` : row.fullName) : club;
-  const action:Record<MatchEvent["kind"],string>={turnover:"strata lopty",freeThrows:`trestné hody, ${event.points} z 2`,two:"úspešná streľba za dva body",three:"úspešná trojka",putback:"úspešné zakončenie po útočnom doskoku",miss:"útok bez bodov",decider:"rozhodujúci trestný hod po limite predĺžení"};
+  const action:Record<MatchEvent["kind"],string>={turnover:"strata lopty",freeThrows:`trestné hody, ${event.points} z 2`,two:"úspešná streľba za dva body",three:"úspešná trojka",putback:"úspešné zakončenie po útočnom doskoku",miss:"útok bez bodov",decider:"rozhodujúci trestný hod po limite predĺžení",freeThrows3:`trestné hody, ${event.points} z 3`,andOneTwo:`dvojka s faulom, ${event.points} bodov`,andOneThree:`trojka s faulom, ${event.points} body`,bonusThrows:`trestné hody po tímovom faule, ${event.points} z 2`};
   return `${actor}: ${action[event.kind]}.`;
 }

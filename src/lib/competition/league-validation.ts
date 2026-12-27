@@ -14,15 +14,16 @@ const int = (v: unknown, min: number, max: number) => typeof v === "number" && N
 const rules = (settings: Record<string, unknown> | undefined) => !!settings &&
   Object.entries(TACTICS_OPTIONS).every(([key, options]) => options.some(option => option.value === settings[key]));
 
-function validLines(lines: LeagueLine[], ids: Set<string>, score: number) {
+function validLines(lines: LeagueLine[], ids: Set<string>, score: number,duration:number,live:boolean) {
   return Array.isArray(lines) && lines.length >= 5 && lines.length <= 12
     && new Set(lines.map(row => row?.[0])).size === lines.length
-    && lines.every(row => Array.isArray(row) && row.length === 16 && ids.has(row[0])
-      && int(row[1], 1, 40) && row.slice(2, 14).every(n => int(n, 0, 1000))
+    && lines.every(row => Array.isArray(row) && row.length === (live?17:16) && ids.has(row[0])
+      && int(row[1], 1, 40) && (!live || int(row[16],1,duration) && (duration!==40||row[16]===row[1])) && row.slice(2, 14).every(n => int(n, 0, 1000))
       && int(row[14], 1, 99) && int(row[15], 1, row[14])
       && row[8] <= row[9] && row[10] <= row[11] && row[12] <= row[13]
       && row[2] === 2 * row[8] + 3 * row[10] + row[12])
     && lines.reduce((n, row) => n + row[1], 0) === 200
+    && (!live||lines.reduce((n,row)=>n+(row[16]??0),0)===5*duration)
     && lines.reduce((n, row) => n + row[2], 0) === score;
 }
 
@@ -78,8 +79,8 @@ function validBoxScores(career: CampaignCareer, entries: readonly {fixture: {id:
         || !Array.isArray(game.home) || game.home.length || !Array.isArray(game.away) || game.away.length || game.replay !== undefined) return false;
       continue;
     }
-    if (!int(game.duration, 40, 80) || game.duration % 5 || !validLines(game.home, rosters.get(fixture.homeId)!, game.homeScore)
-      || !validLines(game.away, rosters.get(fixture.awayId)!, game.awayScore)) return false;
+    if (!int(game.duration, 40, 80) || game.duration % 5 || !validLines(game.home, rosters.get(fixture.homeId)!, game.homeScore,game.duration,career.matchRules===2)
+      || !validLines(game.away, rosters.get(fixture.awayId)!, game.awayScore,game.duration,career.matchRules===2)) return false;
     const userHome = fixture.homeId === career.clubId;
     const replay = game.replay;
     if (!!replay !== (userHome || fixture.awayId === career.clubId)) return false;
@@ -96,8 +97,8 @@ function validBoxScores(career: CampaignCareer, entries: readonly {fixture: {id:
       const [period, second, side, kind, points, actor] = event;
       if (!int(period, lastPeriod, Math.min(last, lastPeriod + 1)) || !int(second, 0, period < 4 ? 600 : 300)
         || (period === lastPeriod ? second < lastSecond : lastSecond !== (lastPeriod < 4 ? 600 : 300))
-        || !int(side, 0, 1) || !int(kind, 0, eventKinds.length - 1) || !int(actor, 0, rows[side].length - 1)
-        || ![[0], [0,1,2], [2], [3], [2], [0], [1]][kind].includes(points)) return false;
+        || !int(side, 0, 1) || !int(kind, 0, career.matchRules===2?eventKinds.length-1:6) || !int(actor, 0, rows[side].length - 1)
+        || ![[0], [0,1,2], [2], [3], [2], [0], [1], [0,1,2,3], [2,3], [3,4], [0,1,2]][kind].includes(points)) return false;
       totals[side][actor] += points;
       lastPeriod = period; lastSecond = second;
     }

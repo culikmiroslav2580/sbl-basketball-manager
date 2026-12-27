@@ -66,14 +66,14 @@ function validLines(lines: CompactLine[], club: AIClub, points: number, duration
     && lines.reduce((sum, line) => sum + line[2], 0) === points;
 }
 
-export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod & GenerationContext & { lifecycleStart?: number }): value is GameWorld {
+export function validWorld(value: unknown, careerId: string, clubId: string, season: string, results: MatchResult[], leagueIncome = new Map<string, number>(), day = 0, payrollStart?: number, sport?: CommercialCompetition, commercialStart?: number, transferStart?: number, economyRules?: 2, period?: SeasonPeriod & GenerationContext & { lifecycleStart?: number; matchRules?:2 }): value is GameWorld {
   const world = value as GameWorld;
   if (!world || world.version !== 1 || !integer(world.startsAfterRound, 0, results.length)
     || !Array.isArray(world.clubs) || world.clubs.length !== clubs.length - 1 || !Array.isArray(world.games)) return false;
   const byId = new Map(world.clubs.map(team => [team?.clubId, team]));
   if (!clubs.filter(club => club.id !== clubId).every(club => {
     const team = byId.get(club.id);
-    return team && team.economyRules === economyRules && team.lifecycleStart === period?.lifecycleStart
+    return team && team.economyRules === economyRules && team.lifecycleStart === period?.lifecycleStart && team.matchRules===period?.matchRules
       && JSON.stringify(team.generation) === JSON.stringify(period?.generation)
       && (period?.seasonAccounting ? validPeriod(team.seasonAccounting, day, team.seasonOpening)
         && JSON.stringify(team.seasonOpening) === JSON.stringify(period.seasonOpening)

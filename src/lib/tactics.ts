@@ -1,3 +1,4 @@
+import { positionOverall } from "./players/ratings";
 import type { CampaignCareer } from "./career-state";
 import { validateMatchday } from "./players/roster";
 import { POSITIONS, type Position, type Player } from "./players/types";
@@ -34,7 +35,7 @@ export function isTacticsPlan(value: unknown): value is TacticsPlan {
       return Object.keys(minutes).length === 5 && POSITIONS.every(role => typeof minutes[role] === "number" && Number.isInteger(minutes[role]) && minutes[role] >= 0 && minutes[role] <= 40);
     });
 }
-export function validateTactics(plan: TacticsPlan, career: Pick<CampaignCareer, "confirmedMatchday" | "contracts">, catalog: Player[]) {
+export function validateTactics(plan: TacticsPlan, career: Pick<CampaignCareer, "confirmedMatchday" | "contracts" | "matchRules">, catalog: Player[]) {
   const nomination = validateMatchday(career.confirmedMatchday, career.contracts, catalog);
   const errors = [...nomination.errors];
   const roleMinutes = emptyMinutes();
@@ -48,6 +49,7 @@ export function validateTactics(plan: TacticsPlan, career: Pick<CampaignCareer, 
   }
   const starterIds = POSITIONS.map(role => plan.starters[role]);
   if (new Set(starterIds.filter(Boolean)).size !== starterIds.filter(Boolean).length) errors.push("Jeden hráč nemôže obsadiť viac miest v základnej päťke.");
+  if(career.matchRules===2&&Object.entries(playerMinutes).some(([id,minutes])=>minutes===40&&!starterIds.includes(id)))errors.push("Hráč mimo základnej päťky môže mať najviac 39 minút, aby sa dalo dodržať úvodné rozostavenie.");
   for (const role of POSITIONS) {
     const id = plan.starters[role];
     if (!id) errors.push(`${role}: vyber hráča základnej päťky.`);
@@ -64,11 +66,27 @@ export function saveTactics(career: CampaignCareer, plan: TacticsPlan, catalog: 
 }
 
 /** Explicit manager recommendations; never writes factual player positions. */
-export function recommendStarters(ids: string[], catalog: Player[], energy: Record<string, number>) {
+export function recommendStarters(ids: string[], catalog: Player[], energy: Record<string, number>,advanced=false) {
   const starters = emptyTactics().starters;
   const used = new Set<string>();
   const rested = ids.filter(id => (energy[id] ?? 90) >= 35);
   const pool = rested.length >= 5 ? rested : ids;
+  if(advanced){
+    // Solve the whole five-role assignment, not a series of independent greedy picks.
+    const states=new Map<number,{score:number;slots:string[]}>([[0,{score:0,slots:POSITIONS.map(()=>"")}]]);
+    for(const id of [...new Set(pool)].sort()){
+      const p=catalog.find(row=>row.id===id);if(!p)continue;
+      for(const [mask,state] of [...states]){
+        for(const [index,role] of POSITIONS.entries()){
+          if(mask&(1<<index))continue;
+          const next=mask|(1<<index),score=state.score+positionOverall(p.attributes,role)*(.65+.35*(energy[id]??90)/99)+(p.positions.includes(role)?8:0);
+          if((states.get(next)?.score??-Infinity)>=score)continue;
+          const slots=[...state.slots];slots[index]=id;states.set(next,{score,slots});
+        }
+      }
+    }
+    const best=states.get(31);if(best)return Object.fromEntries(POSITIONS.map((role,i)=>[role,best.slots[i]])) as Record<Position,string>;
+  }
   for (const role of POSITIONS) {
     const candidates = pool.filter(id => !used.has(id) && catalog.some(p => p.id === id));
     candidates.sort((a, b) => {
@@ -86,12 +104,13 @@ export function recommendStarters(ids: string[], catalog: Player[], energy: Reco
 
 export type RotationPreference = "balanced" | "rest" | "strong";
 /** Cover 40 minutes per role, preserve five distinct starters and each player's 40-minute cap. */
-export function automaticRotation(starters: Record<Position, string>, ids: string[], preference: RotationPreference = "balanced", energy: Record<string, number> = {}): RotationRow[] {
+export function automaticRotation(starters: Record<Position, string>, ids: string[], preference: RotationPreference = "balanced", energy: Record<string, number> = {}, profiles?:readonly Player[]): RotationRow[] {
   const starterIds = POSITIONS.map(role => starters[role]);
   if (starterIds.some(id => !id || !ids.includes(id)) || new Set(starterIds).size !== 5) return [];
   const uniqueIds = Array.from(new Set(ids));
   const rows = uniqueIds.map(playerId => ({ playerId, minutes: emptyMinutes() }));
   const bench = uniqueIds.filter(id => !starterIds.includes(id) && (energy[id] ?? 90) >= 35);
+  const profileById=new Map(profiles?.map(p=>[p.id,p]));
   const target = bench.length ? preference === "rest" ? 24 : preference === "strong" ? 36 : 30 : 40;
   const total = (row: RotationRow) => POSITIONS.reduce((sum, role) => sum + row.minutes[role], 0);
   for (const role of POSITIONS) rows.find(row => row.playerId === starters[role])!.minutes[role] = target;
@@ -100,9 +119,14 @@ export function automaticRotation(starters: Record<Position, string>, ids: strin
     // Spread bench workload first, then use spare starter capacity when the bench is small.
     const order = [...bench, ...starterIds.filter(id => id !== starters[role]), starters[role]];
     while (remaining > 0) {
-      const available = order.map(id => rows.find(row => row.playerId === id)!).filter(row => total(row) < 40);
+      const available = order.map(id => rows.find(row => row.playerId === id)!).filter(row => total(row) < (profiles&&!starterIds.includes(row.playerId)?39:40));
       if (!available.length) throw new Error("Minúty sa nepodarilo rozdeliť.");
-      available.sort((a, b) => (bench.includes(a.playerId) ? 0 : 1) - (bench.includes(b.playerId) ? 0 : 1) || total(a) - total(b) || order.indexOf(a.playerId) - order.indexOf(b.playerId));
+      const merit=(row:RotationRow)=>{
+        const p=profileById.get(row.playerId);
+        return (p?positionOverall(p.attributes,role)*.35+(p.positions.includes(role)?11:0):0)-total(row)*.6+(energy[row.playerId]??90)*.03;
+      };
+      available.sort((a, b) => (bench.includes(a.playerId) ? 0 : 1) - (bench.includes(b.playerId) ? 0 : 1)
+        || (profiles?merit(b)-merit(a):total(a)-total(b)) || order.indexOf(a.playerId) - order.indexOf(b.playerId));
       available[0].minutes[role]++; remaining--;
     }
   }

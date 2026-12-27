@@ -59,6 +59,7 @@ export type CampaignCareer = EconomyRuleState & SeasonPeriod & {
   transferStartDay?: number;
   lifecycleStart?: number;
   generation?: GenerationState;
+  matchRules?: 2;
   transactions: SigningTransaction[];
   confirmedMatchday: string[];
   tactics?: TacticsPlan;
@@ -101,7 +102,7 @@ export function createCampaign(clubId: string, careerId?: string, startedAt?: st
 /** Current local career rules; historical saves and server club aggregates remain unchanged. */
 export function createSingleplayerBase(clubId:string,careerId?:string,startedAt?:string):CampaignCareer {
   const base=createBaseCampaign(clubId,careerId,startedAt);
-  return {...base,generation:newExclusiveGeneration(base.careerId)};
+  return {...base,generation:newExclusiveGeneration(base.careerId),matchRules:2};
 }
 
 export function initializeWorld(career: CampaignCareer): CampaignCareer {
@@ -152,6 +153,7 @@ export function parseCampaign(raw: string | null, shared?: SharedCareerCompetiti
     const transferClub = data as unknown as CampaignCareer;
     if (data.generation !== undefined && !validGeneration(data.generation, data.season)) return null;
     if (exclusiveMarket(transferClub) && (shared || !data.world)) return null;
+    if (data.matchRules !== undefined && (data.matchRules !== 2 || !exclusiveMarket(transferClub) || shared)) return null;
     if (data.economyRules !== undefined && data.economyRules !== 2) return null;
     const transferDay = isObject(data.calendar) ? Number(data.calendar.day) : 0;
     if (!validTransferState(transferClub, transferDay, transferClub.transferStartDay, validContract)) return null;

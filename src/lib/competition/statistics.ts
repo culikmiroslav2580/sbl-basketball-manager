@@ -13,10 +13,11 @@ export function playerStatistics(career: CampaignCareer, filter: CompetitionFilt
   }
   const byInstance = new Map<string, ReturnType<typeof blank>>();
   function add(clubId: string, rows: LeagueLine[], duration: number, day: number, full = true) {
-    for (const [id, min, points, assists, rebounds, steals, blocks, turnovers, two, twoA, three, threeA] of rows) {
+    for (const item of rows) {
+      const [id, min, points, assists, rebounds, steals, blocks, turnovers, two, twoA, three, threeA] = item;
       const key = instanceOnDay(career, clubId, id, day);
       const row = byInstance.get(key) ?? blank(clubId, id);
-      row.games++; row.minutes += full ? min * duration / 40 : min;
+      row.games++; row.minutes += full ? item[16]??min * duration / 40 : min;
       row.points += points; row.assists += assists; row.rebounds += rebounds; row.steals += steals;
       row.blocks += blocks; row.turnovers += turnovers;
       if (full) { row.made += two + three; row.attempts += twoA + threeA; row.shootingGames++; }

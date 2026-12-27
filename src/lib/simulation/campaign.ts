@@ -2,7 +2,7 @@ import { careerCatalog, withGenerated } from "../players/generation";
 import { settleCommercialFixtures } from "../commercial";
 import { processMarketRound, recalculateMarketCatalog } from "../players/market-rounds";
 import { settleNewMatch } from "../club-economy";
-import { prepareAI } from "../ai-manager";
+import { prepareAI,scoutOpponent } from "../ai-manager";
 import { playBackgroundGames, settleAI } from "../game-world";
 import { preseasonCompetition } from "../competition/preseason";
 import { CLUB_ECONOMY } from "../../data/club-economy";
@@ -50,7 +50,7 @@ export function playNextMatch(career: CampaignCareer, expectedFixtureId: string,
   const now = gameActionTime(career);
   const host = ready.injuryDefault ? null : matchTeam({ ...career, tactics: career.tactics!, teamEnergy: ready.energy.team }, catalog, fixture.home);
   const rival = career.world?.clubs.find(club => club.clubId === fixture.opponentClubId);
-  const opponent = rival && prepareAI(rival, day);
+  const opponent = rival && prepareAI(rival, day,career.matchRules===2?scoutOpponent(career,catalog):undefined);
   const guest = opponent ? opponent.confirmedMatchday.length ? matchTeam(opponent, careerCatalog(opponent), !fixture.home) : null : undefined;
   const { administrative, events, opponentPlayers, opponentSettings, ...simulated } = resolveFixture(host, guest,
     `${career.careerId}:${fixture.fixtureId}:${engineVersionFor(career)}`);
