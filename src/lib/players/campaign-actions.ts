@@ -11,9 +11,9 @@ import type { OwnedContract, Player } from "./types";
 
 type SigningClub = Pick<CampaignCareer, "playerMarket" | "careerId" | "clubId" | "calendar" | "budgetEur" | "initialBudgetEur" | "contracts" | "transactions" | "revision" | "departed" | "payroll" | "staff" | "transferStartDay" | "economyRules" | "seasonOpening" | "seasonAccounting" | "lifecycleStart" | "generation" | "season" | "world">;
 
-export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day)): T {
+export function signPlayer<T extends SigningClub>(career: T, player: Player, signedAt = gameDate(career.calendar.day), terms?: { feeEUR?: number; wagePremium?: number }): T {
   if (player.scoutRange) player = marketCatalog(career,[resolveCatalogPlayer(player.id)!])[0];
-  const assessment = signingAssessment(career, player);
+  const assessment = signingAssessment(career, player, terms);
   if (!assessment.allowed) throw new Error(assessment.reasons.join(" "));
   if (player.id.startsWith("gen1-")) player = resolveCatalogPlayer(player.id)!;
   const generation = career.departed?.filter(row => row.contract.playerId === player.id).length;
@@ -23,7 +23,7 @@ export function signPlayer<T extends SigningClub>(career: T, player: Player, sig
     ...(generation ? { generation } : {}),
     playerId: player.id, fullName: player.fullName, signedAt,
     signingFeeEUR: assessment.feeEUR, monthlyWageEUR: assessment.monthlyWageEUR,
-    ...(player.weeklyWage !== undefined ? {weeklyWageEUR:player.weeklyWage} : {}),
+    ...(player.weeklyWage !== undefined ? {weeklyWageEUR: terms?.wagePremium ? Math.round(assessment.monthlyWageEUR * 12 / 52) : player.weeklyWage} : {}),
     contractMonths: player.contractMonths, ratingModelVersion: player.modelVersion,
     economyModelVersion: career.economyRules ? "sbl-economy-6.0.4" : ECONOMY_MODEL_VERSION, catalogVersion: player.catalogVersion,
     morale: player.morale, fitness: player.fitness, injuryStatus: player.injuryStatus === "injured" ? "injured" : "healthy",

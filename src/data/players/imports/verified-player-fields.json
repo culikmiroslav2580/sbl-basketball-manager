@@ -132,5 +132,405 @@
       "verifiedAt": "2026-12-10",
       "uncertainty": "Klub výslovne uvádza rozohrávača."
     }
+  },
+  "sbl26-01-01": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/324486-chuba-ohams",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-02": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/373332-tahlik-chavez",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-03": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/239462-tony-hicks",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-04": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/256302-patrik-pazicky",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-05": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/365672-jalen-brooks",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-07": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-eurobasket-2029-pre-qualifiers/teams/great-britain/211601-jelani-watson-gayle",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-09": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-eurobasket-2025/teams/montenegro/223520-bojan-tomasevic",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-10": {
+    "positions": {
+      "value": [
+        "C"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/patrioti-levice/168489-boris-bojanovsky",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Center. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-01-13": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2026-division-b/teams/slovakia/319791-filip-horvath",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-02-03": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-olympic-qualifying-tournament-2024-piraeus-greece/teams/croatia/218590-mateo-dreznjak",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-02-05": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/9960/players/197140-robert-rozanek",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-02-12": {
+    "positions": {
+      "value": [
+        "C"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-eurobasket-2025/teams/montenegro/189867-zoran-nikolic",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Center. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-02-13": {
+    "positions": {
+      "value": [
+        "C"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-eurobasket-2029-pre-qualifiers/teams/slovakia/236972-tomas-pavelka",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Center. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-03-01": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-25-26/teams/bc-prievidza/189757-dalibor-hlivak",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-03-05": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/bc-prievidza/269317-david-novak",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-03-06": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2026-division-b/teams/slovakia/369438-patrik-hrico",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-03-13": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-26-27/teams/bc-prievidza/218011-jakub-mokran",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-04-08": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2024-division-b/teams/slovakia/299060-maros-simko",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-05-05": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/208090/players/252226-matej-siladi",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-05-08": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/208579/players/268213-zsolt-boros",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-06-02": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2026-division-b/teams/slovakia/319180-andrej-nahlik",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-06-09": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-24-25/teams/patrioti-levice/256177-daniel-chaban",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-06-12": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-europe-cup-24-25/teams/bc-prievidza/160090-tomas-mrvis",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-07-05": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/208472/players/256222-marek-foltin",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-07-06": {
+    "positions": {
+      "value": [
+        "C"
+      ],
+      "url": "https://www.fiba.basketball/en/history/212-fiba-mens-european-club-competitions-tier-2/208294/players/226845-mate-balogh",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Center. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-07-08": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/233-fiba-u16-eurobasket-division-b/208572/players/345879-tobias-gregor",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-07-11": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2026-division-b/teams/slovakia/260379-martin-pospisil",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-08-02": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2025-division-b/teams/slovakia/322806-viliam-durecko",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-08-06": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2026-division-b/teams/slovakia/319181-simon-hoferica",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-08-10": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/233-fiba-u16-eurobasket-division-b/10539/players/226848-samuel-horvath",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-09-03": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/208579/players/345256-robert-seman",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-09-12": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2025-division-b/teams/slovakia/299353-robert-hudec",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-09-13": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u20-eurobasket-2024-division-b/teams/slovakia/268458-martin-koller",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-10-03": {
+    "positions": {
+      "value": [
+        "C"
+      ],
+      "url": "https://www.fiba.basketball/en/history/280-fiba-u20-eurobasket-division-b/208472/players/300438-david-harabin",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Center. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-01": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2025-division-b/teams/slovakia/319300-maros-golian",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-02": {
+    "positions": {
+      "value": [
+        "PG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2026/teams/slovakia/345886-bruno-randuska",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Point Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-03": {
+    "positions": {
+      "value": [
+        "SF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2026/teams/slovakia/372342-adam-pukancik",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Small Forward. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-05": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2026/teams/slovakia/372345-alex-valocsay",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-07": {
+    "positions": {
+      "value": [
+        "SG"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2025-division-b/teams/slovakia/372288-matus-gregor",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Shooting Guard. Pozícia je doložená týmto profilom."
+    }
+  },
+  "sbl26-11-11": {
+    "positions": {
+      "value": [
+        "PF"
+      ],
+      "url": "https://www.fiba.basketball/en/events/fiba-u18-eurobasket-2024-division-b/teams/slovakia/300042-marek-simonides",
+      "verifiedAt": "2026-12-28",
+      "uncertainty": "FIBA uvádza Power Forward. Pozícia je doložená týmto profilom."
+    }
   }
 }

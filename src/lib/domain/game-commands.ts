@@ -1,3 +1,4 @@
+import { competitiveAssessment } from "../players/competitive-offers";
 import { draftMarket, validExclusiveOwnership } from "../players/market-ownership";
 import { CLUB_UPGRADES, type UpgradeId } from "../../data/club-upgrades";
 import { initializeWorld, type CampaignCareer } from "../career-state";
@@ -9,7 +10,7 @@ import {
   signSponsor,
 } from "../commercial";
 import { initializeAccounting } from "../payroll";
-import { initializeTransfers, transactContract } from "../players/transfers";
+import { initializeTransfers, transactContract, executeClubTransfer } from "../players/transfers";
 import { careerCatalog, careerRosterCatalog } from "../players/generation";
 import { MATCHDAY_RULES } from "../players/roster";
 import { marketCatalog } from "../players/market-rounds";
@@ -38,7 +39,9 @@ import { finishPostseason } from "../competition/postseason-actions";
 import { rollSeason } from "../competition/season-rollover";
 
 export type GameCommand =
-  | { type: "signPlayer" | "promoteAcademyPlayer"; playerId: string }
+  | { type: "signPlayer"; playerId: string; wagePremium?: number }
+  | { type: "promoteAcademyPlayer"; playerId: string }
+  | { type: "clubTransfer"; sellerId: string; buyerId: string; playerId: string; expectedPrice: number }
   | { type: "submitLineup"; playerIds: string[]; tactics?: TacticsPlan }
   | { type: "saveTactics"; tactics: TacticsPlan }
   | {
@@ -165,6 +168,9 @@ function validCommand(value: unknown): value is GameCommand {
   const has = (...fields: string[]) => keys(value, ["type", ...fields]);
   switch (value.type) {
     case "signPlayer":
+      return has("playerId","wagePremium") && id(value.playerId) && (value.wagePremium===undefined || typeof value.wagePremium==="number" && Number.isInteger(value.wagePremium) && value.wagePremium>=0 && value.wagePremium<=30);
+    case "clubTransfer":
+      return has("sellerId","buyerId","playerId","expectedPrice") && id(value.sellerId) && id(value.buyerId) && id(value.playerId) && typeof value.expectedPrice==="number" && Number.isSafeInteger(value.expectedPrice) && value.expectedPrice>0;
     case "promoteAcademyPlayer":
       return has("playerId") && id(value.playerId);
     case "submitLineup":
@@ -289,8 +295,16 @@ function apply(state: CampaignCareer, command: GameCommand): CampaignCareer {
         (row) => row.id === command.playerId,
       );
       if (!player) throw new Error("Hráč nie je dostupný v tejto kariére.");
-      return signPlayer(state, marketCatalog(state, [player])[0]);
+      const priced=marketCatalog(state, [player])[0];
+      if(!draftMarket(state))return signPlayer(state,priced);
+      const wagePremium=command.wagePremium??0;
+      const assessment=competitiveAssessment(state,priced,wagePremium);
+      if(!assessment.allowed)throw new Error(assessment.reasons.join(" "));
+      return signPlayer(state,priced,undefined,{wagePremium});
     }
+    case "clubTransfer":
+      if(command.sellerId!==state.clubId&&command.buyerId!==state.clubId)throw new Error("Prestup sa musí týkať tvojho klubu.");
+      return executeClubTransfer(state,command.sellerId,command.buyerId,command.playerId,command.expectedPrice);
     case "submitLineup": {
       const catalog = careerCatalog(state);
       const nominated = confirmMatchday(state, command.playerIds, catalog);

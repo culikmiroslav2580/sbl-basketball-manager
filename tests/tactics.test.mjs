@@ -12,7 +12,7 @@ const { POSITIONS }=load("../src/lib/players/types.ts");
 const { emptyTactics, emptyMinutes, validateTactics, saveTactics, isTacticsPlan }=load("../src/lib/tactics.ts");
 function fixture() {
  let career=createCampaign("levice");
- const players=playerCatalog.slice(0,7);
+ const players=[...playerCatalog.slice(0,6),playerCatalog.find(p=>p.positions.length===0&&!playerCatalog.slice(0,6).includes(p))];
  for(const player of players) career=signPlayer(career,player);
  career=confirmMatchday(career,players.slice(0,6).map(p=>p.id),playerCatalog);
  const plan=emptyTactics();
