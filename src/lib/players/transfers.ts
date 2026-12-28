@@ -1,3 +1,4 @@
+import { draftMarket,ownershipIndex } from "./market-ownership";
 import { GRADUATION } from "../../data/youth-academy";
 import { careerCatalog, resolveContractPlayer, withOwned } from "./generation";
 import { AGING } from "../../data/player-aging";
@@ -189,7 +190,7 @@ function rowSaleFloor(row: OwnedContract, development: number, floor: number, de
   return row.signingFeeEUR * (development >= ECONOMY_CALIBRATION.ai.youthMinGain ? developedFloor : floor);
 }
 
-function automatic(club: AIClub, day: number): AIClub {
+function automatic(club: AIClub, day: number, blocked?:ReadonlySet<string>): AIClub {
   let team = daily(club, day);
   if (!openMarket(team, day) || day % rules.offerDays !== 0) return team;
   const archetype = team.manager.archetype;
@@ -239,7 +240,7 @@ function automatic(club: AIClub, day: number): AIClub {
         const projected = act(team, listed, day, "accept", offer.id);
         const foreign = projected.contracts.filter(row => gameForeignStatus(resolveContractPlayer(row)!) !== "domestic").length;
         const canKeepRotation = !team.generation || availableMatchday(future(projected),careerCatalog(projected),true).length>=buffer;
-        if (canKeepRotation && careerCatalog(team).some(player => (foreign < MATCHDAY_RULES.maximumForeignPlayers || gameForeignStatus(player) === "domestic")
+        if (canKeepRotation && careerCatalog(team).some(player => !blocked?.has(player.id)&&(foreign < MATCHDAY_RULES.maximumForeignPlayers || gameForeignStatus(player) === "domestic")
           && signingAssessment({ ...projected, calendar: { day } }, player).allowed)) team = projected;
       }
     } else {
@@ -260,7 +261,9 @@ function automatic(club: AIClub, day: number): AIClub {
 export function runTransferDay(career: CampaignCareer, day: number): CampaignCareer {
   if (career.transferStartDay === undefined || day <= career.calendar.day) return career;
   const next = daily(career, day);
-  return career.world ? { ...next, world: { ...career.world, clubs: career.world.clubs.map(club => automatic(club, day)) } } : next;
+  const index=career.world&&draftMarket(career)?ownershipIndex([next,...career.world.clubs]):undefined;
+  const blocked=index?new Set([...index.owners.keys(),...index.retired]):undefined;
+  return career.world ? { ...next, world: { ...career.world, clubs: career.world.clubs.map(club => automatic(club, day,blocked)) } } : next;
 }
 
 export type TransferCategory = "playerSale" | "transferFee" | "severance" | "extensionFee";

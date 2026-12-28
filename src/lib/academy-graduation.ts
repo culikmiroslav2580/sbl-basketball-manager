@@ -1,4 +1,6 @@
-import { exclusiveMarket, EXCLUSIVE_ROSTER_CAP } from "./players/market-ownership";
+import { exclusiveMarket, draftMarket, otherClubOwner, retiredInWorld, EXCLUSIVE_ROSTER_CAP } from "./players/market-ownership";
+import { resolveContractPlayer } from "./players/generation";
+import { gameForeignStatus, MATCHDAY_RULES } from "./players/roster";
 import { GRADUATION } from "../data/youth-academy";
 import type { CampaignCareer } from "./career-state";
 import { gameDate } from "./game-calendar";
@@ -36,6 +38,7 @@ type Club = Pick<
   | "seasonAccounting"
   | "scouting"
   | "generation"
+  | "world"
 >;
 
 function firstTerms(profile: Player, player: AcademyPlayer) {
@@ -61,6 +64,11 @@ export function graduationQuote(club: Club, id: string, day: number) {
     terms.signingFeeEUR + terms.monthlyWageEUR * terms.contractMonths;
   const reasons = [];
   if(exclusiveMarket(club)&&club.contracts.length>=EXCLUSIVE_ROSTER_CAP)reasons.push("Klub už má 12 hráčov pod zmluvou.");
+  if(draftMarket(club)){
+    if(otherClubOwner(club,id)||retiredInWorld(club,id))reasons.push("Hráč nie je voľný v tomto hernom svete.");
+    if(gameForeignStatus(player.profile)!=="domestic"&&club.contracts.filter(row=>gameForeignStatus(resolveContractPlayer(row))!=="domestic").length>=MATCHDAY_RULES.maximumForeignPlayers)
+      reasons.push("Klub už využíva všetkých šesť miest pre zahraničných hráčov.");
+  }
   if (!academyReadiness(player.profile, player.instance, day))
     reasons.push("Hráč ešte nespĺňa podmienky pripravenosti.");
   if (allContracts(club).some((row) => row.playerId === id))

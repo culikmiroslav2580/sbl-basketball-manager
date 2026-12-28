@@ -205,3 +205,8 @@ Nové lokálne kariéry používajú výlučné vlastníctvo hráča, spoločný
 ## Singleplayer · Zápasový engine 0.5-tactical
 
 Nové lokálne kariéry používajú skutočnú päťku po jednotlivých minútach, pozične vhodné automatické rotácie, taktický matchup aktuálnych hráčov, únavu a tímové fauly. Pribudli trojbodové trestné hody, and-one a tímový bonus po štyroch fauloch. Staré kariéry zachovávajú verzie 0.3 a 0.4. [Pravidlá, obmedzenia a reprodukcia](TACTICAL_ENGINE.md).
+
+
+## Singleplayer · Hadovitý úvodný draft a unikátne vlastníctvo
+
+Nové lokálne kariéry (`generation.version: 3`) pridelia všetkým 11 klubom po 10 hráčov v spoločnom hadovitom drafte; používateľ dostane automatický káder, na spoločnom trhu zostane 36 hráčov zo 146. Rozpočtové pravidlá platia pre všetkých; register blokuje duplicity a overuje históriu, akadémiu a draft aj pri načítaní. Staré uloženia zostávajú nezmenené. [Pravidlá, obmedzenia a reprodukcia](OPENING_DRAFT.md).

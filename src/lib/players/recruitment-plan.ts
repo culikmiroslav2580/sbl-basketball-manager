@@ -2,7 +2,7 @@ import { CURRENT_ECONOMY_RULES } from "../../data/economy-calibration";
 import type { CampaignCareer } from "../career-state";
 import { financialSummary, signingAssessment } from "./economy";
 import { careerCatalog, withOwned } from "./generation";
-import { exclusiveAvailable } from "./market-ownership";
+import { exclusiveAvailable, draftMarket, EXCLUSIVE_ROSTER_CAP } from "./market-ownership";
 import { marketCatalog } from "./market-rounds";
 import { availableMatchday, gameForeignStatus, MATCHDAY_RULES } from "./roster";
 import { POSITIONS, type Player } from "./types";
@@ -36,9 +36,10 @@ export function recruitmentPlan(career: CampaignCareer, target: RecruitmentTarge
   const finance = financialSummary(state);
   const owned = withOwned(catalog, career.contracts);
   const availableIds = availableMatchday(career.contracts, owned);
-  const usedSlots = availableIds.filter(id => gameForeignStatus(owned.find(p => p.id === id)) !== "domestic").length;
-  const foreignRoom = MATCHDAY_RULES.maximumForeignPlayers - usedSlots;
-  const needed = Math.max(0, target - availableIds.length);
+  const countedIds=draftMarket(career)?career.contracts.map(row=>row.playerId):availableIds;
+  const usedSlots = countedIds.filter(id => gameForeignStatus(owned.find(p => p.id === id)) !== "domestic").length;
+  const foreignRoom = Math.max(0,MATCHDAY_RULES.maximumForeignPlayers - usedSlots);
+  const needed = Math.max(0, Math.min(target - availableIds.length,draftMarket(career)?EXCLUSIVE_ROSTER_CAP-career.contracts.length:target));
   const budget = Math.max(0, finance.uncommittedCashEUR);
   const wageRoom = Math.max(0, finance.monthlyWageCapacityEUR - finance.budgetedMonthlyPayrollEUR);
   const candidates: Candidate[] = (needed ? marketCatalog(career, exclusiveAvailable(career,catalog)) : []).flatMap(player => {

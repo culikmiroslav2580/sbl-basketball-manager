@@ -1,5 +1,6 @@
-import { exclusiveMarket, EXCLUSIVE_ROSTER_CAP, otherClubOwner, retiredInWorld, type MarketContext } from "./market-ownership";
-import { generatedInCareer, resolveCatalogPlayer, type GenerationContext } from "./generation";
+import { exclusiveMarket, draftMarket, EXCLUSIVE_ROSTER_CAP, otherClubOwner, retiredInWorld, type MarketContext } from "./market-ownership";
+import { generatedInCareer, resolveCatalogPlayer, resolveContractPlayer, type GenerationContext } from "./generation";
+import { gameForeignStatus, MATCHDAY_RULES } from "./roster";
 import { hasRetired } from "./lifecycle";
 import type { SeasonPeriod } from "../competition/season-period";
 import { type EconomyRuleState } from "../../data/economy-calibration";
@@ -58,6 +59,7 @@ export function signingAssessment(career: Parameters<typeof financialSummary>[0]
   if (player.id.startsWith("youth1:")) reasons.push("Odchovanci podpisujú prvú zmluvu cez vlastnú akadémiu.");
   if (player.id.startsWith("gen1-") && !generatedInCareer(career,player.id)) reasons.push("Talent nepatrí do hráčskeho trhu tejto kariéry.");
   if (exclusiveMarket(career)&&career.contracts.length>=EXCLUSIVE_ROSTER_CAP) reasons.push("Klub už má 12 hráčov pod zmluvou.");
+  if (draftMarket(career)&&gameForeignStatus(player)!=="domestic"&&career.contracts.filter(row=>gameForeignStatus(resolveContractPlayer(row))!=="domestic").length>=MATCHDAY_RULES.maximumForeignPlayers) reasons.push("Klub už využíva všetkých šesť miest pre zahraničných hráčov.");
   if (career.contracts.some((c) => c.playerId === player.id)) reasons.push("Hráč už je na tvojej súpiske.");
   if (otherClubOwner(career,player.id)) reasons.push("Hráč má platnú zmluvu s iným klubom v tejto kariére.");
   if (retiredInWorld(career,player.id)) reasons.push("Hráč ukončil kariéru v tomto hernom svete.");

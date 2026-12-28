@@ -1,4 +1,4 @@
-import { exclusiveMarket,ownershipIndex } from "./players/market-ownership";
+import { exclusiveMarket,ownershipIndex,OPENING_ROSTER_SIZE,openingDraftOrder,type OpeningDraft } from "./players/market-ownership";
 import { stableHash } from "./players/ratings";
 import { recruitmentPlan } from "./players/recruitment-plan";
 import { graduateAI } from "./ai-graduation";
@@ -13,7 +13,7 @@ import { CLUB_ECONOMY } from "../data/club-economy";
 import type { CampaignCareer } from "./career-state";
 import { createAI, prepareAI, scoutOpponent, type AIClub } from "./ai-manager";
 import { preseasonSchedule } from "./competition/preseason";
-import { MAX_ENERGY } from "./game-calendar";
+import { GAME_START_DAY,MAX_ENERGY } from "./game-calendar";
 import { recoveryRates } from "./simulation/energy";
 import { resolveFixture, type Administrative } from "./simulation/fixture-result";
 import { afterMatch, recoverPlayers } from "./players/wellbeing";
@@ -41,7 +41,39 @@ export type GameWorld = {
   startsAfterRound: number;
   clubs: AIClub[];
   games: AILeagueResult[];
+  openingDraft?: OpeningDraft;
 };
+
+/** All eleven managers participate in the same snake draft. The user receives a balanced starter roster. */
+export function createDraftCareer(career:CampaignCareer):CampaignCareer {
+  if(career.world||career.contracts.length||career.calendar.day!==GAME_START_DAY)
+    throw new Error("Úvodný draft je možný iba pri novej kariére.");
+  const order=openingDraftOrder(career.generation!.seed);
+  for(const economical of [false,true]){
+    const teams=new Map(clubs.map((club,index)=>{
+      const team=createAI(career.careerId,club.id,career.season,index,career.calendar.day,career.economyRules,career.generation,career.matchRules);
+      return [club.id,club.id===career.clubId?{...team,manager:{...team.manager,archetype:"balanced" as const}}:team] as const;
+    }));
+    const blocked=new Set<string>(),picks:OpeningDraft["picks"]=[];
+    for(let round=0;round<OPENING_ROSTER_SIZE;round++){
+      for(const clubId of round%2?[...order].reverse():order){
+        const team=teams.get(clubId)!;
+        const next=prepareAI(team,career.calendar.day,undefined,{blocked,maxSignings:1,target:OPENING_ROSTER_SIZE,opening:true,economical});
+        if(next.contracts.length!==team.contracts.length+1)continue;
+        const playerId=next.contracts.at(-1)!.playerId;
+        blocked.add(playerId);teams.set(clubId,next);picks.push({clubId,playerId});
+      }
+    }
+    if(picks.length!==clubs.length*OPENING_ROSTER_SIZE)continue;
+    const prepared=Array.from(teams.values()).map(team=>prepareAI(team,career.calendar.day));
+    const own=prepared.find(team=>team.clubId===career.clubId)!;
+    return {...career,budgetEur:own.budgetEur,contracts:own.contracts,transactions:own.transactions,
+      confirmedMatchday:own.confirmedMatchday,tactics:own.tactics,
+      world:{version:1,startsAfterRound:0,games:[],clubs:prepared.filter(team=>team.clubId!==career.clubId),
+        openingDraft:{version:1,order,picks}}};
+  }
+  throw new Error("Úvodný draft nedokázal rozdeliť 110 hráčov v rámci finančných pravidiel.");
+}
 
 export function createWorld(career: CampaignCareer): GameWorld {
   const world:GameWorld={ version: 1, startsAfterRound: career.simulation?.results.length ?? 0, games: [],
@@ -60,6 +92,7 @@ export function createWorld(career: CampaignCareer): GameWorld {
 /** One purchase per club per pass, rotating priority each pass/day. All clubs share a live lock. */
 export function recruitExclusive(world:GameWorld,user:Pick<CampaignCareer,"clubId"|"contracts"|"departed"|"careerId">,day:number,passes=1,reserve:ReadonlySet<string>=new Set(),economical=false):GameWorld {
   const clubs=[...world.clubs];
+  const target=world.openingDraft&&day<GAME_START_DAY+7?OPENING_ROSTER_SIZE:12;
   const index=ownershipIndex([user,...clubs]);
   const blocked=new Set([...index.owners.keys(),...index.retired,...reserve]);
   for(let pass=0;pass<passes;pass++){
@@ -67,8 +100,8 @@ export function recruitExclusive(world:GameWorld,user:Pick<CampaignCareer,"clubI
     const offset=(stableHash(user.careerId)+day+pass)%clubs.length;
     for(let i=0;i<clubs.length;i++){
       const n=(offset+i)%clubs.length,team=clubs[n];
-      if(team.contracts.length>=12)continue;
-      const next=prepareAI(team,day,undefined,{blocked,maxSignings:1,economical});
+      if(team.contracts.length>=target)continue;
+      const next=prepareAI(team,day,undefined,{blocked,maxSignings:1,economical,target});
       for(const row of next.contracts)if(!blocked.has(row.playerId)){blocked.add(row.playerId);acquired++;}
       clubs[n]=next;
     }
