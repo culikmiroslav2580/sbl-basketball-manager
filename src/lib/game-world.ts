@@ -1,3 +1,4 @@
+import { tradeBetweenAI } from "./players/transfers";
 import { exclusiveMarket,ownershipIndex,OPENING_ROSTER_SIZE,openingDraftOrder,type OpeningDraft } from "./players/market-ownership";
 import { stableHash } from "./players/ratings";
 import { recruitmentPlan } from "./players/recruitment-plan";
@@ -118,7 +119,8 @@ export function runWorldDay(world: GameWorld, day: number, playing: ReadonlySet<
     const trained = trainContracts({ ...club, contracts }, day, playing.has(club.clubId), aiTrainingPlan(club, day));
     return prepareAI(graduateAI({ ...club, teamEnergy: Math.min(MAX_ENERGY, club.teamEnergy + recovery.team), contracts: trained }, day), day);
   }) };
-  return user&&exclusiveMarket(user)?recruitExclusive(recovered,user,day):recovered;
+  const traded=user?tradeBetweenAI({...user,world:recovered},day)??recovered:recovered;
+  return user&&exclusiveMarket(user)?recruitExclusive(traded,user,day):traded;
 }
 
 export const compactLine = (row: MatchPlayer): CompactLine =>

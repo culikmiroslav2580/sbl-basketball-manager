@@ -210,3 +210,7 @@ Nové lokálne kariéry používajú skutočnú päťku po jednotlivých minúta
 ## Singleplayer · Hadovitý úvodný draft a unikátne vlastníctvo
 
 Nové lokálne kariéry (`generation.version: 3`) pridelia všetkým 11 klubom po 10 hráčov v spoločnom hadovitom drafte; používateľ dostane automatický káder, na spoločnom trhu zostane 36 hráčov zo 146. Rozpočtové pravidlá platia pre všetkých; register blokuje duplicity a overuje históriu, akadémiu a draft aj pri načítaní. Staré uloženia zostávajú nezmenené. [Pravidlá, obmedzenia a reprodukcia](OPENING_DRAFT.md).
+
+## Singleplayer · Klubové prestupy a konkurenčné zmluvy
+
+Kariéry s úvodným draftom umožňujú nákup a predaj hráčov medzi konkrétnymi klubmi s párovým účtovným dokladom, zachovaním rozvoja a kontrolou vlastníctva. AI posudzuje klubové nákupy aj konkurenčné mzdy; manažér môže ponúknuť mzdový bonus do 30 %. Katalóg 3.3 doplnil 40 pozícií na základe profilov FIBA (56/146 overených). [Pravidlá, obmedzenia a reprodukcia](CLUB_TRANSFERS.md).

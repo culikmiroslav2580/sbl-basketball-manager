@@ -47,10 +47,12 @@ export function financialSummary(career: EconomyRuleState & SeasonPeriod & { bud
   };
 }
 
-export function signingAssessment(career: Parameters<typeof financialSummary>[0] & GenerationContext & MarketContext, player: Player) {
+export function signingAssessment(career: Parameters<typeof financialSummary>[0] & GenerationContext & MarketContext, player: Player, terms?: { feeEUR?: number; wagePremium?: number }) {
   if (player.id.startsWith("gen1-") && generatedInCareer(career,player.id)) player = resolveCatalogPlayer(player.id)!;
   const current = financialSummary(career);
-  const { feeEUR, monthlyWageEUR } = playerSigningTerms(career, player);
+  const base = playerSigningTerms(career, player);
+  const feeEUR = terms?.feeEUR ?? base.feeEUR;
+  const monthlyWageEUR = Math.ceil(base.monthlyWageEUR * (100 + (terms?.wagePremium ?? 0)) / 100);
   const wagesEUR = monthlyWageEUR * player.contractMonths;
   const cashAfterEUR = current.cashEUR - feeEUR;
   const committedAfterEUR = current.committedWagesEUR + wagesEUR;

@@ -10,7 +10,7 @@ import { matchPlayerAttributes } from "../../lib/players/match-attributes";
 import { quotePlayer } from "../../lib/players/pricing";
 import type { Player, RawPlayer, Position } from "../../lib/players/types";
 
-export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.2";
+export const PLAYER_CATALOG_VERSION = "sbl-2026-27-roster-3.3";
 // User-confirmed roster facts are separate from publicly sourced statistics.
 // Existing profile/contract IDs win; original CSV IDs remain available as sourceRosterId.
 const identities = workingRoster.candidates.map((candidate) => {

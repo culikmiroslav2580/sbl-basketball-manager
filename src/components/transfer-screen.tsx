@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatBudget } from "../data/clubs";
+import { formatBudget, findClub } from "../data/clubs";
 import { TRANSFERS } from "../data/transfers";
 import type { CampaignCareer } from "../lib/career-state";
 import { dispatchCareerCommand } from "../lib/career";
 import { gameDateLabel } from "../lib/game-calendar";
 import { initializeAccounting, playerTerms, wageSchedule } from "../lib/payroll";
 import type { OwnedContract } from "../lib/players/types";
-import { contractActionQuote, extensionFee, initializeTransfers, transactContract } from "../lib/players/transfers";
+import { clubTransferQuote, contractActionQuote, extensionFee, initializeTransfers, transactContract } from "../lib/players/transfers";
+import { draftMarket } from "../lib/players/market-ownership";
 import { playerValuation } from "../lib/players/valuation";
 import { CareerScreen } from "./career-screen";
 
-const reason = { sale: "Predaný", release: "Ukončená zmluva", expired: "Zmluva vypršala", retired: "Ukončená kariéra" } as const;
+const reason = { transfer:"Prestup do klubu", sale: "Predaný", release: "Ukončená zmluva", expired: "Zmluva vypršala", retired: "Ukončená kariéra" } as const;
 
 export function PlayerContractValue({ career, contract, departedDay }: {
   career: CampaignCareer; contract: OwnedContract; departedDay?: number;
@@ -71,11 +72,25 @@ function Office({ career }: { career: CampaignCareer }) {
     } catch (issue) { setError(issue instanceof Error ? issue.message : "Zmenu sa nepodarilo uložiť."); }
     finally { setPending(false); }
   };
+  const realMarket=draftMarket(model);
+  const deals=realMarket?(model.world?.clubs??[]).flatMap(team=>[...team.contracts.map(row=>({row,seller:team,buyer:model})),...model.contracts.map(row=>({row,seller:model,buyer:team}))].flatMap(d=>{
+    const quote=clubTransferQuote(d.seller,d.buyer,d.row.playerId,day);return quote?.allowed?[{...d,quote}]:[];
+  })):[];
+  const [deal,setDeal]=useState<(typeof deals)[number]|null>(null);
+  async function completeDeal() {
+    if(!deal)return;setPending(true);setError("");setNotice("");
+    try {await dispatchCareerCommand(career,{type:"clubTransfer",sellerId:deal.seller.clubId,buyerId:deal.buyer.clubId,playerId:deal.row.playerId,expectedPrice:deal.quote.price});setDeal(null);setNotice("Prestup bol dokončený.");}
+    catch(issue){setError(issue instanceof Error?issue.message:"Prestup sa nepodaril.");}finally{setPending(false);}
+  }
   return <>
     <header className="arena-hero arena-backdrop p-5 sm:p-9"><h1 className="section-title text-white">Prestupy a kontrakty</h1>
-      <p className="mt-3 text-sm text-subtle">Externý trh posudzuje záujem každých {TRANSFERS.offerDays} dní. Hráča môžeš ponúknuť po {TRANSFERS.holdingDays} dňoch vlastníctva.</p></header>
+      <p className="mt-3 text-sm text-subtle">{realMarket?"Kupuj a predávaj hráčov medzi klubmi v spoločnej lige.":"Externý trh posudzuje záujem každých "+TRANSFERS.offerDays+" dní."} Hráča môžeš ponúknuť po {TRANSFERS.holdingDays} dňoch vlastníctva.</p></header>
     {notice && <p role="status" className="mt-3 text-primary">{notice}</p>}
     {error && <p role="alert" className="mt-3 text-accent-light">{error}</p>}
+    {realMarket && <section className="game-panel mt-5 p-4 sm:p-5"><h2 className="font-bold text-white">Klubový prestupový trh</h2>
+      {deals.length===0?<p className="mt-2 text-sm text-muted">Momentálne nie sú dostupné finančne a športovo prípustné prestupy. Ponúkni hráča alebo počkaj na ponuky ostatných klubov.</p>:<ul className="mt-3 divide-y divide-line">{deals.map(d=><li key={d.seller.clubId+":"+d.buyer.clubId+":"+d.row.playerId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><strong>{d.row.fullName}</strong><p className="text-muted">{findClub(d.seller.clubId)?.name} → {findClub(d.buyer.clubId)?.name} · {formatBudget(d.quote.price)} · {formatBudget(d.quote.monthlyWage)} / mes.</p></div><button type="button" className="button-secondary" disabled={pending} onClick={()=>setDeal(d)}>{d.buyer.clubId===model.clubId?"Kúpiť":"Predať"}</button></li>)}</ul>}
+      {deal && <div className="mt-3 border border-line p-3"><p>Potvrdiť prestup: {deal.row.fullName} · {formatBudget(deal.quote.price)}. Predávajúci dostane {formatBudget(deal.quote.price-deal.quote.levy)}.</p><div className="mt-2 flex gap-2"><button type="button" className="button-primary" disabled={pending} onClick={()=>void completeDeal()}>Potvrdiť</button><button type="button" className="button-secondary" disabled={pending} onClick={()=>setDeal(null)}>Zrušiť</button></div></div>}
+    </section>}
     {confirm && picked && quote && <section aria-label="Potvrdenie zmeny" className="game-panel mt-4 p-4 sm:p-6">
       <h2 className="font-bold text-white">{confirm.action === "accept" ? "Potvrdiť predaj" : confirm.action === "release" ? "Ukončiť kontrakt" : "Rokovanie o predĺžení"} · {picked.fullName}</h2>
       {confirm.action === "extend" ? <>
@@ -105,7 +120,7 @@ function Office({ career }: { career: CampaignCareer }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {row.market?.listed === undefined ? <button type="button" disabled={pending || !quote.canList} className="button-secondary" onClick={() => void transition(id, "list")}>Ponúknuť hráča</button>
               : <button type="button" disabled={pending} className="button-secondary" onClick={() => void transition(id, "withdraw")}>Stiahnuť zo zoznamu</button>}
-            {quote.offer && <><button type="button" disabled={pending || !quote.canAccept} className="button-secondary" onClick={() => setConfirm({ id, action: "accept" })}>Prijať ponuku</button>
+            {quote.offer && !realMarket && <><button type="button" disabled={pending || !quote.canAccept} className="button-secondary" onClick={() => setConfirm({ id, action: "accept" })}>Prijať ponuku</button>
               <button type="button" disabled={pending} className="button-secondary" onClick={() => void transition(id, "reject", quote.offer?.id)}>Odmietnuť ponuku</button></>}
             <button type="button" disabled={pending || !quote.canExtendAt(quote.request)} className="button-secondary" onClick={() => {
               setWage(String(quote.request)); setConfirm({ id, action: "extend" });
@@ -120,7 +135,7 @@ function Office({ career }: { career: CampaignCareer }) {
       <h2 className="font-bold text-white">Odchody a prijaté ponuky</h2>
       <ul className="mt-2 divide-y divide-line">{[...career.departed!].reverse().map(row => <li className="py-2 text-sm" key={row.contract.instance?.id ?? `${row.contract.playerId}:${row.day}`}>
         <Link href={`/hra/hraci/${row.contract.playerId}`} className="underline">{row.contract.fullName}</Link> · {reason[row.reason]} · {gameDateLabel(row.day)}
-        {row.reason === "sale" && row.contract.market?.offer ? ` · ${formatBudget(row.contract.market.offer.price)}` : ""}
+        {row.reason === "transfer" ? ` · ${findClub(row.destination)?.name} · ${formatBudget(row.gross!)}` : row.reason === "sale" && row.contract.market?.offer ? ` · ${formatBudget(row.contract.market.offer.price)}` : ""}
       </li>)}</ul>
     </section>}
   </>;

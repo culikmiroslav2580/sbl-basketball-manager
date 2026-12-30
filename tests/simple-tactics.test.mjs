@@ -20,14 +20,14 @@ test("all confirmed Slovak roster players are domestic; Slovenia and foreign nat
  assert.equal(gameForeignStatus({...slovene,gameEligibility:undefined}),"unknown");
 });
 test("six Slovaks plus six foreigners form a legal twelve-player nomination",()=>{
- const players=[...playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").slice(0,6),...playerCatalog.filter(p=>gameForeignStatus(p)==="foreign").slice(0,6)];
+ const players=[...playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").sort((a,b)=>a.monthlyWageEUR-b.monthlyWageEUR||a.id.localeCompare(b.id)).slice(0,6),...playerCatalog.filter(p=>gameForeignStatus(p)==="foreign").sort((a,b)=>a.monthlyWageEUR-b.monthlyWageEUR||a.id.localeCompare(b.id)).slice(0,6)];
  let c=createCampaign("levice");for(const p of players)c=signPlayer(c,p);
  const r=validateMatchday(players.map(p=>p.id),c.contracts,playerCatalog);assert.ok(r.valid);assert.equal(r.slots.domestic,6);assert.equal(r.slots.used,6);
  assert.ok(!validateForeignSlots(Array(7).fill("foreign")).valid);assert.ok(!validateForeignSlots(Array(7).fill("unknown")).valid);
  assert.deepEqual(parseCampaign(JSON.stringify(c)),c);
 });
 test("automatic minutes are valid and deterministic for every bench size and preference",()=>{
- const players=playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").slice(0,12);
+ const players=playerCatalog.filter(p=>gameForeignStatus(p)==="domestic").sort((a,b)=>a.monthlyWageEUR-b.monthlyWageEUR||a.id.localeCompare(b.id)).slice(0,12);
  let c=createCampaign("levice");for(const p of players)c=signPlayer(c,p);
  for(let count=5;count<=12;count++)for(const preference of ["balanced","rest","strong"]){
   const ids=players.slice(0,count).map(p=>p.id),energy=Object.fromEntries(ids.map(id=>[id,90]));

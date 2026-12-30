@@ -88,6 +88,13 @@ export function validExclusiveOwnership(career:CampaignCareer) {
     }
   }
   if(duplicates.size||[...retired].some(id=>owners.has(id))||roster.some(team=>team.contracts.length>EXCLUSIVE_ROSTER_CAP))return false;
+  if(draftMarket(career)){
+    // Every outgoing transfer must have one matching incoming contract, including after later departures.
+    const receipts=roster.flatMap(team=>[...team.contracts,...(team.departed??[]).map(d=>d.contract)].filter(c=>c.transferFrom!==undefined).map(c=>({clubId:team.clubId,c})));
+    const sales=roster.flatMap(team=>(team.departed??[]).filter(d=>d.reason==="transfer").map(d=>({clubId:team.clubId,d})));
+    if(receipts.length!==sales.length||sales.some(({clubId,d})=>receipts.filter(({clubId:to,c})=>to===d.destination&&c.transferFrom===clubId&&c.playerId===d.contract.playerId&&Date.parse(c.signedAt)/86_400_000===d.day&&c.signingFeeEUR===d.gross).length!==1))return false;
+    if(receipts.some(({clubId:to,c})=>sales.filter(({clubId,d})=>to===d.destination&&c.transferFrom===clubId&&c.playerId===d.contract.playerId&&Date.parse(c.signedAt)/86_400_000===d.day&&c.signingFeeEUR===d.gross).length!==1))return false;
+  }
   const intervals=new Map<string,{start:number;end:number;retired:boolean}[]>();
   const add=(contract:OwnedContract,end:number,retired=false)=>{
     const rows=intervals.get(contract.playerId)??[];

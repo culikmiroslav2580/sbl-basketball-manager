@@ -1,3 +1,6 @@
+import { signPlayer } from "./campaign-actions";
+import { gameDate } from "../game-calendar";
+import { findClub } from "../../data/clubs";
 import { draftMarket,ownershipIndex } from "./market-ownership";
 import { GRADUATION } from "../../data/youth-academy";
 import { careerCatalog, resolveContractPlayer, withOwned } from "./generation";
@@ -74,7 +77,7 @@ function updateMarket(team: Team, row: OwnedContract, day: number): OwnedContrac
     market = { ...market, history: [...market.history, [day, value, rights] as ValuePoint].slice(-32) };
   }
   const window = Math.floor((day - GAME_START_DAY) / rules.offerDays);
-  if (market.listed !== undefined && market.listed < day && market.reviewed !== window && openMarket(team, day)
+  if (!draftMarket(team) && market.listed !== undefined && market.listed < day && market.reviewed !== window && openMarket(team, day)
     && (!team.seasonAccounting || !currentOffer(row, day))) {
     const value = playerValuation(team, { ...row, market }, day);
     const version = team.economyRules ?? 1;
@@ -93,7 +96,7 @@ function selectable(team: Team, row: OwnedContract) {
   return availableMatchday(team.contracts.filter(contract => contract !== row), careerCatalog(team)).length >= MATCHDAY_RULES.minimumPlayers;
 }
 
-function rotate<T extends Team>(team: T): T {
+export function rotate<T extends Team>(team: T): T {
   const catalog = withOwned(careerCatalog(team),team.contracts);
   const confirmedMatchday = availableMatchday(team.contracts, catalog);
   const tactics = emptyTactics();
@@ -151,6 +154,7 @@ function act<T extends Team>(team: T, row: OwnedContract, day: number, action: A
       delete market.offer;
       next = { ...row, market }; break;
     case "accept":
+      if (draftMarket(team)) throw new Error("Vyber konkrétny klub, ktorý hráča kupuje.");
       if (!quote.canAccept || quote.offer?.id !== value) throw new Error("Ponuka už neplatí alebo by klub nemal legálnu nomináciu.");
       return depart(team, row, day, "sale");
     case "release":
@@ -225,7 +229,7 @@ function automatic(club: AIClub, day: number, blocked?:ReadonlySet<string>): AIC
   };
   const future = (current: Team) => current.contracts.filter(row => contractEnd(current,row,day)>day+rules.extensionWindow);
   const buffer = 8;
-  if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => row.reason === "sale" && row.day > (team.seasonAccounting?.throughDay ?? -Infinity)).length < rules.aiSales) {
+  if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => (row.reason === "sale" || row.reason === "transfer") && row.day > (team.seasonAccounting?.throughDay ?? -Infinity)).length < rules.aiSales) {
     let listed = team.contracts.find(row => row.market?.listed !== undefined);
     if (team.economyRules && listed?.market?.listed !== undefined
       && day - listed.market.listed >= rules.offerDays * policy.reviewWeeks && !currentOffer(listed, day)) {
@@ -236,7 +240,7 @@ function automatic(club: AIClub, day: number, blocked?:ReadonlySet<string>): AIC
       const offer = currentOffer(listed, day);
       const valueQuote = playerValuation(team, listed, day);
       const floor = !team.economyRules ? 0 : rowSaleFloor(listed, valueQuote.development, policy.saleFloor, policy.highValueReserve);
-      if (offer && offer.price - offer.fee >= floor && contractActionQuote(team, listed, day).canAccept) {
+      if (!draftMarket(team) && offer && offer.price - offer.fee >= floor && contractActionQuote(team, listed, day).canAccept) {
         const projected = act(team, listed, day, "accept", offer.id);
         const foreign = projected.contracts.filter(row => gameForeignStatus(resolveContractPlayer(row)!) !== "domestic").length;
         const canKeepRotation = !team.generation || availableMatchday(future(projected),careerCatalog(projected),true).length>=buffer;
@@ -280,6 +284,11 @@ export function transferEntries(team: Team) {
       entries.push({ category: "playerSale", day, source: offer.id, amount: offer.price, description: `Predaj · ${contract.fullName}` },
         { category: "transferFee", day, source: offer.id, amount: -fee, description: `Poplatok za predaj · ${contract.fullName}` });
     }
+    if (reason === "transfer") {
+      const source = `${key(contract)}:transfer:${day}`;
+      entries.push({ category:"playerSale", day, source, amount:departure.gross!, description:`Prestup do ${departure.destination} · ${contract.fullName}` },
+        { category:"transferFee", day, source, amount:-fee, description:`Prestupový poplatok · ${contract.fullName}` });
+    }
     if (reason === "release") entries.push({ category: "severance", day, source: key(contract),
       amount: -fee, description: `Odstupné · ${contract.fullName}` });
   }
@@ -314,10 +323,11 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
   const archive = team.departed ?? [];
   if (!archive.every((row, i) => row && validContract(row.contract) && isGameDay(row.day) && row.day >= initial
     && row.day >= (archive[i - 1]?.day ?? initial) && row.day <= day
-    && ["sale", "release", "expired", "retired"].includes(row.reason) && (row.reason === "expired" || row.reason === "retired" || row.day <= seasonStart(team) + rules.marketCloseDay))) return false;
+    && ["sale", "release", "expired", "retired", "transfer"].includes(row.reason) && (row.reason === "expired" || row.reason === "retired" || row.day <= seasonStart(team) + rules.marketCloseDay))) return false;
   if (team.contracts.filter(row => row.market?.listed !== undefined).length > rules.listingLimit) return false;
   const byPlayer = new Map<string, number>();
   for (const row of [...archive.map(record => record.contract), ...team.contracts]) {
+    if(row.transferFrom!==undefined&&(!draftMarket(team)||row.transferFrom===team.clubId))return false;
     const generation = byPlayer.get(row.playerId) ?? 0;
     if ((row.generation ?? 0) !== generation || (row.generation !== undefined && !integer(row.generation, 1))) return false;
     byPlayer.set(row.playerId, generation + 1);
@@ -344,8 +354,10 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
       || (market.offered !== undefined && !integer(market.offered, 0, Math.ceil((end - GAME_START_DAY) / rules.offerDays) + 1))
       || (market.offer !== undefined && (!market.offer || !validOffer(team, row, market.offer, end))))) return false;
   }
-  return archive.every(({ contract, day, reason, fee }) => {
+  return archive.every(({ contract, day, reason, fee, destination, gross }) => {
+    if (reason !== "transfer" && (destination !== undefined || gross !== undefined)) return false;
     const termEnd = contractEnd(team, contract, day);
+    if (reason === "transfer") return draftMarket(team) && !contract.academyOrigin && day < termEnd && !!destination && destination !== team.clubId && !!findClub(destination) && integer(gross, 1) && fee === transferFee(gross!, team.economyRules ?? 1) && contract.market?.listed !== undefined && contract.market.listed>=opening(team,contract)+holdingDays(contract);
     if (reason === "sale") return day < termEnd && fee === currentOffer(contract, day)?.fee && integer(fee, 0);
     if (reason === "release") return day < termEnd && fee === releaseFee(team, contract, day);
     if (reason === "retired") {
@@ -354,4 +366,64 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
     }
     return day >= termEnd && fee === 0;
   });
+}
+
+/** Actual club-to-club purchase: seller receives the same amount debited from buyer, less levy. */
+type DealTeam = CampaignCareer | AIClub;
+export function clubTransferQuote(seller:DealTeam,buyer:DealTeam,playerId:string,day:number) {
+  const row=seller.contracts.find(c=>c.playerId===playerId);
+  const player=row&&resolveContractPlayer(row);
+  if(!row||!player||row.academyOrigin||!row.instance||!draftMarket(seller)||!draftMarket(buyer)||seller.clubId===buyer.clubId) return undefined;
+  if(!openMarket(seller,day)||!openMarket(buyer,day)||row.market?.listed===undefined||row.market.listed<opening(seller,row)+holdingDays(row)||!selectable(seller,row)
+    ||contractEnd(seller,row,day)<=day||activeLifecycleNotice(row)) return undefined;
+  if("manager" in buyer && buyer.contracts.length>=10){
+    const role=player.positions[0],depth=role?buyer.contracts.filter(c=>resolveContractPlayer(c)?.positions.includes(role)).length:2;
+    const average=buyer.contracts.reduce((sum,c)=>sum+(c.instance?instanceOverall(c.instance):60),0)/buyer.contracts.length;
+    if(depth>=2&&instanceOverall(row.instance)<average)return undefined;
+  }
+  const price=Math.max(100,Math.round(playerValuation(seller,row,day).rights/100)*100);
+  const rate=transferFee(price,seller.economyRules??1);
+  // Ownership is intentionally checked at the atomic world boundary, not as a free-agent signing.
+  const assessment=signingAssessment({...buyer,world:undefined,calendar:{day}},player,{feeEUR:price});
+  return {price,levy:rate,monthlyWage:assessment.monthlyWageEUR,allowed:assessment.allowed,reasons:assessment.reasons};
+}
+
+export function executeClubTransfer(career:CampaignCareer,sellerId:string,buyerId:string,playerId:string,expectedPrice:number):CampaignCareer {
+  if(!draftMarket(career)||!career.world)throw new Error("Prestup medzi klubmi je dostupný v kariére s draftom.");
+  const day=career.calendar.day;
+  const teams:DealTeam[]=[career,...career.world.clubs];
+  const seller=teams.find(t=>t.clubId===sellerId),buyer=teams.find(t=>t.clubId===buyerId);
+  if(!seller||!buyer)throw new Error("Klub neexistuje.");
+  const quote=clubTransferQuote(seller,buyer,playerId,day);
+  if(!quote?.allowed||quote.price!==expectedPrice)throw new Error("Prestup nie je možný alebo sa zmenila cena.");
+  const row=seller.contracts.find(c=>c.playerId===playerId)!;
+  const departed=rotate({...seller,contracts:seller.contracts.filter(c=>c!==row),
+    departed:[...(seller.departed??[]),{contract:row,day,reason:"transfer" as const,fee:quote.levy,gross:quote.price,destination:buyerId}],
+    budgetEur:seller.budgetEur+quote.price-quote.levy,revision:seller.revision+1});
+  const signed=signPlayer({...buyer,world:undefined,calendar:career.calendar},resolveContractPlayer(row)!,gameDate(day),{feeEUR:quote.price});
+  const incoming=signed.contracts.at(-1)!;
+  // Contract identity and wages restart; player development, aging and fitness travel with the athlete.
+  const received=rotate({...buyer,budgetEur:signed.budgetEur,transactions:signed.transactions,revision:signed.revision,
+    contracts:[...buyer.contracts,{...incoming,transferFrom:sellerId,morale:row.morale,fitness:row.fitness,injuryStatus:row.injuryStatus,
+      instance:{...row.instance!,id:incoming.instance!.id}}]});
+  const own=career.clubId===sellerId?departed:career.clubId===buyerId?received:career;
+  return {...career,...own,revision:career.revision+1,world:{...career.world,
+    clubs:career.world.clubs.map(t=>t.clubId===sellerId?departed as AIClub:t.clubId===buyerId?received as AIClub:t)}};
+}
+
+/** One AI-to-AI transaction per market week, before free-agent recruitment. */
+export function tradeBetweenAI(career:CampaignCareer,day:number) {
+  if(!draftMarket(career)||!career.world||day%rules.offerDays!==0)return career.world;
+  const teams=career.world.clubs;
+  const current={...career,calendar:{...career.calendar,day}};
+  for(const buyer of [...teams].sort((a,b)=>a.contracts.length-b.contracts.length||a.clubId.localeCompare(b.clubId))){
+    if(buyer.contracts.length>=12)continue;
+    const offers=teams.filter(s=>s.clubId!==buyer.clubId&&s.contracts.length>=rules.aiMinRoster).flatMap(seller=>
+      seller.contracts.flatMap(row=>{
+        const quote=clubTransferQuote(seller,buyer,row.playerId,day);
+        return quote?.allowed?[{seller,row,quote}]:[];
+      })).sort((a,b)=>a.quote.price-b.quote.price||a.row.playerId.localeCompare(b.row.playerId));
+    if(offers.length){const {seller,row,quote}=offers[0];return executeClubTransfer(current,seller.clubId,buyer.clubId,row.playerId,quote.price).world;}
+  }
+  return career.world;
 }

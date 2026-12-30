@@ -122,6 +122,7 @@ function string(value: unknown): value is string { return typeof value === "stri
 export function validContract(value: unknown): value is OwnedContract {
   if (!isObject(value)) return false;
   return ["playerId", "fullName", "signedAt", "ratingModelVersion", "economyModelVersion", "catalogVersion"].every((key) => string(value[key]))
+    && (value.transferFrom === undefined || typeof value.transferFrom === "string" && !!findClub(value.transferFrom))
     && ((value.playerId as string).startsWith("youth1:") === (value.academyOrigin !== undefined))
     && (value.seasonOVR === undefined || (typeof value.seasonOVR === "number" && Number.isInteger(value.seasonOVR) && value.seasonOVR >= 1 && value.seasonOVR <= 99))
     && (value.weeklyWageEUR === undefined || money(value.weeklyWageEUR))
