@@ -214,3 +214,7 @@ Nové lokálne kariéry (`generation.version: 3`) pridelia všetkým 11 klubom p
 ## Singleplayer · Klubové prestupy a konkurenčné zmluvy
 
 Kariéry s úvodným draftom umožňujú nákup a predaj hráčov medzi konkrétnymi klubmi s párovým účtovným dokladom, zachovaním rozvoja a kontrolou vlastníctva. AI posudzuje klubové nákupy aj konkurenčné mzdy; manažér môže ponúknuť mzdový bonus do 30 %. Katalóg 3.3 doplnil 40 pozícií na základe profilov FIBA (56/146 overených). [Pravidlá, obmedzenia a reprodukcia](CLUB_TRANSFERS.md).
+
+## Singleplayer · Rokovanie o prestupe a spokojnosť s minutážou
+
+Manažér môže navrhnúť prestupovú cenu, získať protinávrh a potvrdiť dohodnutú cenu. Nový zmluvný model herného času sleduje osem posledných spôsobilých zápasov, nespokojnosť ovplyvní výkon a dlhodobý nedostatok minút vytvára žiadosť o prestup. AI žiadosti zohľadňuje pri rotácii, predaji a cene. [Pravidlá, obmedzenia a reprodukcia](PLAYER_SATISFACTION.md).

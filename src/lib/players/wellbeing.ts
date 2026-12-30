@@ -1,3 +1,5 @@
+import { recordPlayingTime, playingTimeStatus } from "./playing-time";
+import type { GenerationContext } from "./generation";
 import { AGING } from "../../data/player-aging";
 import { healthYears, instanceAge } from "./lifecycle";
 import { COACHING } from "../../data/coaching-staff";
@@ -107,7 +109,7 @@ function ratingsFor(row: MatchPlayer, day: number, role: number, position: Posit
 }
 
 export function afterMatch(
-  team: WellbeingTeam & { confirmedMatchday: string[]; tactics?: TacticsPlan },
+  team: WellbeingTeam & GenerationContext & { confirmedMatchday: string[]; tactics?: TacticsPlan },
   rows: readonly MatchPlayer[], day: number, fixtureId: string, won: boolean, administrative: boolean,
 ) {
   const roleById = playerRoles(team.contracts);
@@ -148,7 +150,8 @@ export function afterMatch(
     const extra = rules.form.newestWeight - 1;
     const nextForm = row ? Math.round((history.reduce((sum, entry) => sum + entry[1], 0) + history.at(-1)![1] * extra)
       / (history.length + extra)) : form;
-    const updated = withWellbeing(contract, [version, nextForm, nextMorale, load, streak, reason, history, injuries, Math.round(minutes)]);
+    const tracked=team.generation?.version===3?recordPlayingTime(contract,day,fixtureId,minutes,expected):contract;
+    const updated = withWellbeing(tracked, [version, nextForm, nextMorale, load, streak, reason, history, injuries, Math.round(minutes)]);
     if (!row) return updated;
     const risk = rules.injury.matchBase * Math.min(rules.injury.matchExposureCap, minutes / rules.injury.matchReferenceMinutes);
     return exposure(updated, day, fixtureId, level, minutes * rules.load.matchPerMinute, risk, 1, coaches);
@@ -157,7 +160,9 @@ export function afterMatch(
 
 export function performanceModifier(contract: OwnedContract) {
   const [, form, morale] = playerWellbeing(contract);
-  return clamp((form - rules.neutral) * rules.performance.formScale + (morale - rules.neutral) * rules.performance.moraleScale,
+  const satisfaction=playingTimeStatus(contract);
+  const frustration=satisfaction?Math.max(0,55-satisfaction.score)*.035:0;
+  return clamp((form - rules.neutral) * rules.performance.formScale + (morale - rules.neutral) * rules.performance.moraleScale-frustration,
     -rules.performance.cap, rules.performance.cap);
 }
 

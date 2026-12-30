@@ -1,3 +1,4 @@
+import type { PlayingTime } from "./playing-time";
 import type { ContractMarket, Extension } from "./contract-history";
 import type { PlayerInstance } from "./instances";
 import type { PerformanceRating, SeasonStats } from "./performance-types";
@@ -77,6 +78,7 @@ export type Player = RawPlayer & {
 };
 export type OwnedContract = {
   transferFrom?: string;
+  playingTime?: PlayingTime;
   academyOrigin?: { entryDate: string; level: number };
   instance?: PlayerInstance;
   generation?: number;
