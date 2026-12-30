@@ -1,6 +1,7 @@
 import { INJURY_LEVELS, PLAYER_ROLES, WELLBEING } from "../data/player-wellbeing";
 import { gameDate, gameDateLabel } from "../lib/game-calendar";
 import { latestInjury, playerWellbeing, returning, unavailable } from "../lib/players/wellbeing-state";
+import { playingTimeStatus } from "../lib/players/playing-time";
 import type { OwnedContract } from "../lib/players/types";
 
 const moraleReasons = [
@@ -23,6 +24,7 @@ export function PlayerWellbeing({ contract, day, role, compact = false }: { cont
   const [, form, morale, , omissions, reason, ratings, , latestMinutes] = playerWellbeing(contract);
   const expected = PLAYER_ROLES[role];
   const last = ratings.at(-1);
+  const time=playingTimeStatus(contract);
   const satisfaction = unavailable(contract) ? "Zdravotná absencia" : latestMinutes < 0 ? "Bez hodnotenia"
     : omissions > 0 ? `Mimo nominácie (${omissions}${omissions === WELLBEING.morale.maxOmittedStreak ? "+" : ""})`
       : latestMinutes + WELLBEING.morale.meaningfulChange < expected.minutes ? "Pod očakávaním" : "Napĺňa očakávania";
@@ -32,11 +34,13 @@ export function PlayerWellbeing({ contract, day, role, compact = false }: { cont
         ["Forma", `${form} / 100`], ["Morálka", `${morale} / 100`],
         ["Rola", `${expected.label} · ${expected.minutes} min`],
         ["Zdravotný stav", healthLabel(contract, day)],
-        ["Spokojnosť s minutážou", satisfaction],
+        ["Spokojnosť s minutážou", time?`${time.score}/100 · ${time.label}`:satisfaction],
+        ...(time?[["Herný čas",`${time.average.toFixed(1)} / ${time.target} min · ${time.count} záp.`]]:[]),
       ].map(([label, value]) => <div key={label} className="min-w-0">
         <dt className="text-muted">{label}</dt><dd className="mt-1 break-words font-bold text-primary">{value}</dd>
       </div>)}
     </dl>
+    {time?.requestDay!==undefined&&<p className="mt-2 text-xs font-bold text-accent-light">Žiadosť o prestup od {gameDateLabel(time.requestDay)}. Tri zápasy s dostatočnou minutážou môžu hráča presvedčiť, aby zostal.</p>}
     <details className="mt-3">
       <summary className="min-h-8 cursor-pointer text-xs font-bold text-primary">Posledných päť hodnotení</summary>
       <p className="text-xs leading-6 text-muted">

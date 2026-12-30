@@ -11,6 +11,7 @@ const {advanceGameTime}=load("../src/lib/daily-events.ts");
 const {nextScheduledMatch}=load("../src/lib/game-calendar.ts");
 const {playNextMatch}=load("../src/lib/simulation/campaign.ts");
 const {repairMatchday}=load("../src/lib/players/campaign-actions.ts");
+const {recordPlayingTime}=load("../src/lib/players/playing-time.ts");
 const {availableMatchday}=load("../src/lib/players/roster.ts");
 
 const fresh=()=>prepareCareerForCommands(createSingleplayerBase("handlova","club-transfer-test","2026-09-24T00:00:00.000Z"));
@@ -42,17 +43,38 @@ test("club-to-club purchase moves cash and athlete atomically, rejects replay an
  }
  assert.ok(deal,"expected eligible listed player");
  const {seller,row,quote}=deal, cmd={type:"clubTransfer",sellerId:seller.clubId,buyerId:c.clubId,playerId:row.playerId,expectedPrice:quote.price};
- const result=command(c,cmd);assert.ok(result.ok,result.message);const next=result.state;
+ const request=Array.from({length:4},(_,i)=>i).reduce((r,i)=>recordPlayingTime({...r,playingTime:i===0?undefined:r.playingTime},c.calendar.day-3+i,"request-match-"+i,0,28),row);
+ const requestSeller={...seller,contracts:seller.contracts.map(r=>r===row?request:r)};
+ const discount=clubTransferQuote(requestSeller,c,row.playerId,c.calendar.day);
+ assert.ok(discount.requested);assert.ok(discount.minimumPrice<=quote.minimumPrice);
+ const low=quote.minimumPrice-100;
+ if(low>=100){
+  const rejected=clubTransferQuote(seller,c,row.playerId,c.calendar.day,low);
+  assert.equal(rejected.allowed,false);assert.equal(rejected.counteroffer,quote.minimumPrice);
+  assert.equal(command(c,{...cmd,offeredPrice:low}).ok,false);
+ }
+ const negotiated=clubTransferQuote(seller,c,row.playerId,c.calendar.day,quote.minimumPrice);
+ assert.ok(negotiated.allowed);assert.equal(negotiated.referencePrice,quote.price);
+ assert.equal(command(c,{...cmd,expectedPrice:quote.price+100,offeredPrice:negotiated.price}).ok,false);
+ const result=command(c,{...cmd,offeredPrice:negotiated.price});assert.ok(result.ok,result.message);const next=result.state;
  const oldClub=next.world.clubs.find(t=>t.clubId===seller.clubId), incoming=next.contracts.at(-1);
- assert.equal(oldClub.budgetEur,seller.budgetEur+quote.price-quote.levy);
- assert.equal(next.budgetEur,c.budgetEur-quote.price);
- assert.equal(incoming.transferFrom,seller.clubId);
+ assert.equal(oldClub.budgetEur,seller.budgetEur+negotiated.price-negotiated.levy);
+ assert.equal(next.budgetEur,c.budgetEur-negotiated.price);
+ assert.equal(incoming.transferFrom,seller.clubId);assert.equal(incoming.playingTime,undefined);
  assert.deepEqual(incoming.instance,{...row.instance,id:incoming.instance.id});
  assert.equal(ownershipIndex([next,...next.world.clubs]).owners.get(row.playerId),c.clubId);
- assert.equal(transferEntries(oldClub).filter(e=>e.category==="playerSale").at(-1).amount,quote.price);
+ assert.equal(transferEntries(oldClub).filter(e=>e.category==="playerSale").at(-1).amount,negotiated.price);
  assert.equal(command(next,cmd).ok,false);
  assert.deepEqual(parseCampaign(JSON.stringify(next)),next);
  const corrupt=structuredClone(next);corrupt.contracts.at(-1).transferFrom="levice";
  if(seller.clubId==="levice")corrupt.contracts.at(-1).transferFrom="handlova";
  assert.equal(parseCampaign(JSON.stringify(corrupt)),null);
+ // The AI buyer's counteroffer has a bounded maximum even with a fully funded empty roster.
+ const other=c.world.clubs.find(t=>t.clubId!==seller.clubId);
+ const solventBuyer={...other,contracts:[],departed:undefined,payroll:undefined,staff:undefined,budgetEur:750000};
+ const saleQuote=clubTransferQuote(seller,solventBuyer,row.playerId,c.calendar.day);
+ assert.ok(saleQuote?.allowed);
+ const high=clubTransferQuote(seller,solventBuyer,row.playerId,c.calendar.day,saleQuote.maximumPrice+100);
+ assert.equal(high.allowed,false);assert.equal(high.counteroffer,saleQuote.maximumPrice);
+ assert.ok(clubTransferQuote(seller,solventBuyer,row.playerId,c.calendar.day,high.counteroffer).allowed);
 });

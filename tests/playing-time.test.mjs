@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { load } from "../scripts/audit-league-season.mjs";
+const {createSingleplayerBase,parseCampaign}=load("../src/lib/career-state.ts");
+const {prepareCareerForCommands}=load("../src/lib/domain/game-commands.ts");
+const {recordPlayingTime,playingTimeStatus,validPlayingTime,wantsTransfer}=load("../src/lib/players/playing-time.ts");
+const {afterMatch,playerRoles,performanceModifier}=load("../src/lib/players/wellbeing.ts");
+const {PLAYER_ROLES}=load("../src/data/player-wellbeing.ts");
+const {contractActionQuote}=load("../src/lib/players/transfers.ts");
+const {advanceGameTime}=load("../src/lib/daily-events.ts");
+const fresh=()=>prepareCareerForCommands(createSingleplayerBase("handlova","playing-time-test","2026-09-24T00:00:00.000Z"));
+
+test("a persistent minutes shortfall creates a request, three fulfilled appearances withdraw it",()=>{
+ const c=fresh(),day=c.calendar.day;let row=c.contracts[0];
+ for(let i=0;i<3;i++)row=recordPlayingTime(row,day+i,"game-"+i,5,28);
+ assert.equal(wantsTransfer(row),false);const dissatisfied=recordPlayingTime(row,day+3,"game-3",5,28);
+ assert.equal(wantsTransfer(dissatisfied),true);assert.equal(dissatisfied.playingTime.requestDay,day+3);
+ assert.equal(playingTimeStatus(dissatisfied).average,5);assert.ok(playingTimeStatus(dissatisfied).score<45);
+ assert.ok(performanceModifier(dissatisfied)<performanceModifier(c.contracts[0]));
+ assert.equal(recordPlayingTime(dissatisfied,day+3,"game-3",28,28),dissatisfied);
+ row=dissatisfied;for(let i=4;i<7;i++)row=recordPlayingTime(row,day+i,"game-"+i,26,12);
+ assert.equal(row.playingTime.target,28);assert.equal(wantsTransfer(row),false);
+ assert.ok(validPlayingTime(row.playingTime,day,day+6));
+ for(let i=7;i<20;i++)row=recordPlayingTime(row,day+i,"game-"+i,28,28);
+ assert.equal(row.playingTime.matches.length,8);assert.ok(playingTimeStatus(row).score>=75);
+});
+test("match settlement measures omitted healthy players, but excludes injuries, administrative games and older careers",()=>{
+ const c=fresh(),day=c.calendar.day;
+ const hero=c.contracts.find(r=>playerRoles(c.contracts).get(r.playerId)===0);
+ const injured=c.contracts.find(r=>r!==hero);
+ const team={...c,contracts:c.contracts.map(r=>r===injured?{...r,injuryStatus:"injured"}:r),confirmedMatchday:[]};
+ const after=afterMatch(team,[],day,"played",false,false);
+ const row=after.find(r=>r.playerId===hero.playerId);
+ assert.equal(row.playingTime.target,PLAYER_ROLES[0].minutes);
+ assert.equal(row.playingTime.matches[0][2],0);
+ assert.equal(after.find(r=>r.playerId===injured.playerId).playingTime,undefined);
+ assert.ok(afterMatch(team,[],day,"forfeit",false,true).every(r=>!r.playingTime));
+ assert.ok(afterMatch({...team,generation:undefined},[],day,"legacy",true,false).every(r=>!r.playingTime));
+});
+test("active requests survive daily recovery, block renewal and cannot be forged via future samples",()=>{
+ let c=fresh(),day=c.calendar.day;
+ let row=c.contracts[0];for(let i=0;i<4;i++)row=recordPlayingTime(row,day,"played-"+i,0,22);
+ c={...c,contracts:c.contracts.map(r=>r.playerId===row.playerId?row:r)};
+ assert.ok(wantsTransfer(row));assert.equal(contractActionQuote(c,row,day).canExtendAt(10000),false);
+ assert.deepEqual(parseCampaign(JSON.stringify(c)),c);
+ const next=advanceGameTime(c,"day");
+ assert.deepEqual(next.contracts.find(r=>r.playerId===row.playerId).playingTime,row.playingTime);
+ const invalid=structuredClone(c);invalid.contracts.find(r=>r.playerId===row.playerId).playingTime.matches[0][0]=day+100;
+ assert.equal(parseCampaign(JSON.stringify(invalid)),null);
+});

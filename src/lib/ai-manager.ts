@@ -1,3 +1,4 @@
+import { playingTimeStatus } from "./players/playing-time";
 import { exclusiveMarket } from "./players/market-ownership";
 import { visiblePlayer } from "./scouting";
 import { careerCatalog, resolveCatalogPlayer, resolveContractPlayer } from "./players/generation";
@@ -173,6 +174,7 @@ export function prepareAI(club: AIClub, day: number, opponent?: OpponentScout, t
   const catalog = eligible.map(c => currentProfile(resolveContractPlayer(c)!, c.instance));
   const energy = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness]));
   const readiness = Object.fromEntries(eligible.map(c => [c.playerId, c.fitness
+    + (c.fitness>=70 && (playingTimeStatus(c)?.score??100)<60 ? 4 : 0)
     + (c.academyOrigin && team.manager.archetype === "youth" ? 6 : 0) + performanceModifier(c) * WELLBEING.performance.aiRotationWeight - (returning(c, day) ? WELLBEING.ai.returnRotationPenalty : 0)]));
   const plan = emptyTactics();
   plan.starters = recommendStarters(ids, catalog, readiness,team.matchRules===2);

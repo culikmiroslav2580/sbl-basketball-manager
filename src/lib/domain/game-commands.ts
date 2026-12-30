@@ -41,7 +41,7 @@ import { rollSeason } from "../competition/season-rollover";
 export type GameCommand =
   | { type: "signPlayer"; playerId: string; wagePremium?: number }
   | { type: "promoteAcademyPlayer"; playerId: string }
-  | { type: "clubTransfer"; sellerId: string; buyerId: string; playerId: string; expectedPrice: number }
+  | { type: "clubTransfer"; sellerId: string; buyerId: string; playerId: string; expectedPrice: number; offeredPrice?:number }
   | { type: "submitLineup"; playerIds: string[]; tactics?: TacticsPlan }
   | { type: "saveTactics"; tactics: TacticsPlan }
   | {
@@ -170,7 +170,7 @@ function validCommand(value: unknown): value is GameCommand {
     case "signPlayer":
       return has("playerId","wagePremium") && id(value.playerId) && (value.wagePremium===undefined || typeof value.wagePremium==="number" && Number.isInteger(value.wagePremium) && value.wagePremium>=0 && value.wagePremium<=30);
     case "clubTransfer":
-      return has("sellerId","buyerId","playerId","expectedPrice") && id(value.sellerId) && id(value.buyerId) && id(value.playerId) && typeof value.expectedPrice==="number" && Number.isSafeInteger(value.expectedPrice) && value.expectedPrice>0;
+      return has("sellerId","buyerId","playerId","expectedPrice","offeredPrice") && id(value.sellerId) && id(value.buyerId) && id(value.playerId) && typeof value.expectedPrice==="number" && Number.isSafeInteger(value.expectedPrice) && value.expectedPrice>0 && (value.offeredPrice===undefined||typeof value.offeredPrice==="number"&&Number.isSafeInteger(value.offeredPrice)&&value.offeredPrice>=100&&value.offeredPrice%100===0);
     case "promoteAcademyPlayer":
       return has("playerId") && id(value.playerId);
     case "submitLineup":
@@ -304,7 +304,7 @@ function apply(state: CampaignCareer, command: GameCommand): CampaignCareer {
     }
     case "clubTransfer":
       if(command.sellerId!==state.clubId&&command.buyerId!==state.clubId)throw new Error("Prestup sa musí týkať tvojho klubu.");
-      return executeClubTransfer(state,command.sellerId,command.buyerId,command.playerId,command.expectedPrice);
+      return executeClubTransfer(state,command.sellerId,command.buyerId,command.playerId,command.expectedPrice,command.offeredPrice);
     case "submitLineup": {
       const catalog = careerCatalog(state);
       const nominated = confirmMatchday(state, command.playerIds, catalog);

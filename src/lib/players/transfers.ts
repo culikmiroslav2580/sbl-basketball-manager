@@ -1,3 +1,4 @@
+import { validPlayingTime, wantsTransfer } from "./playing-time";
 import { signPlayer } from "./campaign-actions";
 import { gameDate } from "../game-calendar";
 import { findClub } from "../../data/clubs";
@@ -123,7 +124,7 @@ export function contractActionQuote(team: Team, row: OwnedContract, day: number)
   const peak = contractBudgetWage(team, row, day);
   const extensionsThisSeason = row.extensions?.filter(extension => extension.day > (team.seasonAccounting?.throughDay ?? 0)).length ?? 0;
   const extensionReady = openMarket(team, day) && row.instance !== undefined && termEnd > day && termEnd - day <= rules.extensionWindow
-    && !activeLifecycleNotice(row) && extensionsThisSeason < rules.maxExtensions && finance.unpaidWagesEUR === 0;
+    && !activeLifecycleNotice(row) && !wantsTransfer(row) && extensionsThisSeason < rules.maxExtensions && finance.unpaidWagesEUR === 0;
   const canExtendAt = (wage: number) => extensionReady && Number.isSafeInteger(wage) && wage >= rate
     && finance.uncommittedCashEUR >= wage * rules.extensionMonths + extensionFee(wage)
     && finance.budgetedMonthlyPayrollEUR + Math.max(0, wage - peak) <= finance.monthlyWageCapacityEUR;
@@ -230,9 +231,11 @@ function automatic(club: AIClub, day: number, blocked?:ReadonlySet<string>): AIC
   const future = (current: Team) => current.contracts.filter(row => contractEnd(current,row,day)>day+rules.extensionWindow);
   const buffer = 8;
   if (team.contracts.length >= rules.aiMinRoster && (team.departed ?? []).filter(row => (row.reason === "sale" || row.reason === "transfer") && row.day > (team.seasonAccounting?.throughDay ?? -Infinity)).length < rules.aiSales) {
-    let listed = team.contracts.find(row => row.market?.listed !== undefined);
+    const request = draftMarket(team)?team.contracts.find(row=>wantsTransfer(row)&&!unavailable(row)&&contractActionQuote(team,row,day).canList&&selectable(team,row)):undefined;
+    if(request)team=act(team,request,day,"list");
+    let listed = draftMarket(team)?team.contracts.filter(row=>row.market?.listed!==undefined).sort((a,b)=>Number(wantsTransfer(b))-Number(wantsTransfer(a))||a.playerId.localeCompare(b.playerId))[0]:team.contracts.find(row=>row.market?.listed!==undefined);
     if (team.economyRules && listed?.market?.listed !== undefined
-      && day - listed.market.listed >= rules.offerDays * policy.reviewWeeks && !currentOffer(listed, day)) {
+      && day - listed.market.listed >= rules.offerDays * policy.reviewWeeks && !currentOffer(listed, day) && !wantsTransfer(listed)) {
       team = act(team, listed, day, "withdraw");
       listed = undefined;
     }
@@ -248,8 +251,8 @@ function automatic(club: AIClub, day: number, blocked?:ReadonlySet<string>): AIC
           && signingAssessment({ ...projected, calendar: { day } }, player).allowed)) team = projected;
       }
     } else {
-      const candidate = [...team.contracts].sort((a, b) => rank(b) - rank(a) || a.playerId.localeCompare(b.playerId))
-        .find(row => (!team.economyRules || qualified(row)) && !unavailable(row) && contractActionQuote(team, row, day).canList && selectable(team, row));
+      const candidate = [...team.contracts].sort((a, b) => Number(wantsTransfer(b))-Number(wantsTransfer(a)) || rank(b) - rank(a) || a.playerId.localeCompare(b.playerId))
+        .find(row => (!team.economyRules || wantsTransfer(row) || qualified(row)) && !unavailable(row) && contractActionQuote(team, row, day).canList && selectable(team, row));
       if (candidate) team = act(team, candidate, day, "list");
     }
   }
@@ -317,7 +320,7 @@ function validOffer(team: Team, row: OwnedContract, offer: MarketOffer, day: num
 export function validTransferState(team: Team & { payroll?: Payroll }, day: number, initial: number | undefined,
   validContract: (value: unknown) => value is OwnedContract) {
   if (initial === undefined) return team.transferStartDay === undefined && team.departed === undefined
-    && team.contracts.every(row => row.generation === undefined && row.extensions === undefined && row.market === undefined);
+    && team.contracts.every(row => row.generation === undefined && row.extensions === undefined && row.market === undefined && row.playingTime===undefined);
   if (team.transferStartDay !== initial || !isGameDay(initial) || initial > day || !team.payroll
     || (team.departed !== undefined && !Array.isArray(team.departed))) return false;
   const archive = team.departed ?? [];
@@ -334,6 +337,7 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
     const end = archive.find(record => record.contract === row)?.day ?? day;
     const previous = archive.find(record => record.contract.playerId === row.playerId && (record.contract.generation ?? 0) === generation - 1);
     const started = contractualDay(row.signedAt);
+    if(row.playingTime!==undefined&&(!draftMarket(team)||started===undefined||!validPlayingTime(row.playingTime,started,end)))return false;
     if (generation && (!previous || previous.reason === "retired" || started === undefined || started > end || started - previous.day < rules.returnDays)) return false;
     if (row.extensions !== undefined) {
       if (!Array.isArray(row.extensions) || row.extensions.length > (team.seasonOpening?.ordinal ?? 1) * rules.maxExtensions) return false;
@@ -370,32 +374,51 @@ export function validTransferState(team: Team & { payroll?: Payroll }, day: numb
 
 /** Actual club-to-club purchase: seller receives the same amount debited from buyer, less levy. */
 type DealTeam = CampaignCareer | AIClub;
-export function clubTransferQuote(seller:DealTeam,buyer:DealTeam,playerId:string,day:number) {
+export function clubTransferQuote(seller:DealTeam,buyer:DealTeam,playerId:string,day:number,offeredPrice?:number) {
   const row=seller.contracts.find(c=>c.playerId===playerId);
   const player=row&&resolveContractPlayer(row);
   if(!row||!player||row.academyOrigin||!row.instance||!draftMarket(seller)||!draftMarket(buyer)||seller.clubId===buyer.clubId) return undefined;
   if(!openMarket(seller,day)||!openMarket(buyer,day)||row.market?.listed===undefined||row.market.listed<opening(seller,row)+holdingDays(row)||!selectable(seller,row)
     ||contractEnd(seller,row,day)<=day||activeLifecycleNotice(row)) return undefined;
+  const role=player.positions[0],depth=role?buyer.contracts.filter(c=>resolveContractPlayer(c)?.positions.includes(role)).length:2;
+  const average=buyer.contracts.length?buyer.contracts.reduce((sum,c)=>sum+(c.instance?instanceOverall(c.instance):60),0)/buyer.contracts.length:60;
   if("manager" in buyer && buyer.contracts.length>=10){
-    const role=player.positions[0],depth=role?buyer.contracts.filter(c=>resolveContractPlayer(c)?.positions.includes(role)).length:2;
-    const average=buyer.contracts.reduce((sum,c)=>sum+(c.instance?instanceOverall(c.instance):60),0)/buyer.contracts.length;
     if(depth>=2&&instanceOverall(row.instance)<average)return undefined;
   }
-  const price=Math.max(100,Math.round(playerValuation(seller,row,day).rights/100)*100);
-  const rate=transferFee(price,seller.economyRules??1);
-  // Ownership is intentionally checked at the atomic world boundary, not as a free-agent signing.
-  const assessment=signingAssessment({...buyer,world:undefined,calendar:{day}},player,{feeEUR:price});
-  return {price,levy:rate,monthlyWage:assessment.monthlyWageEUR,allowed:assessment.allowed,reasons:assessment.reasons};
+  const referencePrice=Math.max(100,Math.round(playerValuation(seller,row,day).rights/100)*100);
+  const requested=wantsTransfer(row);
+  // A requested departure weakens the AI seller's bargaining position; short rosters are protected.
+  const reserve="manager" in seller?(requested ? .75 : seller.contracts.length<=9 ? .95 : .85):.65;
+  const ceiling="manager" in buyer?Math.min(1.25,1.05+(depth<2 ? .08 : 0)+(instanceOverall(row.instance)>average+5 ? .07 : 0)
+    +(buyer.manager.archetype==="star" ? .05 : 0)-(buyer.manager.archetype==="budget" ? .05 : 0)):1.25;
+  const minimumPrice=Math.max(100,Math.ceil(referencePrice*reserve/100)*100);
+  const maximumBid=Math.max(100,Math.floor(referencePrice*ceiling/100)*100);
+  const context={...buyer,world:undefined,calendar:{day}};
+  // At least the fee and all contractual wages must be secured. The cap comes from actual cash and payroll reserves.
+  const base=signingAssessment(context,player,{feeEUR:referencePrice});
+  const affordable=Math.floor(Math.min(base.cashAfterEUR+referencePrice,base.freeAfterEUR+referencePrice)/100)*100;
+  const maximumPrice=Math.min(maximumBid,affordable);
+  const price=offeredPrice??referencePrice;
+  const validPrice=Number.isSafeInteger(price)&&price>=100&&price%100===0&&price>=minimumPrice&&price<=maximumPrice;
+  const assessment=validPrice&&price!==referencePrice?signingAssessment(context,player,{feeEUR:price}):base;
+  const candidate=Math.min(maximumPrice,Math.max(minimumPrice,Number.isFinite(price)?Math.round(price/100)*100:referencePrice));
+  const counteroffer=!validPrice&&candidate>=minimumPrice&&signingAssessment(context,player,{feeEUR:candidate}).allowed?candidate:undefined;
+  const reasons=validPrice?assessment.reasons:counteroffer!==undefined
+    ?[price<minimumPrice?"Predávajúci odmietol nízku cenu.":"Kupujúci neakceptuje takúto cenu."]
+    :[...assessment.reasons,"Na dohodu nie je dostupná prijateľná cena."];
+  return {referencePrice,price,levy:validPrice?transferFee(price,seller.economyRules??1):0,monthlyWage:assessment.monthlyWageEUR,
+    allowed:validPrice&&assessment.allowed,reasons,minimumPrice,maximumPrice,counteroffer,requested};
 }
 
-export function executeClubTransfer(career:CampaignCareer,sellerId:string,buyerId:string,playerId:string,expectedPrice:number):CampaignCareer {
+export function executeClubTransfer(career:CampaignCareer,sellerId:string,buyerId:string,playerId:string,expectedPrice:number,offeredPrice?:number):CampaignCareer {
   if(!draftMarket(career)||!career.world)throw new Error("Prestup medzi klubmi je dostupný v kariére s draftom.");
   const day=career.calendar.day;
   const teams:DealTeam[]=[career,...career.world.clubs];
   const seller=teams.find(t=>t.clubId===sellerId),buyer=teams.find(t=>t.clubId===buyerId);
   if(!seller||!buyer)throw new Error("Klub neexistuje.");
-  const quote=clubTransferQuote(seller,buyer,playerId,day);
-  if(!quote?.allowed||quote.price!==expectedPrice)throw new Error("Prestup nie je možný alebo sa zmenila cena.");
+  const quote=clubTransferQuote(seller,buyer,playerId,day,offeredPrice);
+  if(!quote||quote.referencePrice!==expectedPrice)throw new Error("Prestup nie je možný alebo sa zmenila referenčná cena.");
+  if(!quote.allowed)throw new Error(quote.reasons.join(" ")+(quote.counteroffer!==undefined?` Protinávrh: ${quote.counteroffer} €.`:""));
   const row=seller.contracts.find(c=>c.playerId===playerId)!;
   const departed=rotate({...seller,contracts:seller.contracts.filter(c=>c!==row),
     departed:[...(seller.departed??[]),{contract:row,day,reason:"transfer" as const,fee:quote.levy,gross:quote.price,destination:buyerId}],
@@ -420,10 +443,11 @@ export function tradeBetweenAI(career:CampaignCareer,day:number) {
     if(buyer.contracts.length>=12)continue;
     const offers=teams.filter(s=>s.clubId!==buyer.clubId&&s.contracts.length>=rules.aiMinRoster).flatMap(seller=>
       seller.contracts.flatMap(row=>{
-        const quote=clubTransferQuote(seller,buyer,row.playerId,day);
+        const reference=clubTransferQuote(seller,buyer,row.playerId,day);
+        const quote=reference&&clubTransferQuote(seller,buyer,row.playerId,day,reference.minimumPrice);
         return quote?.allowed?[{seller,row,quote}]:[];
-      })).sort((a,b)=>a.quote.price-b.quote.price||a.row.playerId.localeCompare(b.row.playerId));
-    if(offers.length){const {seller,row,quote}=offers[0];return executeClubTransfer(current,seller.clubId,buyer.clubId,row.playerId,quote.price).world;}
+      })).sort((a,b)=>Number(b.quote.requested)-Number(a.quote.requested)||a.quote.price-b.quote.price||a.row.playerId.localeCompare(b.row.playerId));
+    if(offers.length){const {seller,row,quote}=offers[0];return executeClubTransfer(current,seller.clubId,buyer.clubId,row.playerId,quote.referencePrice,quote.price).world;}
   }
   return career.world;
 }
