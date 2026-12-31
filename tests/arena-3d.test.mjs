@@ -8,10 +8,10 @@ load.extensions[".ts"]=(module,filename)=>module._compile(ts.transpileModule(rea
 const { clubs }=load("../src/data/clubs.ts");
 const { arenaProfiles,arenaProfile }=load("../src/data/arena-profiles.ts");
 const { buildArena,homeArenaClub,COURT }=load("../src/lib/arena/scene.ts");
-const { cameraView,presets,projectedCourtCorners,visibleWalls }=load("../src/lib/arena/renderer.ts");
+const { cameraView,presets,projectedCourtCorners,visibleWalls,scoreboardFacePoint }=load("../src/lib/arena/renderer.ts");
 const { replayFrame,attackingEnd,jerseyColors }=load("../src/lib/arena/replay.ts");
 const { actorMesh }=load("../src/lib/arena/actors.ts");
-const { seedHash,project }=load("../src/lib/arena/math.ts");
+const { seedHash,project,perspective,lookAt,multiply }=load("../src/lib/arena/math.ts");
 const geometry=(scene)=>[scene.base,scene.roof,...Object.values(scene.stands),...Object.values(scene.walls)];
 test("all eleven league clubs have unique arena profiles and verified source links",()=>{
   assert.equal(arenaProfiles.length,11);assert.deepEqual(new Set(arenaProfiles.map(p=>p.clubId)),new Set(clubs.map(c=>c.id)));
@@ -74,6 +74,15 @@ test("interior camera stays inside every venue and enables all four walls and a 
       assert.ok(x>-b.west&&x<b.east&&z>-b.north&&z<b.south&&y>1&&y<profile.wallHeight);
       assert.equal(visibleWalls(view.eye,camera).length,4);assert.ok(view.matrix.every(Number.isFinite));
     }
+  }
+});
+test("world-space scoreboard digits read left-to-right from each viewing face",()=>{
+  for(const axis of ["x","z"])for(const sign of [-1,1]){
+    const center=[0,3,0],eye=axis==="x"?[10*sign,3,0]:[0,3,10*sign];
+    const m=multiply(perspective(Math.PI/3,1.5,.3,100),lookAt(eye,center));
+    const left=project(m,scoreboardFacePoint(center,axis,sign,.3,-1,0));
+    const right=project(m,scoreboardFacePoint(center,axis,sign,.3,1,0));
+    assert.ok(left[0]<right[0],`${axis} face ${sign} is mirrored`);
   }
 });
 const outcomes={turnover:[0],freeThrows:[0,1,2],two:[2],three:[3],putback:[2],miss:[0],decider:[1],freeThrows3:[0,1,2,3],andOneTwo:[2,3],andOneThree:[3,4],bonusThrows:[0,1,2]};

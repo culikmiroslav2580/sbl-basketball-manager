@@ -24,6 +24,8 @@ function court(m:Mesh,p:ArenaProfile){
     m.plane(s*14.45,.013,0,.90,16.8,primary);
     m.plane(0,.013,s*7.95,28,.90,primary);
   }
+  // An uninterrupted wood underlay prevents dark pinholes at subpixel plank joins.
+  m.plane(0,.014,0,28,15,wood);
   // Fine, staggered board joints (no random texture downloads).
   const rand=random(seedHash(p.clubId+"parquet"));
   const rows=50,boardWidth=15/rows;

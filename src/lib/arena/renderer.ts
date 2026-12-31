@@ -95,6 +95,11 @@ function program(gl:WebGLRenderingContext){
   return p;
 }
 const digits=[0b1111110,0b0110000,0b1101101,0b1111001,0b0110011,0b1011011,0b1011111,0b1110000,0b1111111,0b1111011];
+/** Screen-facing coordinates: u increases to the observer's right on either face. */
+export function scoreboardFacePoint(center:Vec3,axis:"x"|"z",sign:number,depth:number,u:number,v:number):Vec3{
+  const [x,y,z]=center,anchor=(axis==="x"?x:z)+sign*(depth/2+.015);
+  return axis==="x"?[anchor,y+v,z-u*sign]:[x+u*sign,y+v,anchor];
+}
 // A scoreboard in world space with real cursor scores, not a second simulation.
 function scoreboard(scene:ArenaScene,homeScore:number,awayScore:number){
   const m=new Mesh(),p=scene.profile,[x,y,z]=scene.board,body=color("#101821"),frame=color("#425466");
@@ -102,8 +107,7 @@ function scoreboard(scene:ArenaScene,homeScore:number,awayScore:number){
   const w=hanging?3.7:4.7,h=1.36,depth=hanging?2.45:.25;
   m.box(x,y,z,side?depth:w,h,side?w:depth,body);
   const face=(axis:"x"|"z",sign:number)=>{
-    const anchor=(axis==="x"?x:z)+sign*(depth/2+.015);
-    const point=(u:number,v:number):Vec3=>axis==="x"?[anchor,y+v,z+u*sign]:[x-u*sign,y+v,anchor];
+    const point=(u:number,v:number)=>scoreboardFacePoint(scene.board,axis,sign,depth,u,v);
     const rect=(u:number,v:number,width:number,height:number,c:Vec3)=>{
       const pos=point(u,v);
       m.box(...pos,axis==="x"?.045:width,height,axis==="x"?width:.045,c);

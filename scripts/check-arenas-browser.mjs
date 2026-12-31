@@ -38,6 +38,7 @@ try{
   await page.getByRole("button",{name:"PREVZIAŤ KLUB"}).click();
   await page.waitForURL("**/hra");
   await page.locator('[data-action="advance"]').waitFor();
+  if(process.env.SBL_ARENA_SKIP_GALLERY!=="1"){
   await go("/hra/haly");await page.locator("[data-arena=handlova]").waitFor();await ready();
   await screenshot("handlova-isometric");
   await page.getByRole("button",{name:"Z tribúny"}).click();await screenshot("handlova-broadcast");
@@ -59,14 +60,17 @@ try{
   }
   await page.setViewportSize({width:320,height:740});await ready();await noOverflow();await screenshot("inter-320");
   await page.setViewportSize({width:1440,height:1000});
-  await go("/hra");await page.locator('[data-action="advance"] button').click();
+  await go("/hra");
+  }
+  console.log("Created and loaded local career");
+  await page.locator('[data-action="advance"] button').click();console.log("Advanced game day");
   await page.locator('[data-action="match"] a').click();
-  await page.waitForURL("**/hra/zapasy");
+  await page.waitForURL("**/hra/zapasy");console.log("Match center loaded");
   await page.getByRole("button",{name:"POZRIEŤ 3D HALU"}).click();await ready();
-  const venue=await page.locator("[data-arena]").first().getAttribute("data-arena");
+  const venue=await page.locator("[data-arena]").first().getAttribute("data-arena");console.log("Upcoming venue:",venue);
   await page.getByRole("button",{name:"ZAVRIEŤ 3D MODEL"}).click();
   await page.getByRole("button",{name:"SLEDOVAŤ ZÁPAS"}).click();
-  await page.getByRole("button",{name:"POZASTAVIŤ"}).click();
+  await page.getByRole("button",{name:"POZASTAVIŤ"}).click();console.log("Saved replay paused");
   await ready();
   assert.equal(await page.locator("[data-arena]").getAttribute("data-arena"),venue,"replay home venue must match upcoming venue");
   await page.getByRole("button",{name:/Koniec:/}).first().click();
@@ -76,6 +80,9 @@ try{
   await page.getByRole("button",{name:"Nasledujúca udalosť"}).click();
   assert.equal(Number(await cursor.inputValue()),previous+1);
   assert.ok(await score.isVisible());assert.ok(await page.locator(".arena3d-event").innerText());
+  const [own,opponent]=(await score.innerText()).split(":").map(n=>Number(n.trim()));
+  assert.equal(Number(await page.locator("[data-arena-own-score]").innerText()),own);
+  assert.equal(Number(await page.locator("[data-arena-opponent-score]").innerText()),opponent);
   await screenshot("match-replay");
   await page.setViewportSize({width:390,height:844});await ready();await noOverflow();await screenshot("match-replay-mobile");
   await page.getByRole("button",{name:"SKRYŤ 3D HALU"}).click();assert.equal(await page.locator("[data-arena]").count(),0);
@@ -83,6 +90,17 @@ try{
   await page.getByRole("button",{name:"ZOBRAZIŤ VÝSLEDOK"}).click();
   await page.getByRole("heading",{name:"Tímové štatistiky"}).waitFor();
   await page.reload();await page.getByRole("heading",{name:"Tímové štatistiky"}).waitFor();await noOverflow();
+  await ready();
+  const lossSupported=await view.evaluate(el=>{
+    const gl=el.querySelector("canvas:not([hidden])")?.getContext("webgl"),extension=gl?.getExtension("WEBGL_lose_context");
+    if(!extension)return false;
+    window.__sblArenaLoss=extension;extension.loseContext();return true;
+  });
+  if(lossSupported){
+    await page.locator('[data-renderer="2d"]').first().waitFor();
+    await page.evaluate(()=>window.__sblArenaLoss.restoreContext());
+    await ready();console.log("PASS context loss and restoration");
+  }
   // Force missing WebGL on a reload; the persisted match and 2D replay must work.
   await page.addInitScript(()=>{
     const original=HTMLCanvasElement.prototype.getContext;
@@ -94,7 +112,7 @@ try{
   await page.locator('[data-renderer="2d"]').first().waitFor();await screenshot("match-fallback");
   assert.ok(await page.getByText("Zariadenie neposkytuje WebGL.",{exact:false}).isVisible());
   assert.deepEqual(errors,[]);
-  console.log("PASS: 11 venues, four cameras, zoom/keyboard, 320/390 px, actual saved game, replay navigation, remount/reload and 2D fallback.");
+  console.log("PASS: "+(process.env.SBL_ARENA_SKIP_GALLERY==="1"?"match-only check; ":"11 venues, four cameras, zoom/keyboard, 320/390 px; ")+"actual saved game, replay navigation, remount/reload and 2D fallback.");
 }catch(error){
   console.error("At",page.url());console.error((await page.locator("body").innerText().catch(()=>"")).slice(0,3500));throw error;
 }finally{await browser.close();}

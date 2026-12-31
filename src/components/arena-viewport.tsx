@@ -154,7 +154,7 @@ export function ArenaViewport({clubId,fixtureId="preview",cursor=0,event,previou
       <canvas ref={fallback} className="arena3d-canvas" hidden={status!=="2d"} aria-label={`Dvojrozmerná palubovka haly ${venue}`} />
       {status==="loading"&&<div className="arena3d-loading">Načítava sa hala…</div>}
       {status!=="loading"&&<div className="arena3d-viewLabel">{mode==="tactical"&&status==="3d"?"Pohľad zhora":mode==="interior"&&status==="3d"?"Pohľad z interiéru":status==="3d"?"Model s odkrytou strechou":"Schéma ihriska"}</div>}
-      {showPlayers&&ownName&&opponentName&&<div className="arena3d-score"><span><i style={{background:cssColor(colors.own)}}/>{ownName} <strong>{ownScore}</strong></span><span><i style={{background:cssColor(colors.opponent)}}/>{opponentName} <strong>{opponentScore}</strong></span></div>}
+      {showPlayers&&ownName&&opponentName&&<div className="arena3d-score"><span><i style={{background:cssColor(colors.own)}}/>{ownName} <strong data-arena-own-score>{ownScore}</strong></span><span><i style={{background:cssColor(colors.opponent)}}/>{opponentName} <strong data-arena-opponent-score>{opponentScore}</strong></span></div>}
     </div>
     {status==="3d"&&<div className="arena3d-controls">
       <div className="arena3d-modes" aria-label="Pohľad kamery">

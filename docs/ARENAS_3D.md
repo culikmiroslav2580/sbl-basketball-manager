@@ -26,4 +26,4 @@ An optional browser smoke test is available, with a running local game and an in
 SBL_ARENA_URL=http://127.0.0.1:3000 node scripts/check-arenas-browser.mjs
 ```
 
-Set `SBL_PLAYWRIGHT_MODULE` to an absolute Playwright module path, `CHROMIUM_EXECUTABLE` for a custom Chromium, and `SBL_ARENA_SCREENSHOTS` for screenshots. It creates a new local browser career and checks all 11 venues, actual WebGL, controls, 320/390 px layouts, saved replay, hide/show, persisted result and a forced 2D fallback.
+Set `SBL_PLAYWRIGHT_MODULE` to an absolute Playwright module path, `CHROMIUM_EXECUTABLE` for a custom Chromium, and `SBL_ARENA_SCREENSHOTS` for screenshots; `SBL_ARENA_SKIP_GALLERY=1` runs only the saved-match and fallback path. It creates a new local browser career and checks all 11 venues, actual WebGL, controls, 320/390 px layouts, saved replay, score agreement, hide/show, persisted result, context restoration where supported and a forced 2D fallback.
