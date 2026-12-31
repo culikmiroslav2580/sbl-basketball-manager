@@ -1,0 +1,43 @@
+.arena3d-viewport {
+  background:#101a28;
+  border:1px solid #29394b;
+  color:#e7edf4;
+  min-width:0;
+  overflow:hidden;
+}
+.arena3d-header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#142131;border-bottom:1px solid #29394b}
+.arena3d-title {min-width:0}
+.arena3d-title p{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#9eafbf;font-weight:700}
+.arena3d-title h3{margin-top:5px;font-size:clamp(15px,2.2vw,21px);line-height:1.25;font-weight:800;color:#f0f3f7}
+.arena3d-status {font-size:9px;white-space:nowrap;letter-spacing:.11em;color:#a6c4cc;font-weight:800}
+.arena3d-view {position:relative;width:100%;height:clamp(300px,47vw,540px);background:#0b111a;overflow:hidden;touch-action:none;cursor:grab;outline-offset:-3px}
+.arena3d-view[data-renderer="2d"],.arena3d-view[data-renderer="loading"]{cursor:default;touch-action:pan-y}
+.arena3d-view:active {cursor:grabbing}
+.arena3d-view:focus-visible {outline:2px solid #efd070}
+.arena3d-canvas {display:block;width:100%;height:100%;position:absolute;inset:0}
+.arena3d-canvas[hidden]{display:none}
+.arena3d-loading{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#a4b7c8}
+.arena3d-viewLabel{position:absolute;top:10px;left:12px;font-size:10px;color:#b9c9d8;background:#0b1320d9;border:1px solid #26384b;padding:5px 8px;pointer-events:none}
+.arena3d-score{position:absolute;right:10px;bottom:10px;display:grid;gap:3px;max-width:min(90%,320px);background:#0b1320ed;padding:8px 11px;border:1px solid #30445a;pointer-events:none}
+.arena3d-score span{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:7px;font-size:11px;line-height:1.3}
+.arena3d-score i{display:inline-block;width:9px;height:9px;border:1px solid #b7c2ce}
+.arena3d-score strong{font-size:12px;font-variant-numeric:tabular-nums;color:#fff;padding-left:9px}
+.arena3d-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;background:#142131;border-top:1px solid #29394b;padding:10px 12px}
+.arena3d-modes,.arena3d-zoom{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.arena3d-control{min-height:44px;background:#111b29;border:1px solid #344458;color:#cbd6e3;font-weight:700;font-size:11px;padding:0 12px;cursor:pointer}
+.arena3d-control:hover{background:#26384a;color:#fff}
+.arena3d-control[aria-pressed="true"]{background:#243845;border-color:#96bd8f;color:#f0faec}
+.arena3d-control:focus-visible{outline:2px solid #efd070;outline-offset:2px}
+.arena3d-zoom .arena3d-control{min-width:44px}
+.arena3d-event{padding:10px 15px;border-top:1px solid #29394b;font-size:13px;line-height:1.5;color:#eff4f9;font-weight:700}
+.arena3d-help{padding:10px 15px;color:#a7b6c7;font-size:11px;line-height:1.6;border-top:1px solid #29394b}
+@media(max-width:600px){
+  .arena3d-header{padding:12px}
+  .arena3d-status{font-size:8px}
+  .arena3d-view{height:clamp(260px,83vw,380px)}
+  .arena3d-controls{padding:8px}
+  .arena3d-control{padding:0 9px}
+  .arena3d-score{bottom:6px;right:6px;padding:5px 8px}
+  .arena3d-score span{font-size:10px}
+  .arena3d-viewLabel{left:6px;top:6px;font-size:9px}
+}
