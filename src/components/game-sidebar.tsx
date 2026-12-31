@@ -24,6 +24,7 @@ const groups = [
   ] },
   { title: "Súťaže", items: [
     ["matches", "/hra/zapasy", "Zápasy", "court"],
+    ["arenas", "/hra/haly", "Haly", "court"],
     ["standings", "/hra/tabulka", "Tabuľka", "standings"],
     ["playoffs", "/hra/playoff", "Play-off", "playoffs"],
     ["season", "/hra/sezona", "Sezóna", "season"],

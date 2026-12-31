@@ -27,6 +27,7 @@ import { MatchViewer } from "./match-viewer";
 import { LineupCourt } from "./lineup-court";
 import { ClubLogo } from "./club-logo";
 import { CareerScreen } from "./career-screen";
+import { ArenaViewport } from "./arena-viewport";
 
 function EnergyBar({ value, label }: { value: number; label: string }) {
   return <div><div className="flex justify-between gap-3 text-xs"><span className="text-muted">{label}</span><strong className="text-primary">{value} / 99</strong></div><div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={99} aria-valuenow={value} className="mt-2 h-1.5 bg-line"><div className={`h-full ${value < 35 ? "bg-accent" : "bg-brand"}`} style={{ width: `${value / 99 * 100}%` }} /></div></div>;
@@ -37,6 +38,7 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
   const [notice, setNotice] = useState("");
   const [watching, setWatching] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [previewArena, setPreviewArena] = useState(false);
   const ready = matchReadiness(career, careerCatalog(career));
   const recovery = recoveryRates(career);
   const injured = career.contracts.filter(unavailable);
@@ -100,6 +102,11 @@ function Matches({ career, clubName }: { career: CampaignCareer; clubName: strin
       {ready.fixture && <p className="mt-4 border-l-2 border-brand bg-surface p-4 text-xs leading-7 text-primary">Účasť +{formatBudget(CLUB_ECONOMY.appearanceEUR)} · výhra +{formatBudget(CLUB_ECONOMY.winEUR)} / prehra +{formatBudget(CLUB_ECONOMY.lossEUR)} · náklady −{formatBudget(ready.fixture.home?CLUB_ECONOMY.homeCostEUR:CLUB_ECONOMY.awayCostEUR)}. {!league && "Konečné umiestnenie sa zúčtuje po 20. zápase."} <Link href="/hra/financie" className="underline underline-offset-4">Finančné pravidlá →</Link></p>}</details>
       {error && <p role="alert" className="mt-4 text-sm leading-7 text-accent-light">{error}</p>}{notice && <p role="status" className="mt-4 text-sm leading-7 text-primary">{notice}</p>}
     </section>
+    {ready.fixture&&ownClub&&rival&&<section className="game-panel mt-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="text-sm font-extrabold text-white">Dejisko najbližšieho zápasu</h2><p className="mt-1 text-xs text-muted">{ready.fixture.home?ownClub.venue.name:rival.venue.name}</p></div><div className="flex flex-wrap gap-2"><button type="button" className="button-secondary" aria-expanded={previewArena} onClick={()=>setPreviewArena(value=>!value)}>{previewArena?"ZAVRIEŤ 3D MODEL":"POZRIEŤ 3D HALU"}</button><Link href="/hra/haly" className="button-secondary">VŠETKY HALY →</Link></div></div>
+      {previewArena&&<div className="mt-4"><ArenaViewport key={ready.fixture.home?ownClub.id:rival.id} clubId={ready.fixture.home?ownClub.id:rival.id}/></div>}
+    </section>}
+
     {ready.fixture && ready.validation?.valid && !ready.injuryDefault && <MatchdayStrategy career={career} disabled={pending} onApply={applyStyle} />}
 
     {ready.fixture && <MatchupAnalysis career={career} opponentId={ready.fixture.opponentClubId} />}
